@@ -1,0 +1,71 @@
+{
+  "model": "public/models/krampus.glb",
+  "sha256": "30daee59d6d240a71e1d45db8007a37ca60d94c579d1543b755acc1d703354d0",
+  "fileBytes": 2229408,
+  "threeVersion": "0.187.0",
+  "environment": "Node.js; GLTFLoader and AnimationMixer; no WebGL rendering or iPhone measurement",
+  "skinnedMeshes": 16,
+  "bones": 47,
+  "materialCount": 16,
+  "clips": [
+    {
+      "name": "idle",
+      "duration": 2.4000000953674316,
+      "tracks": 141,
+      "sampledPoses": 5
+    },
+    {
+      "name": "approach",
+      "duration": 1.2000000476837158,
+      "tracks": 141,
+      "sampledPoses": 5
+    },
+    {
+      "name": "telegraph",
+      "duration": 0.8999999761581421,
+      "tracks": 141,
+      "sampledPoses": 5
+    },
+    {
+      "name": "lunge",
+      "duration": 0.6000000238418579,
+      "tracks": 141,
+      "sampledPoses": 5
+    },
+    {
+      "name": "steal",
+      "duration": 1.2000000476837158,
+      "tracks": 141,
+      "sampledPoses": 5
+    },
+    {
+      "name": "retreat",
+      "duration": 1.399999976158142,
+      "tracks": 141,
+      "sampledPoses": 5
+    }
+  ],
+  "animatedBounds": {
+    "min": [
+      -1.4971577071642481,
+      0.012485756604832636,
+      -0.9245157034931368
+    ],
+    "max": [
+      1.4804815406842569,
+      4.276103752108785,
+      1.6103056497350772
+    ]
+  },
+  "checks": {
+    "loading": true,
+    "finiteGeometry": true,
+    "clipsValid": true,
+    "sampledBoneTransformsFinite": true,
+    "noRootMotion": true,
+    "socketsAnimate": true,
+    "durationScaling": true,
+    "pauseResume": true,
+    "mixerUncache": true
+  }
+}
