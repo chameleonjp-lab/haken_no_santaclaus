@@ -5,6 +5,7 @@ declare global {
   interface Window {
     __THREE_DEVTOOLS__: EventTarget
     renderedSantaParts: () => string[]
+    motionPoint: (name: string, actor?: string) => number[] | null
     visibleJoint: (name: string, actor?: string) => number[] | undefined
   }
 }
@@ -30,6 +31,13 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
         if (o.name === name) rotation = o.quaternion.toArray()
       })
       return rotation
+    }
+    window.motionPoint = (name, actor) => {
+      const root = actor ? rendered?.getObjectByName(actor) : rendered
+      const node = root?.getObjectByName(name)
+      return node?.visible
+        ? node.getWorldPosition(node.position.clone()).toArray()
+        : null
     }
     window.renderedSantaParts = () => {
       const names: string[] = []
@@ -92,12 +100,34 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   const standing = await riderLeg()
   expect(standing).toHaveLength(4)
   await tap(game, 'accept')
+  const head = () =>
+    game.evaluate(() => window.visibleJoint('Head', 'DeliveryCourier'))
+  const waiting = await head()
   await tap(game, 'pickup')
+  await game.clock.fastForward(200)
+  expect(await head()).not.toEqual(waiting)
   const label = (await game.locator('.match-target').innerText())
     .replace(/^#\d+\s*/, '')
     .trim()
   await act(game, 'box').filter({ hasText: label }).tap({ force: true })
   await tap(game, 'receive')
+  await game.clock.fastForward(400)
+  const contact = await game.evaluate(() => ({
+    palm: window.motionPoint('CourierPalm')!,
+    parcel: window.motionPoint('HandoffParcel')!,
+  }))
+  expect(
+    Math.hypot(
+      contact.palm[0] - contact.parcel[0],
+      contact.palm[1] - (contact.parcel[1] - (0.55 * 0.85) / 2),
+      contact.palm[2] - contact.parcel[2],
+    ),
+  ).toBeLessThan(0.03)
+  const grasp = () =>
+    game.evaluate(() => window.visibleJoint('Index2_R', 'Santa'))
+  const closed = await grasp()
+  await game.clock.fastForward(200)
+  expect(await grasp()).not.toEqual(closed)
   await tap(game, 'route')
   await tap(game, 'confirm')
   await tap(game, 'summon')

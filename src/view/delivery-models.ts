@@ -1,6 +1,12 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import type { ReindeerType } from '../domain/types'
+import type { ReindeerType, DeliveryPose } from '../domain/types'
+import { HumanMotion, type HumanFrame } from './human-motion'
+import {
+  ReindeerMotion,
+  broadAntlerGait,
+  type DeerFrame,
+} from './reindeer-motion'
 
 const loader = new GLTFLoader()
 export const loadModel = (file: string) =>
@@ -54,37 +60,6 @@ export function releaseObjects(root: T.Object3D) {
   }
 }
 
-// The broad-antler rig has no supplied clip. Move diagonal pairs around the
-// model's local Z axis, using the actual shoulder, elbow, hip and hock pivots.
-function broadAntlerGait(root: T.Object3D) {
-  const tracks: T.QuaternionKeyframeTrack[] = []
-  for (const [joint, amplitude, phase] of [
-    ['ForeShoulder', 0.3, 0],
-    ['ForeElbow', 0.23, 0.6],
-    ['HindHip', -0.32, 0],
-    ['HindHock', -0.24, 0.6],
-  ] as const) {
-    for (const side of ['L', 'R']) {
-      const bone = part(root, joint + '_' + side)
-      const times = Array.from({ length: 17 }, (_, i) => i / 16)
-      const values = times.flatMap((t) => {
-        const angle =
-          amplitude *
-          Math.sin(2 * Math.PI * t + phase + (side === 'L' ? 0 : Math.PI))
-        const swing = new T.Quaternion().setFromAxisAngle(
-          new T.Vector3(0, 0, 1),
-          angle,
-        )
-        return bone.quaternion.clone().multiply(swing).toArray()
-      })
-      tracks.push(
-        new T.QuaternionKeyframeTrack(bone.name + '.quaternion', times, values),
-      )
-    }
-  }
-  return new T.AnimationClip('FlightStride', 1, tracks)
-}
-
 export class DeliveryModels {
   readonly rig = new T.Group()
   readonly player = new T.Group()
@@ -94,56 +69,70 @@ export class DeliveryModels {
   private harness = new T.Group()
   private boxes: T.Object3D[] = []
   private strap?: T.Object3D
-  private seatJoints: { joint: T.Object3D; angle: number }[] = []
-  private packingArms: T.Object3D[] = []
+  humans?: HumanMotion
+  private centers: T.Vector3[] = []
+  private movingBoxes: T.Object3D[] = []
+  private reins: T.Mesh[] = []
+  private hitch = new T.Vector3()
+  private shoulder = new T.Vector3()
+  private delta = new T.Vector3()
+  private up = new T.Vector3(0, 1, 0)
+  private seatSupport = new T.Vector3()
   private stock = new Map<ReindeerType, Promise<void>>()
-  private deer = new Map<
-    ReindeerType,
-    { root: T.Group; mixer: T.AnimationMixer }
-  >()
+  private deer = new Map<ReindeerType, ReindeerMotion>()
   private active?: ReindeerType
   private disposed = false
 
   constructor() {
     this.rig.add(this.harness)
+    const rope = new T.CylinderGeometry(0.017, 0.022, 1, 6),
+      leather = new T.MeshStandardMaterial({ color: 0xc18b54 })
+    for (const side of ['L', 'R']) {
+      const line = new T.Mesh(rope, leather)
+      line.name = 'Rein_' + side
+      this.reins.push(line)
+      this.harness.add(line)
+    }
   }
 
   async loadPeopleAndSleigh() {
     await Promise.all([
       this.attach('delivery-sleigh', this.rig, (root) => {
         root.rotation.y = Math.PI / 2
+        root.updateWorldMatrix(true, true)
+        const bounds = new T.Box3()
         for (let column = 1; column <= 3; column++)
-          for (let row = 1; row <= 2; row++)
-            this.boxes.push(part(root, 'Parcel_' + row + '_' + column))
+          for (let row = 1; row <= 2; row++) {
+            const box = part(root, 'Parcel_' + row + '_' + column)
+            this.boxes.push(box)
+            const center = this.rig.worldToLocal(
+              bounds.setFromObject(box, true).getCenter(new T.Vector3()),
+            )
+            this.centers.push(center)
+            // The GLB bakes offsets into vertices. Rebase a shared-geometry copy
+            // around its actual center so a departing gift keeps its wrapping.
+            const copy = box.clone(true)
+            const local = this.rig.matrixWorld
+              .clone()
+              .invert()
+              .multiply(box.matrixWorld)
+            local.decompose(copy.position, copy.quaternion, copy.scale)
+            copy.position.sub(center)
+            copy.name = 'Moving_' + box.name
+            this.movingBoxes.push(copy)
+          }
         this.strap = part(root, 'CargoStrapAndBuckles')
       }),
-      this.attach('delivery-courier', this.player, (root) => {
-        for (const side of ['L', 'R']) {
-          this.seatJoints.push(
-            { joint: part(root, 'Thigh_' + side), angle: -1.26 },
-            { joint: part(root, 'Shin_' + side), angle: 1.32 },
-          )
-        }
-        this.seatJoints.push(
-          { joint: part(root, 'UpperArm_R'), angle: -0.47 },
-          { joint: part(root, 'Forearm_R'), angle: -0.4 },
-        )
-      }),
-      this.attach('santa', this.foreman, (root) => {
-        for (const side of ['L', 'R']) {
-          const upper = part(root, 'UpperArm_' + side)
-          upper.rotation.x = -0.52
-          upper.rotation.z = side === 'L' ? -0.36 : 0.36
-          this.packingArms.push(part(root, 'Forearm_' + side))
-        }
-      }),
+      this.attach('delivery-courier', this.player),
+      this.attach('santa', this.foreman),
     ])
+    if (!this.disposed) this.humans = new HumanMotion(this.player, this.foreman)
   }
 
   private async attach(
     file: string,
     parent: T.Object3D,
-    setup: (root: T.Group) => void,
+    setup?: (root: T.Group) => void,
   ) {
     const { scene } = await loadModel(file)
     if (this.disposed) {
@@ -151,7 +140,7 @@ export class DeliveryModels {
       return
     }
     parent.add(scene)
-    setup(scene)
+    setup?.(scene)
   }
 
   prepareRental(kind: ReindeerType): Promise<void> {
@@ -176,9 +165,7 @@ export class DeliveryModels {
           throw new Error('Missing gait: ' + config.file)
         }
         this.rig.add(scene)
-        const mixer = new T.AnimationMixer(scene)
-        mixer.clipAction(clip).play()
-        this.deer.set(kind, { root: scene, mixer })
+        this.deer.set(kind, new ReindeerMotion(scene, kind, clip))
       })
       .catch((error) => {
         this.stock.delete(kind)
@@ -195,58 +182,63 @@ export class DeliveryModels {
     if (this.active) this.deer.get(this.active)!.root.visible = false
     next.root.visible = true
     this.active = kind
-    // The sleigh's tow ring is centred 1.68 m ahead of its origin.
-    const chest = part(next.root, 'Chest')
-    next.root.updateWorldMatrix(true, true)
-    const anchor = this.rig.worldToLocal(
-      chest.getWorldPosition(new T.Vector3()),
-    )
-    releaseObjects(this.harness)
-    this.harness.clear()
-    for (const side of [-1, 1]) {
-      const hitch = new T.Vector3(side * 0.055, 0.66, 1.68)
-      const shoulder = new T.Vector3(
-        anchor.x + side * 0.23 * rentals[kind].scale,
-        anchor.y,
-        anchor.z,
-      )
-      const delta = shoulder.clone().sub(hitch)
-      const line = new T.Mesh(
-        new T.CylinderGeometry(0.017, 0.022, delta.length(), 6),
-        new T.MeshStandardMaterial({ color: 0xc18b54 }),
-      )
-      line.position.copy(hitch).lerp(shoulder, 0.5)
-      line.quaternion.setFromUnitVectors(
-        new T.Vector3(0, 1, 0),
-        delta.normalize(),
-      )
-      this.harness.add(line)
+  }
+
+  showMovingBox(slot: number, carrier: T.Object3D) {
+    const box = this.movingBoxes[slot]
+    if (box.parent !== carrier) {
+      carrier.clear()
+      carrier.add(box)
     }
   }
 
-  pose(time: number, airborne: boolean, seated: number, packed: number) {
-    if (this.active && this.rig.visible) {
-      const animal = this.deer.get(this.active)!
-      animal.mixer.setTime(airborne ? time : 0)
-      animal.root.position.y = airborne ? 0.035 * Math.sin(time * 5) : 0
+  cargoCenterAt(
+    slot: number,
+    pose: DeliveryPose,
+    bank: number,
+    target: T.Vector3,
+  ) {
+    const tilt = new T.Euler(
+      0,
+      Math.atan2(pose.forward.x, pose.forward.z),
+      bank,
+      'YXZ',
+    )
+    target.copy(this.centers[slot]).applyEuler(tilt)
+    return target.set(
+      target.x + pose.position.x,
+      target.y + pose.position.y,
+      target.z + pose.position.z,
+    )
+  }
+  cargoCenter(slot: number, target: T.Vector3) {
+    return this.rig.localToWorld(target.copy(this.centers[slot]))
+  }
+
+  pose(human: HumanFrame, deer: DeerFrame, slots: readonly (string | null)[]) {
+    const animal = this.active && this.deer.get(this.active)
+    if (animal && this.rig.visible) {
+      animal.update(deer)
+      for (const [i, line] of this.reins.entries()) {
+        this.hitch.set(i === 0 ? -0.055 : 0.055, 0.66, 1.68)
+        this.rig.worldToLocal(animal.shoulder(i, this.shoulder))
+        this.delta.subVectors(this.shoulder, this.hitch)
+        line.position.copy(this.hitch).lerp(this.shoulder, 0.5)
+        line.scale.y = this.delta.length()
+        line.quaternion.setFromUnitVectors(this.up, this.delta.normalize())
+      }
     }
-    for (const { joint, angle } of this.seatJoints)
-      joint.rotation.x = angle * seated
-    for (const arm of this.packingArms)
-      arm.rotation.x = -0.8 - 0.12 * Math.sin(time * 2)
+    this.rig.localToWorld(this.seatSupport.set(-0.34, 1.01, 0.55))
+    this.humans?.pose(human, this.seatSupport)
     this.boxes.forEach((box, i) => {
-      box.visible = i < packed
+      box.visible = deer.home ? i < 3 : !!slots[i]
     })
-    // The fixed strap in the art spans both rows of three full-size parcels.
-    if (this.strap) this.strap.visible = packed === this.boxes.length
+    if (this.strap) this.strap.visible = !deer.home && slots.every(Boolean)
   }
 
   dispose() {
     this.disposed = true
-    for (const { root, mixer } of this.deer.values()) {
-      mixer.stopAllAction()
-      mixer.uncacheRoot(root)
-    }
+    for (const animal of this.deer.values()) animal.dispose()
     this.stock.clear()
     this.deer.clear()
   }

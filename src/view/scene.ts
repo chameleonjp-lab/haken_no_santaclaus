@@ -1,4 +1,14 @@
 import * as T from 'three'
+import {
+  CargoSlots,
+  pulse,
+  ramp,
+  gaitTime,
+  mountTravel,
+  leavingWithLastParcel,
+  MotionCues,
+} from './motion-state'
+import { KrampusMotion } from './krampus-motion'
 import { DeliveryModels, loadModel, releaseObjects } from './delivery-models'
 import { Pieces, crowdSanta, crowdSleigh, house, parcel, pine } from './models'
 import {
@@ -157,6 +167,11 @@ function town() {
     )
     p.put('box', '#efe3c5', x + 0.8, 1.02, 11.28, 0.38, 0.035, 0.27)
   }
+  // Counter at the actual reach of the courier's rigid right glove.
+  p.put('box', '#946245', 0.29, 0.67, 16.52, 1.52, 0.1, 0.77)
+  p.put('box', '#b77c52', -0.12, 0.865, 16.35, 0.52, 0.1, 0.46)
+  for (const x of [-0.3, 0.88])
+    p.put('box', '#694535', x, 0.31, 16.52, 0.12, 0.62, 0.56)
   for (let i = 0; i < 130; i++) {
     const a = i * 2.39996,
       r = 254 + ((i * 17) % 55),
@@ -298,10 +313,12 @@ export class NightScene {
   )
   private glitter: T.Points
   private krampus = new T.Group()
-  private mixer?: T.AnimationMixer
-  private clips: Record<string, T.AnimationAction> = {}
-  private clip = ''
-  private stolenGift?: T.Mesh
+  private foeMotion?: KrampusMotion
+  private socketOffset = V()
+  private parcelTilt = new T.Euler()
+  private parcelRotation = new T.Quaternion()
+  private neutralRotation = new T.Quaternion()
+  private stolenGift?: T.Group
   private visualAt = 0
   private lastRun = ''
   private readyFrame = true
@@ -342,12 +359,40 @@ export class NightScene {
   private distantGifts: T.InstancedMesh
   private pickupGift = giftMesh(0.55, '#268b76')
   private heldGift = giftMesh(0.48, '#268b76')
-  private handoffStart = V()
-  private pickupAt = -100
-  private lastPackedCount = 0
+  private addressSlip = new T.Mesh(
+    new T.BoxGeometry(0.14, 0.008, 0.085),
+    new T.MeshStandardMaterial({ color: 0xfff2cb }),
+  )
+  private flaps = [-1, 1].map((side) => {
+    const hinge = new T.Group(),
+      paper = new T.Mesh(
+        new T.BoxGeometry(0.236, 0.008, 0.37),
+        new T.MeshStandardMaterial({ color: 0x539c85 }),
+      )
+    paper.position.x = -side * 0.118
+    hinge.position.set(side * 0.234, 0.209, 0)
+    hinge.add(paper)
+    return hinge
+  })
+  private cargo = new CargoSlots()
+  private beltGifts = Array.from({ length: 6 }, () => ({
+    mesh: giftMesh(0.48, '#268b76'),
+    start: V(),
+    at: -Infinity,
+  }))
+  private nextBelt = 0
+  private activePickup = ''
+  private workTime = -Infinity
+  private lateral = 0
+  private vertical = 0
+  private lastLateral = 0
+  private lastVertical = 0
+  private reading = 0
+  private selected = 0
+  private lookDir = V()
   private receiptIndex = 0
   private deliveries = Array.from({ length: 6 }, () => ({
-    gift: giftMesh(0.52, '#b4383b'),
+    gift: new T.Group(),
     windows: new T.Mesh(
       new T.BoxGeometry(1.72, 1.64, 0.18),
       new T.MeshBasicMaterial({
@@ -367,6 +412,7 @@ export class NightScene {
       }),
     ),
     from: V(),
+    rotation: new T.Quaternion(),
     to: V(),
     at: -100,
   }))
@@ -404,8 +450,15 @@ export class NightScene {
       this.dangerRing,
       this.pickupGift,
     )
-    this.heldGift.position.set(0, 1.03, 0.44)
-    this.cast.foreman.add(this.heldGift)
+    this.heldGift.name = 'PackingParcel'
+    this.pickupGift.name = 'HandoffParcel'
+    this.addressSlip.name = 'AddressSlip'
+    this.heldGift.add(...this.flaps)
+    this.scene.add(this.heldGift, this.addressSlip)
+    for (const b of this.beltGifts) {
+      b.mesh.visible = false
+      this.scene.add(b.mesh)
+    }
     this.dangerRing.add(this.dangerFill)
     for (const d of this.deliveries) {
       this.scene.add(d.gift, d.flash, d.windows)
@@ -456,19 +509,10 @@ export class NightScene {
     try {
       const g = await loadModel('krampus')
       s.krampus.add(g.scene)
-      s.mixer = new T.AnimationMixer(g.scene)
-      for (const clip of g.animations) {
-        const a = s.mixer.clipAction(clip)
-        s.clips[clip.name] = a
-        if (!['idle', 'approach'].includes(clip.name)) {
-          a.setLoop(T.LoopOnce, 1)
-          a.clampWhenFinished = true
-        }
-      }
-      const p = new Pieces()
-      parcel(p, 0, 0, 0, 0.5, '#297260')
-      s.stolenGift = p.mesh()
-      g.scene.getObjectByName('GrabSocket_R')?.add(s.stolenGift)
+      s.foeMotion = new KrampusMotion(g.scene, g.animations)
+      s.stolenGift = new T.Group()
+      s.stolenGift.name = 'StolenParcel'
+      s.foeMotion.socket.add(s.stolenGift)
       s.krampus.visible = false
       await s.cast.loadPeopleAndSleigh()
       return s
@@ -512,7 +556,7 @@ export class NightScene {
     this.cast.foreman.visible = nearby
     this.crowd.count = 24 + station - (nearby ? 1 : 0)
     this.workBoxes.count = station - (nearby ? 1 : 0)
-    this.distantGifts.visible = sightseeing
+    this.distantGifts.visible = true
     let visibleGifts = 0
     for (let i = 0; i < 24 + station; i++) {
       const p = (t + i * 2) % 48,
@@ -521,14 +565,25 @@ export class NightScene {
         y = 0,
         z = 0,
         rot = 0,
-        scale = 1
+        scale = 1,
+        lean = 0
       if (i < 24) {
         const lane = i % 3
         if (p < 11) {
-          x = -8 + (p / 11) * 4
-          z = 9 + lane * 1.4
-          y = 0.03 + Math.abs(Math.sin(p * 4)) * 0.05
+          const walk = ramp(2, 9.6, p),
+            mount = ramp(9.6, 11, p)
+          x = -8 + 4 * walk
+          z = 9 + lane * 1.4 + mount
+          y = 0.03 + 0.05 * Math.abs(Math.sin(p * 4)) * pulse(p - 2, 2, 7.6)
+          lean = 0.2 * pulse(p, 0.7, 2) + 0.14 * pulse(p - 9.6, 0.6, 1.4)
           rot = 1.25
+          if (p >= 0.7 && p < 10.6) {
+            d.position.set(x + 0.3, y + 0.89 + 0.12 * mount, z + 0.18)
+            d.rotation.set(0, rot, 0)
+            d.scale.setScalar(0.72)
+            d.updateMatrix()
+            this.distantGifts.setMatrixAt(visibleGifts++, d.matrix)
+          }
         } else {
           const v = ((p - 11) / 37) * Math.PI * 2
           const h = HOUSES[i % HOUSES.length],
@@ -556,13 +611,13 @@ export class NightScene {
         }
         d.position.set(x, y, z)
         d.rotation.set(0, rot, 0)
-        d.scale.setScalar(p < 11 ? 0.001 : 0.75)
+        const mounted = ramp(9.6, 11, p)
+        if (p < 11) d.position.set(-4, 0.035, 10 + lane * 1.4)
+        d.scale.setScalar(0.001 + 0.749 * ramp(9.1, 9.6, p))
         d.updateMatrix()
         this.crowdSled.setMatrixAt(i, d.matrix)
-        if (p >= 11) {
-          y += 0.6
-          scale = 0.61
-        }
+        y += 0.6 * mounted
+        scale = 1 - 0.39 * mounted
       } else {
         const j = i - 24,
           bench = j % 3,
@@ -591,13 +646,17 @@ export class NightScene {
         this.workBoxes.setMatrixAt(j, d.matrix)
       }
       d.position.set(x, y, z)
-      d.rotation.set(i >= 24 ? Math.max(0, Math.sin(a * 9)) * 0.28 : 0, rot, 0)
+      d.rotation.set(
+        i >= 24 ? Math.max(0, Math.sin(a * 9)) * 0.28 : lean,
+        rot,
+        0,
+      )
       d.scale.setScalar(scale)
       d.updateMatrix()
       if (nearby && i === 24 + station - 1) {
         // One packing station uses the detailed Santa, within the existing head count.
-        this.cast.foreman.position.copy(d.position)
-        this.cast.foreman.quaternion.copy(d.quaternion)
+        this.cast.foreman.position.set(0.31, 0, 16.04)
+        this.cast.foreman.rotation.y = 0
       } else this.crowd.setMatrixAt(i, d.matrix)
     }
     this.workBoxes.instanceMatrix.needsUpdate = true
@@ -612,6 +671,7 @@ export class NightScene {
     dt: number,
     steady: boolean,
     home = false,
+    cues = new MotionCues(),
   ) {
     this.cast.showRental(kind)
     if (this.lastHome !== home) {
@@ -619,15 +679,19 @@ export class NightScene {
       this.resize()
       this.readyFrame = true
     }
-    const t = home ? (this.visualAt += dt) : s.now,
+    this.visualAt = cues.homeTime
+    const t = home ? this.visualAt : s.now,
       run = s.runId ?? ''
     if (run !== this.lastRun) {
       this.lastRun = run
       this.readyFrame = true
       this.knownAttack = null
       this.receiptIndex = 0
-      this.lastPackedCount = 0
-      this.pickupAt = -100
+      this.activePickup = ''
+      this.workTime = -Infinity
+      this.reading = this.selected = 0
+      this.lateral = this.vertical = this.lastLateral = this.lastVertical = 0
+      for (const b of this.beltGifts) b.at = -Infinity
       for (const d of this.deliveries) d.at = -100
     }
     const v = s.vehicle,
@@ -660,7 +724,6 @@ export class NightScene {
       rig.rotation.set(0.025, -0.72, -0.075)
     } else if (fly) {
       rig.position.copy(v.position)
-      if (!steady) rig.rotation.z = -(v.flight?.input.lateral ?? 0) * 0.12
     } else if (v.phase === 'summoning') {
       rig.position.y = 7 * (1 - smooth(progress))
       rig.position.z += 8 * (1 - smooth(progress))
@@ -675,34 +738,109 @@ export class NightScene {
           ? smooth((progress - 0.38) / 0.62)
           : 1 - smooth(progress / 0.64))
     }
+    this.cargo.sync(s)
+    const elapsed = t - this.workTime,
+      flight = v.flight
+    const offsetX = flight?.offset.lateral ?? 0,
+      offsetY = flight?.offset.vertical ?? 0
+    if (elapsed > 0) {
+      const moving = fly && elapsed < 0.5,
+        follow =
+          1 -
+          Math.exp(-elapsed / { small: 0.1, medium: 0.14, large: 0.18 }[kind])
+      const rate = (x: number) => Math.max(-1, Math.min(1, x))
+      this.lateral +=
+        ((moving ? rate((offsetX - this.lastLateral) / (4 * elapsed)) : 0) -
+          this.lateral) *
+        follow
+      this.vertical +=
+        ((moving ? rate((offsetY - this.lastVertical) / (2.5 * elapsed)) : 0) -
+          this.vertical) *
+        follow
+      this.reading +=
+        (Number(cues.reading) - this.reading) * Math.min(1, elapsed / 0.18)
+      this.selected +=
+        (Number(cues.selected) - this.selected) * Math.min(1, elapsed / 0.12)
+    }
+    this.workTime = t
+    this.lastLateral = offsetX
+    this.lastVertical = offsetY
+    if (fly && !steady) rig.rotation.z = this.lateral * 0.12
     this.seat.copy(this.cast.seatedOrigin)
     rig.localToWorld(this.seat)
-    this.player.position.lerpVectors(this.warehousePose, this.seat, mounted)
+    const travel =
+      v.phase === 'landing' ? mountTravel('landing', progress) : mounted
+    this.player.position.lerpVectors(this.warehousePose, this.seat, travel)
+    if (v.phase === 'landing' || v.phase === 'boarding')
+      this.player.position.addScaledVector(
+        right,
+        0.7 * Math.sin(Math.PI * travel),
+      )
     this.player.quaternion.slerpQuaternions(
       this.groundRotation,
       rig.quaternion,
-      mounted,
+      travel,
     )
-    const airborne = home || fly || rig.position.y > 0.15
-    let packed = 0
-    for (const id in s.parcels) if (s.parcels[id].phase === 'carried') packed++
-    this.cast.pose(t, airborne, mounted, home ? 3 : packed)
     this.animateCrowd(t, v.flight?.mode === 'sightseeing')
-    if (packed > this.lastPackedCount && v.phase === 'warehouse') {
-      this.pickupAt = s.now
-      this.heldGift.getWorldPosition(this.handoffStart)
+    const accident = pulse(t - (s.accidents.at(-1)?.at ?? -Infinity), 0.08, 0.4)
+    const receipt = s.receipts.at(-1),
+      theft = s.thefts.at(-1)
+    const deliveryLook = pulse(
+      t - (receipt?.deliveredAt ?? -Infinity),
+      0.08,
+      0.32,
+    )
+    let look = 0
+    if (deliveryLook && receipt) {
+      const house = HOUSES.find((h) => h.id === receipt.houseId)!
+      this.lookDir.set(house.x - rig.position.x, 0, house.z - rig.position.z)
+      look = -15 * Math.sign(this.lookDir.dot(right)) * deliveryLook
     }
-    this.lastPackedCount = packed
-    const pickup = clamp01((s.now - this.pickupAt) / 0.85)
-    this.pickupGift.visible = !home && v.phase === 'warehouse' && pickup < 1
-    this.heldGift.visible = !this.pickupGift.visible
-    if (this.pickupGift.visible) {
-      this.pickupGift.position
-        .set(0.22, 0.91, 16.86)
-        .lerp(this.handoffStart, 1 - pickup)
-      this.pickupGift.position.y += Math.sin(pickup * Math.PI) * 0.36
-      this.pickupGift.rotation.y = pickup * 1.2
-    }
+    look += 18 * pulse(t - (theft?.at ?? -Infinity), 0.16, 0.55)
+    const returning = !!flight && flight.mode !== 'delivery'
+    const endOfLoad = Math.max(
+      receipt?.deliveredAt ?? -Infinity,
+      theft?.at ?? -Infinity,
+    )
+    const strideTime = gaitTime(s, kind, t, progress, endOfLoad)
+    const pickupAge =
+      v.phase === 'warehouse' && !home ? t - this.cargo.latestPickup : Infinity
+    this.cast.pose(
+      {
+        time: t,
+        phase: v.phase,
+        progress,
+        seated: mounted,
+        read: this.reading,
+        nod:
+          pulse(t - cues.acceptedAt, 0.12, 0.32) -
+          pulse(t - cues.confirmedAt, 0.12, 0.3),
+        select: this.selected,
+        wrongAge: t - cues.wrongAt,
+        pickupAge,
+        previousPickupAge:
+          pickupAge === Infinity ? Infinity : t - this.cargo.previousPickup,
+        lateral: this.lateral,
+        vertical: this.vertical,
+        accident,
+        look,
+        returning,
+        sightseeing: flight?.mode === 'sightseeing',
+      },
+      {
+        time: t,
+        phase: v.phase,
+        progress,
+        home,
+        strideTime,
+        lateral: this.lateral,
+        vertical: this.vertical,
+        accident,
+        alert: s.attacks.current ? 1 : 0,
+      },
+      this.cargo.slots,
+    )
+    this.handoff(s, home, pickupAge)
     this.keyLight.position.copy(
       rig.visible ? rig.position : this.player.position,
     )
@@ -727,8 +865,8 @@ export class NightScene {
         this.targetId = target.id
       }
     }
-    this.deliveryEffects(s)
-    this.enemy(s, dt, forward)
+    this.deliveryEffects(s, cues)
+    this.enemy(s, forward, cues)
     const eye = this.eye,
       aim = this.aim
     if (home) {
@@ -766,25 +904,126 @@ export class NightScene {
     this.readyFrame = false
     this.renderer.render(this.scene, this.camera)
   }
-  private deliveryEffects(s: RunState) {
+  private handoff(s: RunState, home: boolean, age: number) {
+    const actor = this.cast.humans!
+    const warehouse = !home && s.vehicle.phase === 'warehouse'
+    const newIds = this.cargo.newPickups
+    if (newIds.length) {
+      // An interrupted box continues to the counter independently of the next handoff.
+      for (let i = 0; i < newIds.length; i++) {
+        if (
+          warehouse &&
+          age >= 0 &&
+          age < 0.85 &&
+          ((i === 0 && this.activePickup && this.pickupGift.visible) || i > 0)
+        ) {
+          const b = this.beltGifts[this.nextBelt++ % this.beltGifts.length]
+          b.at = s.now
+          b.start.copy(i === 0 ? this.pickupGift.position : actor.workCenter)
+        }
+      }
+      this.activePickup = newIds[newIds.length - 1]
+    }
+    this.pickupGift.visible = warehouse && age >= 0 && age < 0.85
+    if (this.pickupGift.visible) {
+      this.pickupGift.position.copy(actor.parcelCenter)
+      this.pickupGift.scale.setScalar(
+        (0.48 + (0.55 - 0.48) * ramp(0, 0.22, age)) / 0.55,
+      )
+    }
+    this.heldGift.visible =
+      this.cast.foreman.visible && !this.pickupGift.visible
+    if (this.heldGift.visible) this.heldGift.position.copy(actor.workCenter)
+    const cycle = (home ? this.visualAt : s.now) % 4.45
+    for (const [i, flap] of this.flaps.entries()) {
+      flap.visible = !this.workLow && cycle >= 1.2
+      flap.rotation.z =
+        (i === 0 ? 1 : -1) *
+        (1 - ramp(1.52 + i * 0.54, 2.06 + i * 0.54, cycle)) *
+        1.35
+    }
+    this.addressSlip.visible =
+      this.cast.foreman.visible && (this.pickupGift.visible || cycle >= 2.8)
+    if (this.addressSlip.visible) {
+      const dest = this.lookDir.copy(
+        this.pickupGift.visible ? actor.parcelCenter : actor.workCenter,
+      )
+      dest.y += this.pickupGift.visible ? 0.241 : 0.214
+      actor.labelTip.getWorldPosition(this.addressSlip.position)
+      this.addressSlip.position.lerp(
+        dest,
+        this.pickupGift.visible ? 1 : ramp(2.96, 3.22, cycle),
+      )
+    }
+    for (const [i, b] of this.beltGifts.entries()) {
+      const q = (s.now - b.at) / 0.35
+      b.mesh.visible = warehouse && q >= 0 && q < 1
+      if (b.mesh.visible)
+        b.mesh.position
+          .copy(b.start)
+          .lerp(
+            this.lookDir.set(0.6 + (i % 3) * 0.12, 0.94, 16.52),
+            ramp(0, 1, q),
+          )
+    }
+  }
+  bankAt(at: number, offsetX: number, kind: ReindeerType) {
+    const dt = at - this.workTime
+    if (dt <= 0 || !Number.isFinite(dt)) return this.lateral * 0.12
+    const intent = Math.max(
+      -1,
+      Math.min(1, (offsetX - this.lastLateral) / (4 * dt)),
+    )
+    return (
+      0.12 *
+      (this.lateral +
+        (intent - this.lateral) *
+          (1 - Math.exp(-dt / { small: 0.1, medium: 0.14, large: 0.18 }[kind])))
+    )
+  }
+  private deliveryEffects(s: RunState, cues: MotionCues) {
+    const skippedTo = s.returnSkips.at(-1)?.toSec ?? -Infinity
     while (this.receiptIndex < s.receipts.length) {
       const receipt = s.receipts[this.receiptIndex++],
         h = HOUSES.find((h) => h.id === receipt.houseId)
-      if (!h || s.now - receipt.deliveredAt > 1.4) continue
+      if (
+        !h ||
+        receipt.deliveredAt <= skippedTo ||
+        s.now - receipt.deliveredAt > 3.2
+      )
+        continue
       const d = this.deliveries[this.nextDelivery++ % this.deliveries.length]
-      d.from.copy(this.cast.rig.position)
-      d.from.y += 1.05
+      const slot = this.cargo.origin(receipt.parcelId)
+      if (slot === undefined) continue
+      const launch = cues.deliveries.get(receipt.parcelId)
+      if (launch) {
+        this.cast.cargoCenterAt(slot, launch.pose, launch.bank, d.from)
+        d.rotation.setFromEuler(
+          this.parcelTilt.set(
+            0,
+            Math.atan2(launch.pose.forward.x, launch.pose.forward.z),
+            launch.bank,
+            'YXZ',
+          ),
+        )
+      } else {
+        this.cast.cargoCenter(slot, d.from)
+        d.rotation.copy(this.cast.rig.quaternion)
+      }
+      this.cast.showMovingBox(slot, d.gift)
       d.to.set(h.x, 7.9, h.z)
       d.at = receipt.deliveredAt
     }
     for (const d of this.deliveries) {
+      if (d.at <= skippedTo) d.at = -Infinity
       const age = s.now - d.at,
         q = clamp01(age / 0.72)
       d.gift.visible = age >= 0 && age < 0.72
       if (d.gift.visible) {
         d.gift.position.lerpVectors(d.from, d.to, smooth(q))
         d.gift.position.y += Math.sin(q * Math.PI) * 1.3
-        d.gift.rotation.set(q * 0.5, q * 3, 0)
+        this.parcelRotation.setFromEuler(this.parcelTilt.set(q * 0.5, q * 3, 0))
+        d.gift.quaternion.copy(d.rotation).multiply(this.parcelRotation)
       }
       d.windows.visible = age >= 0.6 && age < 3.2
       if (d.windows.visible) {
@@ -801,62 +1040,28 @@ export class NightScene {
       }
     }
   }
-  private enemy(s: RunState, dt: number, f: T.Vector3) {
+  private enemy(s: RunState, f: T.Vector3, cues: MotionCues) {
     const active = s.attacks.current,
       current = s.vehicle.flight
     if (active) this.knownAttack = active
-    const a = active ?? this.knownAttack
+    const a = active ?? cues.warning ?? this.knownAttack
     const theft = s.thefts[s.thefts.length - 1]
     const stolen = !!a && theft?.attackId === a.attackId
-    const lingering = stolen && s.now < theft.at + 1 && !!current
+    const lingering = leavingWithLastParcel(s, a)
     this.krampus.visible =
       !!a && (!!active || lingering) && s.phase !== 'finished'
     this.dangerRing.visible =
       !!current && !!active && active.phase !== 'retreat'
     if (!a || !this.krampus.visible) {
-      if (this.clip) {
-        this.mixer?.stopAllAction()
-        this.clip = ''
-      }
+      this.foeMotion?.stop()
+      if (this.stolenGift) this.stolenGift.visible = false
       this.knownAttack = null
       return
     }
     const age = s.now - a.warnedAt,
       u = s.now - a.strikeAt
-    const clip =
-      age < 0.16
-        ? 'approach'
-        : age < 0.3
-          ? 'idle'
-          : u < -0.5
-            ? 'telegraph'
-            : u < 0
-              ? 'lunge'
-              : stolen && u < 0.4
-                ? 'steal'
-                : 'retreat'
-    if (clip !== this.clip) {
-      this.mixer?.stopAllAction()
-      this.clips[clip]
-        ?.reset()
-        .setDuration(
-          clip === 'telegraph'
-            ? 1.2
-            : clip === 'lunge'
-              ? 0.5
-              : clip === 'steal'
-                ? 0.4
-                : clip === 'retreat'
-                  ? stolen
-                    ? 0.6
-                    : 1
-                  : 0.16,
-        )
-        .play()
-      this.clip = clip
-    }
+    this.foeMotion!.pose(age, stolen)
     if (this.stolenGift) this.stolenGift.visible = stolen && u >= 0
-    if (s.phase === 'active') this.mixer?.update(dt)
     const center = this.dangerWorld
       .copy(this.cast.rig.position)
       .addScaledVector(
@@ -872,15 +1077,57 @@ export class NightScene {
     else if (a.direction === 'left' || a.direction === 'right')
       dir.copy(this.right).multiplyScalar(a.direction === 'left' ? -1 : 1)
     else dir.copy(f).multiplyScalar(a.direction === 'front' ? 1 : -1)
+    // During the final reach, the hand meets the parcel when the rider stayed
+    // inside the warned area. On a miss the hand stays at the warned position.
+    const slot = this.cargo.origin(a.targetParcelId)
+    if (stolen && slot !== undefined && this.stolenGift)
+      this.cast.showMovingBox(slot, this.stolenGift)
+    const goal = this.aim.copy(center)
+    if (slot !== undefined) {
+      this.cast.cargoCenter(slot, goal)
+      const dx = a.dangerCenter.lateral - (current?.offset.lateral ?? 0),
+        dy = a.dangerCenter.vertical - (current?.offset.vertical ?? 0)
+      const misses = u >= 0 ? !stolen : Math.hypot(dx, dy) > 1.4
+      const fixed = misses ? 1 : 1 - ramp(1.84, 2, age)
+      goal.addScaledVector(this.right, dx * fixed)
+      goal.y += dy * fixed
+    }
+    const above = a.direction === 'above'
+    this.krampus.rotation.set(
+      above ? (25 * Math.PI) / 180 : 0,
+      above ? Math.atan2(f.x, f.z) : Math.atan2(-dir.x, -dir.z),
+      0,
+      'YXZ',
+    )
     const distance =
-      u < -0.5 ? 6 - Math.min(1.5, age) : u < 0 ? 1 + 7 * -u : 1 + u * 8
-    this.krampus.position.copy(center).addScaledVector(dir, distance)
-    this.krampus.position.y += 0.4
-    this.krampus.rotation.y = Math.atan2(-dir.x, -dir.z)
+      age < 1.5
+        ? 6 - age
+        : age < 2
+          ? 4.5 * (1 - ramp(1.5, 2, age))
+          : 8 * ramp(2, 3, age)
+    this.socketOffset
+      .copy(
+        stolen && u >= 0
+          ? this.foeMotion!.gripSocket
+          : this.foeMotion!.strikeSocket,
+      )
+      .applyQuaternion(this.krampus.quaternion)
+    this.krampus.position
+      .copy(goal)
+      .sub(this.socketOffset)
+      .addScaledVector(dir, distance)
+    if (this.stolenGift?.visible) {
+      // Match the box's rack orientation at contact, then turn it with the hand.
+      this.foeMotion!.socket.getWorldQuaternion(this.parcelRotation).invert()
+      this.stolenGift.quaternion
+        .copy(this.parcelRotation)
+        .multiply(this.cast.rig.quaternion)
+        .slerp(this.neutralRotation, ramp(0, 0.25, u))
+    }
   }
   dispose() {
     this.observer.disconnect()
-    this.mixer?.stopAllAction()
+    this.foeMotion?.dispose()
     this.cast.dispose()
     releaseObjects(this.scene)
     if (this.scene.background instanceof T.Texture)

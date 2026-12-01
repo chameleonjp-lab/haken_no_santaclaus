@@ -222,9 +222,14 @@ export type RunState = {
   processedCommandIds: Set<Id>
   result: Result | null
 }
+export type DeliveryPose = Readonly<{
+  position: Vec3
+  forward: Vec3
+  offset: Offset
+}>
 export type Effect =
   | { type: 'started'; runId: Id }
-  | { type: 'delivered'; receipt: Receipt }
+  | { type: 'delivered'; receipt: Receipt; vehiclePose: DeliveryPose }
   | { type: 'accident'; accident: Accident }
   | { type: 'attackWarning'; attack: Readonly<Attack> }
   | { type: 'stolen'; theft: Theft }

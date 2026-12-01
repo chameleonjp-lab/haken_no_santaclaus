@@ -1,3 +1,4 @@
+import { HomeClock, MotionCues } from './view/motion-state'
 import './ui/styles.css'
 import {
   createReadyState,
@@ -116,14 +117,27 @@ function clearInput() {
   joyX = joyY = 0
   if (s.vehicle.flight) s.vehicle.flight.input = { lateral: 0, vertical: 0 }
 }
+const motionInput = new MotionCues(),
+  homeClock = new HomeClock()
 function command(c: CommandBody, clock = s.now) {
   if (!s.runId) return
+  const acceptedBefore =
+    c.type === 'acceptOffer' && !!s.orders[c.payload.orderId]
+  const confirmedBefore = s.route.confirmed
   const tr = applyCommand(s, {
     ...c,
     runId: s.runId,
     at: clock,
     id: s.runId + '/' + ++seq,
   })
+  if (
+    c.type === 'acceptOffer' &&
+    !acceptedBefore &&
+    s.orders[c.payload.orderId]
+  )
+    motionInput.acceptedAt = s.now
+  if (c.type === 'confirmRoute' && !confirmedBefore && s.route.confirmed)
+    motionInput.confirmedAt = s.now
   effects(tr.effects)
 }
 function effects(list: readonly Effect[]) {
@@ -131,12 +145,27 @@ function effects(list: readonly Effect[]) {
     bells.ring(e.type)
     switch (e.type) {
       case 'started':
+        motionInput.reset()
         records.onStart(e.runId, s.rental)
         break
+      case 'attackWarning':
+        motionInput.warning = e.attack
+        break
       case 'notice':
+        if (e.messageKey === 'wrongPackage') motionInput.wrongAt = s.now
         say(t('wrong'))
         break
       case 'delivered':
+        motionInput.deliveries.set(e.receipt.parcelId, {
+          pose: e.vehiclePose,
+          bank: prefs.steady
+            ? 0
+            : (scene?.bankAt(
+                e.receipt.deliveredAt,
+                e.vehiclePose.offset.lateral,
+                s.rental.reindeerType,
+              ) ?? 0),
+        })
         say(
           t('delivered') +
             ' · ' +
@@ -486,6 +515,7 @@ function frame(wall: number) {
     toast.classList.remove('visible')
   const home = s.phase === 'ready',
     show = home || s.phase === 'active'
+  motionInput.homeTime = homeClock.sample(wall, home && !document.hidden)
   if (
     scene &&
     readiness === 'ready' &&
@@ -493,12 +523,15 @@ function frame(wall: number) {
     !document.hidden &&
     (!home || wall - lastTiming > 42)
   ) {
+    motionInput.reading = panel === 'pickup' || panel === 'route'
+    motionInput.selected = !!chosen
     scene.draw(
       s,
       home ? kind : s.rental.reindeerType,
       Math.min(dt, 0.25),
       prefs.steady,
       home,
+      motionInput,
     )
     lastTiming = wall
   }
@@ -873,6 +906,7 @@ document.addEventListener('contextmenu', (e) => {
   if ((e.target as HTMLElement).closest('.working,.rentals')) e.preventDefault()
 })
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) homeClock.sample(performance.now(), false)
   if (document.hidden) pause()
 })
 window.addEventListener('blur', () => {
@@ -899,7 +933,14 @@ function selectRental(selected: ReindeerType) {
         current.renderer.getContext().isContextLost()
       )
         return
-      current.draw(s, selected, 0, prefs.steady, s.phase === 'ready')
+      current.draw(
+        s,
+        selected,
+        0,
+        prefs.steady,
+        s.phase === 'ready',
+        motionInput,
+      )
       readiness = 'ready'
       paint()
     })

@@ -507,3 +507,18 @@ test('T07 T09 T31 duplicate destinations group, all parcels count separately, ro
   assert.equal(s.receipts[0].pickedUpAt, 0)
   assert.ok(s.receipts[1].pickedUpAt > 0)
 })
+
+test('配達した瞬間のそりの位置は、次の画面を描くまでに進んでも変わらない', () => {
+  const s = run('small')
+  pack(s, accept(s))
+  takeoff(s)
+  const event = advanceTo(s, 20).effects.find((e) => e.type === 'delivered')
+  assert.ok(event?.type === 'delivered')
+  assert.ok(event.vehiclePose)
+  const other = run('small')
+  pack(other, accept(other))
+  takeoff(other)
+  advanceTo(other, event.receipt.deliveredAt)
+  assert.deepEqual(event.vehiclePose.position, other.vehicle.position)
+  assert.notDeepEqual(event.vehiclePose.position, s.vehicle.position)
+})
