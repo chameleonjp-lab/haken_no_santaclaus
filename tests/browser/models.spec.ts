@@ -1,0 +1,150 @@
+import type { Object3D, Scene } from 'three'
+import { act, expect, tap, test } from './fixture'
+
+declare global {
+  interface Window {
+    __THREE_DEVTOOLS__: EventTarget
+    renderedSantaParts: () => string[]
+    visibleJoint: (name: string, actor?: string) => number[] | undefined
+  }
+}
+
+test('選んだトナカイと派遣サンタを描き、受取と配達を荷台に反映する', async ({
+  game,
+}) => {
+  await game.addInitScript(() => {
+    const events = new EventTarget()
+    window.__THREE_DEVTOOLS__ = events
+    let rendered: Scene | undefined
+    events.addEventListener('observe', (event) => {
+      const object = (event as CustomEvent).detail
+      if (object.isScene)
+        object.onBeforeRender = () => {
+          rendered = object
+        }
+    })
+    window.visibleJoint = (name, actor) => {
+      let rotation: number[] | undefined
+      const root = actor ? rendered?.getObjectByName(actor) : rendered
+      root?.traverseVisible((o) => {
+        if (o.name === name) rotation = o.quaternion.toArray()
+      })
+      return rotation
+    }
+    window.renderedSantaParts = () => {
+      const names: string[] = []
+      rendered?.traverseVisible((o: Object3D) => names.push(o.name))
+      return names
+    }
+  })
+  const loads: string[] = []
+  game.on('request', (request) => {
+    if (request.url().endsWith('.glb'))
+      loads.push(request.url().split('/').pop()!)
+  })
+  await game.reload()
+  const parts = () => game.evaluate(() => window.renderedSantaParts())
+  await expect(act(game, 'start')).toBeEnabled({ timeout: 20000 })
+  await expect.poll(parts).toContain('DeliverySleigh')
+  expect(await parts()).toEqual(
+    expect.arrayContaining(['ReindeerBellMesh', 'DeliveryCourier']),
+  )
+  expect(loads).not.toContain('reindeer-teal-harness.glb')
+  expect(
+    await act(game, 'rental')
+      .locator('img')
+      .evaluateAll((images) =>
+        images.every((img) => (img as HTMLImageElement).naturalWidth > 0),
+      ),
+  ).toBe(true)
+  for (const [kind, name, joint] of [
+    ['small', 'HarnessedReindeer', 'ForeShoulderL'],
+    ['large', 'BroadAntlerReindeer', 'ForeShoulder_L'],
+    ['medium', 'ReindeerBellMesh', 'ShoulderL'],
+  ]) {
+    await game
+      .locator('[data-act="rental"][data-value="' + kind + '"]')
+      .tap({ force: true })
+    await expect(act(game, 'start')).toBeEnabled({ timeout: 20000 })
+    await game.clock.fastForward(100)
+    expect(await parts()).toContain(name)
+    const angle = () => game.evaluate((n) => window.visibleJoint(n), joint)
+    const before = await angle()
+    expect(before).toHaveLength(4)
+    await game.clock.fastForward(140)
+    expect(await angle()).not.toEqual(before)
+  }
+  expect(loads.filter((n) => n === 'reindeer-bell.glb')).toHaveLength(1)
+  await tap(game, 'start')
+  await game.clock.fastForward(30)
+  expect(await parts()).toEqual(
+    expect.arrayContaining(['Santa', 'DeliveryCourier']),
+  )
+  expect(await parts()).not.toContain('DeliverySleigh')
+  const riderLeg = () =>
+    game.evaluate(() => window.visibleJoint('Thigh_L', 'DeliveryCourier'))
+  const standing = await riderLeg()
+  expect(standing).toHaveLength(4)
+  await tap(game, 'accept')
+  await tap(game, 'pickup')
+  const label = (await game.locator('.match-target').innerText())
+    .replace(/^#\d+\s*/, '')
+    .trim()
+  await act(game, 'box').filter({ hasText: label }).tap({ force: true })
+  await tap(game, 'receive')
+  await tap(game, 'route')
+  await tap(game, 'confirm')
+  await tap(game, 'summon')
+  await game.clock.fastForward(1100)
+  const boxes = async () =>
+    (await parts()).filter((n) => /^Parcel_\d_\d$/.test(n))
+  expect(await boxes()).toHaveLength(1)
+  await tap(game, 'board')
+  await game.clock.fastForward(900)
+  await game.clock.fastForward(200)
+  expect(await parts()).toEqual(
+    expect.arrayContaining([
+      'DeliveryCourier',
+      'DeliverySleigh',
+      'ReindeerBellMesh',
+    ]),
+  )
+  expect(await riderLeg()).not.toEqual(standing)
+  for (let i = 0; i < 250 && !(await act(game, 'skipReturn').count()); i++)
+    await game.clock.fastForward(200)
+  await expect(game.locator('.hud')).toContainText('1 / 8')
+  expect(await boxes()).toHaveLength(0)
+})
+
+test('トナカイを続けて選んだときは最新の選択を使い、読込失敗後は再試行できる', async ({
+  game,
+}) => {
+  const small = game.locator('[data-act="rental"][data-value="small"]')
+  let failSmall!: () => void
+  const held = new Promise<void>((resolve) => {
+    failSmall = resolve
+  })
+  await game.route('**/reindeer-teal-harness.glb', async (route) => {
+    await held
+    await route.abort()
+  })
+  const pending = game.waitForRequest('**/reindeer-teal-harness.glb')
+  await small.tap()
+  await pending
+  await expect(act(game, 'start')).toBeDisabled()
+  await game.locator('[data-act="rental"][data-value="large"]').tap()
+  await expect(act(game, 'start')).toBeEnabled({ timeout: 20000 })
+  const failed = game.waitForEvent('requestfailed', (r) =>
+    r.url().endsWith('reindeer-teal-harness.glb'),
+  )
+  failSmall()
+  await failed
+  await expect(act(game, 'retry')).toHaveCount(0)
+  await small.tap()
+  await expect(act(game, 'retry')).toBeVisible()
+  await game.unroute('**/reindeer-teal-harness.glb')
+  await tap(game, 'retry')
+  await expect(act(game, 'start')).toBeEnabled({ timeout: 20000 })
+  await tap(game, 'start')
+  await expect(game.locator('.cargo')).toContainText('/ 2')
+})

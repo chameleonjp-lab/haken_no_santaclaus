@@ -112,7 +112,7 @@ const red = '#a82530',
   skin = '#eaa778',
   boot = '#332a32',
   brass = '#e9ae54'
-export function santa(seated = false) {
+export function crowdSanta() {
   const p = new Pieces()
   p.put('ball', red, 0, 0.89, 0, 0.46, 0.55, 0.36).put(
     'ball',
@@ -150,7 +150,7 @@ export function santa(seated = false) {
     p.rod(
       red,
       [0.32 * s, 1.16, 0],
-      [0.47 * s, 0.87, seated ? 0.36 : 0.12],
+      [0.47 * s, 0.87, 0.12],
       0.13,
     )
     p.put(
@@ -158,7 +158,7 @@ export function santa(seated = false) {
       '#426455',
       0.47 * s,
       0.85,
-      seated ? 0.4 : 0.15,
+      0.15,
       0.13,
       0.14,
       0.12,
@@ -166,94 +166,15 @@ export function santa(seated = false) {
     p.rod(
       red,
       [s * 0.19, 0.51, 0],
-      [s * 0.21, 0.24, seated ? 0.36 : 0.01],
+      [s * 0.21, 0.24, 0.01],
       0.15,
     )
-    p.put('ball', boot, s * 0.21, 0.13, seated ? 0.42 : 0.09, 0.16, 0.17, 0.23)
+    p.put('ball', boot, s * 0.21, 0.13, 0.09, 0.16, 0.17, 0.23)
   }
   p.put('cone', red, 0, 1.94, -0.02, 0.33, 0.57, 0.32, -0.23, 0, -0.14)
     .put('ball', fur, 0, 1.72, 0.01, 0.33, 0.105, 0.3)
     .put('ball', fur, 0.045, 2.21, -0.09, 0.087, 0.087, 0.087)
   return p.mesh()
-}
-export function deer(kind: string, movingLegs = false) {
-  const p = new Pieces(),
-    hide =
-      kind === 'small' ? '#e6b582' : kind === 'large' ? '#695049' : '#ad7752',
-    hoof = '#493e42'
-  const legs: T.Group[] = []
-  p.put('ball', hide, 0, 1.1, 0, 0.35, 0.44, 0.71).put(
-    'ball',
-    fur,
-    0,
-    1.16,
-    0.49,
-    0.28,
-    0.36,
-    0.21,
-  )
-  p.rod(hide, [0, 1.22, 0.38], [0, 1.8, 0.67], 0.22)
-    .put('ball', hide, 0, 1.85, 0.77, 0.25, 0.28, 0.37)
-    .put('ball', '#e7c5a1', 0, 1.75, 1.02, 0.19, 0.15, 0.24)
-    .put('ball', '#8e312f', 0, 1.79, 1.24, 0.1, 0.085, 0.07)
-    .put('ball', fur, 0, 1.28, -0.65, 0.12, 0.14, 0.21)
-  for (const s of [-1, 1]) {
-    p.put(
-      'ball',
-      hide,
-      s * 0.265,
-      2.02,
-      0.68,
-      0.18,
-      0.095,
-      0.08,
-      0,
-      0,
-      s * 0.4,
-    ).put('ball', hoof, s * 0.205, 1.9, 0.91, 0.037, 0.047, 0.044)
-    const a = [s * 0.14, 2.07, 0.66],
-      b = [s * 0.33, 2.42, 0.41],
-      c = [s * 0.51, 2.73, 0.29]
-    p.rod('#bb925e', a, b, 0.058)
-      .rod('#d4af76', b, c, 0.045)
-      .rod('#cfaa75', b, [s * 0.54, 2.49, 0.69], 0.039)
-      .rod('#d9b984', [s * 0.41, 2.58, 0.36], [s * 0.29, 2.76, 0.51], 0.034)
-    for (const z of [-0.43, 0.42]) {
-      const step = s * z > 0 ? 0.12 : -0.09
-      const leg = movingLegs ? new Pieces() : p
-      leg
-        .rod(hide, [s * 0.21, 0.91, z], [s * 0.23, 0.49, z + step], 0.09)
-        .rod(
-          '#795641',
-          [s * 0.23, 0.5, z + step],
-          [s * 0.24, 0.17, z + step - 0.07],
-          0.061,
-        )
-      leg.put('ball', hoof, s * 0.24, 0.11, z + step - 0.02, 0.084, 0.09, 0.12)
-      if (movingLegs) {
-        const pivot = new T.Group(),
-          mesh = leg.mesh()
-        pivot.position.set(s * 0.21, 0.91, z)
-        mesh.position.copy(pivot.position).multiplyScalar(-1)
-        pivot.add(mesh)
-        legs.push(pivot)
-      }
-    }
-  }
-  p.put('ball', '#a33337', 0, 1.49, 0.54, 0.239, 0.07, 0.23).put(
-    'ball',
-    brass,
-    0,
-    1.36,
-    0.75,
-    0.065,
-    0.082,
-    0.058,
-  )
-  const m = p.mesh()
-  for (const leg of legs) m.add(leg)
-  m.scale.setScalar(kind === 'small' ? 0.82 : kind === 'large' ? 1.21 : 1)
-  return m
 }
 export function parcel(
   p: Pieces,
@@ -267,7 +188,7 @@ export function parcel(
     .put('box', brass, x, y, z, size * 0.14, size * 0.86, size * 0.84)
     .put('box', brass, x, y + size * 0.43, z, size * 1.01, 0.023, size * 0.12)
 }
-export function sleigh() {
+export function crowdSleigh() {
   const p = new Pieces()
   p.put('box', '#85242e', 0, 0.55, -0.12, 1.29, 0.22, 2.2)
     .put('box', '#b23d39', 0, 0.83, -1.09, 1.34, 0.68, 0.14, -0.15)
@@ -289,30 +210,7 @@ export function sleigh() {
     for (const z of [-0.74, 0.65])
       p.rod(brass, [x, 0.15, z], [x, 0.48, z + 0.08], 0.055)
   }
-  const root = new T.Group()
-  root.add(p.mesh())
-  const rider = santa(true)
-  rider.scale.setScalar(0.7)
-  rider.position.set(0, 0.86, 0.12)
-  root.add(rider)
-  return { root, rider }
-}
-export function team(kind: string) {
-  const root = new T.Group(),
-    sled = sleigh(),
-    animal = deer(kind, true)
-  animal.position.z = 3.1
-  root.add(sled.root, animal)
-  const lines = new Pieces()
-  for (const s of [-1, 1])
-    lines.rod(
-      '#c19855',
-      [s * 0.46, 1, 0.7],
-      [s * 0.23, 1.39 * animal.scale.x, 3.57],
-      0.024,
-    )
-  root.add(lines.mesh())
-  return { root, animal, rider: sled.rider }
+  return p.mesh()
 }
 export function pine(p: Pieces, x: number, y: number, z: number, h: number) {
   p.put('tube', '#5e5054', x, y + h * 0.2, z, h * 0.064, h * 0.4, h * 0.064)

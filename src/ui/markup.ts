@@ -103,13 +103,7 @@ export function homeArt(t: Tr) {
     '</p></div>'
   )
 }
-export function home(
-  t: Tr,
-  kind: ReindeerType,
-  name: string,
-  portraits: Record<string, string>,
-  ready: string,
-) {
+export function home(t: Tr, kind: ReindeerType, name: string, ready: string) {
   const rent = (['small', 'medium', 'large'] as const)
     .map((k) => {
       const r = RENTALS[k]
@@ -118,9 +112,9 @@ export function home(
         '<span class="pin">' +
           (k === kind ? '✓' : '') +
           '</span>' +
-          (portraits[k]
-            ? '<img alt="" src="' + portraits[k] + '">'
-            : '<span class="deer-fallback">♞</span>') +
+          '<img alt="" src="models/portraits/' +
+          k +
+          '.webp">' +
           '<b>' +
           esc(t(k)) +
           '</b><small>' +
