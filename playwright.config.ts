@@ -5,6 +5,7 @@ const baseURL = 'http://127.0.0.1:4173/haken_no_santaclaus/'
 export default defineConfig({
   testDir: './tests/browser',
   timeout: 90000,
+  reporter: 'list',
   workers: process.env.CI ? 2 : 1,
   webServer: {
     command:
