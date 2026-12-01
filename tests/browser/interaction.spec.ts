@@ -40,3 +40,26 @@ test('注文の更新中も選択位置を保ち、閉じたら操作元に戻�
   await expect(act(game, 'accept').first()).not.toHaveAttribute('data-order', previous!)
   await expect(box).toBeFocused()
 })
+
+test.describe('横向きの低い画面', () => {
+  test.use({ viewport: { width: 700, height: 402 }, hasTouch: false })
+
+  test('長い設定は枠内でスクロールし、最後の操作と閉じるボタンに届く', async ({ game }) => {
+    await act(game, 'settings').click()
+    const dialog = game.getByRole('dialog')
+    const box = (await dialog.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(402)
+    const last = act(game, 'bind').last()
+    await last.scrollIntoViewIfNeeded()
+    expect(await dialog.locator('.dialog-body').evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    for (const button of [last, act(game, 'close')]) {
+      expect(await button.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+      })).toBe(true)
+    }
+    await act(game, 'close').click()
+    await expect(dialog).toHaveCount(0)
+  })
+})
