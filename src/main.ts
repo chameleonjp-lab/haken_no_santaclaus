@@ -521,8 +521,7 @@ function act(el: HTMLElement) {
     rv = { routeVersion: s.route.version }
   switch (a) {
     case 'retry':
-      if (scene && !scene.renderer.getContext().isContextLost())
-        selectRental(kind)
+      if (scene) selectRental(kind)
       else void loadScene()
       break
     case 'lang':
@@ -555,6 +554,7 @@ function act(el: HTMLElement) {
         s.phase === 'ready' &&
         readiness === 'ready' &&
         scene &&
+        !scene.renderer.getContext().isContextLost() &&
         contentReady
       ) {
         bells.unlock()
@@ -866,13 +866,18 @@ let rentalVersion = 0
 function selectRental(selected: ReindeerType) {
   kind = selected
   const current = scene
-  if (!current) return
+  if (!current || current.renderer.getContext().isContextLost()) return
   const version = ++rentalVersion
   readiness = 'loading'
   void current.cast
     .prepareRental(selected)
     .then(() => {
-      if (version !== rentalVersion || scene !== current) return
+      if (
+        version !== rentalVersion ||
+        scene !== current ||
+        current.renderer.getContext().isContextLost()
+      )
+        return
       current.draw(s, selected, 0, prefs.steady, s.phase === 'ready')
       readiness = 'ready'
       paint()
@@ -890,8 +895,9 @@ canvas.addEventListener('webglcontextlost', (e) => {
   sceneVersion++
   rentalVersion++
   pause()
-  readiness = 'error'
+  readiness = 'loading'
   say(t('loadError'))
+  paint()
 })
 canvas.addEventListener('webglcontextrestored', () => void loadScene())
 async function loadScene() {

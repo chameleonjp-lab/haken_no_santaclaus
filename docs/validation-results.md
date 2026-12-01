@@ -40,3 +40,5 @@ iPhone 17 Pro実機のSafariにおける60秒×3回の描画速度と、端末�
 派遣サンタには制作済みの `delivery-santa-v2-source.zip` の形状と表面画像を使った。ゲーム用の関節を付けたモデルは、NumPyのある環境で `python tools/characters/courier/build.py delivery-santa-v2-source.zip public/models/delivery-courier.glb` を実行すると再生成できる。
 
 `tests/browser/models.spec.ts` は通常の操作で種類変更、連続選択、読込失敗からの再試行、乗車、配達を確認する。実際の描画場面からプレイヤー、選んだ種類、荷台の箱数を読み取る。端末実機の性能は引き続き未測定。
+
+追加モデルのレビューでは、3D描画の中断後に読み込み済みの種類を選び直すと、勤務開始が有効になる場合を再現した。中断中は開始を保留し、復元後に最後に選んだ種類で開始するよう修正した。ChromiumとWebKitで実際に描画を一度失わせて再試行した。

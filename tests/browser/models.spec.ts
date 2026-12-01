@@ -148,3 +148,39 @@ test('トナカイを続けて選んだときは最新の選択を使い、読�
   await tap(game, 'start')
   await expect(game.locator('.cargo')).toContainText('/ 2')
 })
+
+test('描画が中断した間はレンタルを選び直しても勤務を始めず、復元後に選んだ種類で再開する', async ({
+  game,
+}) => {
+  await game.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#scene')!
+    const gl = canvas.getContext('webgl2')!
+    const loss = gl.getExtension('WEBGL_lose_context')!
+    window.addEventListener('restore-santa-test', () => loss.restoreContext(), {
+      once: true,
+    })
+    return new Promise<void>((resolve) => {
+      canvas.addEventListener('webglcontextlost', () => resolve(), {
+        once: true,
+      })
+      loss.loseContext()
+    })
+  })
+  await game.clock.fastForward(100)
+  await expect(act(game, 'start')).toBeDisabled()
+  await game
+    .locator('[data-act="rental"][data-value="medium"]')
+    .tap({ force: true })
+  // Even the already-loaded deer must not make an unusable renderer ready.
+  await game.clock.fastForward(120)
+  await expect(act(game, 'start')).toBeDisabled()
+  await game
+    .locator('[data-act="rental"][data-value="small"]')
+    .tap({ force: true })
+  await game.evaluate(() =>
+    window.dispatchEvent(new Event('restore-santa-test')),
+  )
+  await expect(act(game, 'start')).toBeEnabled({ timeout: 20000 })
+  await tap(game, 'start')
+  await expect(game.locator('.cargo')).toContainText('/ 2')
+})
