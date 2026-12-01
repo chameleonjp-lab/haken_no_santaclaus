@@ -2,32 +2,32 @@
   "file": "public/models/krampus.glb",
   "generator": "tools/characters/build_krampus.py",
   "blender_version": "4.3.2",
-  "bytes": 2229408,
-  "mebibytes": 2.126,
-  "triangles": 47584,
+  "bytes": 3819748,
+  "mebibytes": 3.643,
+  "triangles": 59232,
   "meshes": 1,
-  "primitives": 16,
-  "materials": 16,
+  "primitives": 12,
+  "materials": 12,
   "nodes": 49,
   "bones": 47,
   "skins": 1,
-  "weighted_export_vertices": 30947,
-  "textures": 0,
+  "weighted_export_vertices": 32719,
+  "textures": 1,
   "rest_bounds_gltf_xyz": {
     "minimum": [
-      -1.1544878482818604,
-      0.03500000014901161,
-      -0.8374638557434082
+      -0.8099988102912903,
+      0.004999999888241291,
+      -0.625
     ],
     "maximum": [
-      1.1554996967315674,
-      4.10175895690918,
-      0.6723048090934753
+      0.8087369799613953,
+      3.986999988555908,
+      0.6293721199035645
     ],
     "dimensions": [
-      2.3099875450134277,
-      4.066758956760168,
-      1.5097686648368835
+      1.6187357902526855,
+      3.981999988667667,
+      1.2543721199035645
     ]
   },
   "animations": [
@@ -35,37 +35,37 @@
       "name": "idle",
       "duration_seconds": 2.4,
       "channels": 141,
-      "key_data_sha256": "6191b6555e39389c60212b63baf80594e06d233374242ff02c0372f8c607120d"
+      "key_data_sha256": "f6d1499076979dbde5836d9fb8325b2dc34ebc3dcea2a6fc75bf7ccbba9e747e"
     },
     {
       "name": "approach",
       "duration_seconds": 1.2,
       "channels": 141,
-      "key_data_sha256": "5e725c14dfbf798bb20c0521c6350b42eae600a997408f00eb65f28e61da76ca"
+      "key_data_sha256": "63a8ad871ef44e8239e5d632a35c853db7b1065271b6d4eda39b04d1af32ca0c"
     },
     {
       "name": "telegraph",
       "duration_seconds": 0.9,
       "channels": 141,
-      "key_data_sha256": "60520991d4c5d8b74dd2b72d133aa3dbb7845ce5c29f1d63339a1e93e4d7eada"
+      "key_data_sha256": "67cdd875f7882ab1d2677195c18c6db75786137379f422968849ece8a9217f63"
     },
     {
       "name": "lunge",
       "duration_seconds": 0.6,
       "channels": 141,
-      "key_data_sha256": "3e904da1e9a73717a0fd4001bb29a22aa7b9134087c8ada7b442102dcbd18323"
+      "key_data_sha256": "010427e8783bb972737ca602dc6ec86d6eacfd28072c9e3a7dc5fec633ce0d30"
     },
     {
       "name": "steal",
       "duration_seconds": 1.2,
       "channels": 141,
-      "key_data_sha256": "f1c287fb93377c9cd6173a8f44e8bd0f5b10d77de7babfc49d899f391864018e"
+      "key_data_sha256": "ebe333d1d722bf67333c7cc770fe57c2a9ef7e5b7ba64e8b483337571c662b3a"
     },
     {
       "name": "retreat",
       "duration_seconds": 1.4,
       "channels": 141,
-      "key_data_sha256": "d4d5df2d72118ee303cea68011c72fd3892f1cba13eb2d9099e8b75cfa3c6c29"
+      "key_data_sha256": "7622a6636d28f524f8a8cae2dca321294e95cae43e8d4dc7f4d84574564c90eb"
     }
   ],
   "checks": {
@@ -83,5 +83,5 @@
     "expected_clip_names": true,
     "both_grab_sockets_present": true
   },
-  "art_reference": "https://www.austria.info/en-us/inspiration/raucous-traditions/"
+  "art_reference": "Project four-view Krampus model with revised hands"
 }

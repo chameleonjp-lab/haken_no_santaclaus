@@ -20,7 +20,7 @@
 
 ## 作成した3D素材
 
-[クランプスのGLB](public/models/krampus.glb)と[再生成スクリプト](tools/characters/build_krampus.py)を追加しています。待機・接近・予告・突進・奪取・退去の6つの動きを収録し、ゲーム側で決めた襲撃経路へ載せられる構成です。確認画像と検査範囲はモデル仕様に記載しています。
+[クランプスのGLB](public/models/krampus.glb)、[両手の指の確認画像](docs/previews/krampus-hands.jpg)と[再生成スクリプト](tools/characters/build_krampus.py)を追加しています。待機・接近・予告・突進・奪取・退去の6つの動きを収録し、ゲーム側で決めた襲撃経路へ載せられる構成です。確認画像と検査範囲はモデル仕様に記載しています。
 
 ## ゲームの起動と公開
 
