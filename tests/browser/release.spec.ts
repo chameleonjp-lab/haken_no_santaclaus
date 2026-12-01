@@ -1,7 +1,7 @@
-import { act, expect, tap, test } from './fixture'
+import { act, expect, openGame, tap, test } from './fixture'
 
 test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require resume', async ({
-  game: p,
+  appPage: p,
   context,
   browserName,
 }) => {
@@ -24,9 +24,19 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
       return request(draw)
     }
   })
-  await p.reload()
-  await expect(act(p, 'start')).toBeEnabled()
+  await openGame(p)
   await context.setOffline(true)
+  // A fresh local request must really fail before testing offline delivery.
+  expect(
+    await p.evaluate(async () => {
+      try {
+        await fetch('./index.html?offline-probe', { cache: 'no-store' })
+        return true
+      } catch {
+        return false
+      }
+    }),
+  ).toBe(false)
   await tap(p, 'start')
   await tap(p, 'accept')
   await tap(p, 'pickup')
