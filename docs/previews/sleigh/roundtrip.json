@@ -1,0 +1,41 @@
+{
+  "sha256": "ede1387a5e17211a8b0f81a136f6efac43af7d9d3f5fe30cf7e6961e8645b247",
+  "bytes": 2247252,
+  "embeddedImages": 1,
+  "model": {
+    "meshes": 63,
+    "triangles": 108244,
+    "vertices": 55686,
+    "materials": 20,
+    "parcels": [
+      "Parcel_1_1",
+      "Parcel_1_2",
+      "Parcel_1_3",
+      "Parcel_2_1",
+      "Parcel_2_2",
+      "Parcel_2_3"
+    ]
+  },
+  "byView": {
+    "front": {
+      "differentPixels": 0,
+      "maxChannelDifference": 0,
+      "meanChannelDifference": 0
+    },
+    "side": {
+      "differentPixels": 0,
+      "maxChannelDifference": 0,
+      "meanChannelDifference": 0
+    },
+    "rear": {
+      "differentPixels": 0,
+      "maxChannelDifference": 0,
+      "meanChannelDifference": 0
+    },
+    "quarter": {
+      "differentPixels": 0,
+      "maxChannelDifference": 0,
+      "meanChannelDifference": 0
+    }
+  }
+}
