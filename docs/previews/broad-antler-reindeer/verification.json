@@ -1,0 +1,105 @@
+{
+  "joints": 36,
+  "vertices": 29542,
+  "triangles": 46268,
+  "maxRestDisplacementMeters": 9.37910679832222e-08,
+  "maxWeightSumError": 4.1298335418105125e-08,
+  "isolatedJoints": [
+    {
+      "joint": "ForeElbow_L",
+      "movedVertices": 365,
+      "maxMovedMeters": 0.2580817781423634,
+      "maxFixedMeters": 4.4715717153975675e-08
+    },
+    {
+      "joint": "HindStifle_L",
+      "movedVertices": 434,
+      "maxMovedMeters": 0.30537280147068574,
+      "maxFixedMeters": 3.241066324736368e-08
+    },
+    {
+      "joint": "ForeElbow_R",
+      "movedVertices": 383,
+      "maxMovedMeters": 0.25421421309647,
+      "maxFixedMeters": 4.4715717153975675e-08
+    },
+    {
+      "joint": "HindStifle_R",
+      "movedVertices": 404,
+      "maxMovedMeters": 0.3016741199191064,
+      "maxFixedMeters": 4.4715717153975675e-08
+    },
+    {
+      "joint": "NeckBase",
+      "movedVertices": 5148,
+      "maxMovedMeters": 0.24616624510508434,
+      "maxFixedMeters": 4.4715717153975675e-08
+    },
+    {
+      "joint": "TailBase",
+      "movedVertices": 2247,
+      "maxMovedMeters": 0.14417151302612682,
+      "maxFixedMeters": 9.37910679832222e-08
+    },
+    {
+      "joint": "Ear_L",
+      "movedVertices": 145,
+      "maxMovedMeters": 0.06904676509556118,
+      "maxFixedMeters": 2.1324808004687983e-09
+    },
+    {
+      "joint": "Ear_R",
+      "movedVertices": 192,
+      "maxMovedMeters": 0.06868319933460013,
+      "maxFixedMeters": 2.1324808004687983e-09
+    },
+    {
+      "joint": "Bell_Center",
+      "movedVertices": 1104,
+      "maxMovedMeters": 0.04503411000291627,
+      "maxFixedMeters": 9.37910679832222e-08
+    },
+    {
+      "joint": "Bell_L",
+      "movedVertices": 1104,
+      "maxMovedMeters": 0.038027103246202544,
+      "maxFixedMeters": 9.37910679832222e-08
+    },
+    {
+      "joint": "Bell_R",
+      "movedVertices": 1110,
+      "maxMovedMeters": 0.037261885697022414,
+      "maxFixedMeters": 9.37910679832222e-08
+    }
+  ],
+  "roundTripPixels": [
+    {
+      "view": 0,
+      "pixels": 368640,
+      "changed": 135,
+      "changedByMoreThan3": 35,
+      "maximumChannelDifference": 24
+    },
+    {
+      "view": 1,
+      "pixels": 368640,
+      "changed": 115,
+      "changedByMoreThan3": 25,
+      "maximumChannelDifference": 24
+    },
+    {
+      "view": 2,
+      "pixels": 393216,
+      "changed": 112,
+      "changedByMoreThan3": 20,
+      "maximumChannelDifference": 26
+    },
+    {
+      "view": 3,
+      "pixels": 393216,
+      "changed": 101,
+      "changedByMoreThan3": 9,
+      "maximumChannelDifference": 8
+    }
+  ]
+}
