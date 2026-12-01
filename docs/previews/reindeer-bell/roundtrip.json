@@ -1,0 +1,573 @@
+{
+  "sha256": "1dc0f1abf3c6353f391c5df74d0edfeef13aa06bd883645571c1a8bf28512660",
+  "jointCount": 35,
+  "vertices": 32202,
+  "triangles": 60406,
+  "maxRestDisplacementM": 9.690529991675965e-08,
+  "maxWeightSumError": 2.9802322387695312e-08,
+  "walkSamples": 64,
+  "durationSeconds": 1.3200000524520874,
+  "gait": {
+    "ForeHoofL": {
+      "maxStanceGroundErrorM": 2.3522126969178006e-05,
+      "maxLiftM": 0.07370068617797693
+    },
+    "ForeHoofR": {
+      "maxStanceGroundErrorM": 2.039680035464367e-05,
+      "maxLiftM": 0.07296641524045935
+    },
+    "HindHoofL": {
+      "maxStanceGroundErrorM": 7.280084201435888e-06,
+      "maxLiftM": 0.07298140053874799
+    },
+    "HindHoofR": {
+      "maxStanceGroundErrorM": 6.3994097725447036e-06,
+      "maxLiftM": 0.07297892691133635
+    }
+  },
+  "locations": [
+    {
+      "joint": "Pelvis",
+      "parent": null,
+      "part": "Body",
+      "point": [
+        0.41,
+        1.107294927217244,
+        0.01770019391202529
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.22808408908904343,
+        0.22572925677449623
+      ],
+      "weightedVertices": 2900
+    },
+    {
+      "joint": "Spine",
+      "parent": "Pelvis",
+      "part": "Body",
+      "point": [
+        0.06,
+        1.0551009292786129,
+        -0.0037695003084017298
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.2347129052147343,
+        0.23500747348246706
+      ],
+      "weightedVertices": 8803
+    },
+    {
+      "joint": "Chest",
+      "parent": "Spine",
+      "part": "Body",
+      "point": [
+        -0.33,
+        1.1275408480045213,
+        -0.01628835333364914
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.3058656139950081,
+        0.304073384237816
+      ],
+      "weightedVertices": 11426
+    },
+    {
+      "joint": "Neck",
+      "parent": "Chest",
+      "part": "Ruff",
+      "point": [
+        -0.47469526862717143,
+        1.23,
+        -0.017065368103183542
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.1956700825937973,
+        0.20077636786053302
+      ],
+      "weightedVertices": 562
+    },
+    {
+      "joint": "UpperNeck",
+      "parent": "Neck",
+      "part": "Ruff",
+      "point": [
+        -0.5547227317810532,
+        1.46,
+        -0.012097953257785704
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.14165024645250213,
+        0.1452054452765768
+      ],
+      "weightedVertices": 346
+    },
+    {
+      "joint": "Head",
+      "parent": "UpperNeck",
+      "part": "Head",
+      "point": [
+        -0.625,
+        1.616812296028529,
+        -0.025717943098380713
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.14064672326033786,
+        0.147861096776289
+      ],
+      "weightedVertices": 11203
+    },
+    {
+      "joint": "TailBase",
+      "parent": "Pelvis",
+      "part": "Tail",
+      "point": [
+        0.6602440480197351,
+        1.2,
+        0.05558895997536807
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.10457194301700733,
+        0.1044377190074851
+      ],
+      "weightedVertices": 390
+    },
+    {
+      "joint": "TailTip",
+      "parent": "TailBase",
+      "part": "Tail",
+      "point": [
+        0.7290011408333945,
+        1.075,
+        0.07494352450431126
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.07849799827990121,
+        0.07849780037574591
+      ],
+      "weightedVertices": 301
+    },
+    {
+      "joint": "EarL",
+      "parent": "Head",
+      "part": "EarL",
+      "point": [
+        -0.5590028023425528,
+        1.66,
+        0.14773925852259018
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.02666063165382733,
+        0.022386996155705476
+      ],
+      "weightedVertices": 304
+    },
+    {
+      "joint": "ScapulaL",
+      "parent": "Chest",
+      "part": "Body",
+      "point": [
+        -0.265,
+        1.2101196935248926,
+        0.1404823170557215
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.43753530814010355,
+        0.1219953691408953
+      ],
+      "weightedVertices": 91
+    },
+    {
+      "joint": "ShoulderL",
+      "parent": "ScapulaL",
+      "part": "ForeL",
+      "point": [
+        -0.39140195546034356,
+        1.065,
+        0.10003473967928202
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.07225240455070066,
+        0.07416313381158401
+      ],
+      "weightedVertices": 171
+    },
+    {
+      "joint": "ElbowL",
+      "parent": "ShoulderL",
+      "part": "ForeL",
+      "point": [
+        -0.2945195059132051,
+        0.83,
+        0.12660893676557533
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.07733600266700202,
+        0.07406132224218287
+      ],
+      "weightedVertices": 211
+    },
+    {
+      "joint": "CarpusL",
+      "parent": "ElbowL",
+      "part": "ForeL",
+      "point": [
+        -0.32346336780686835,
+        0.515,
+        0.0984733253272625
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.0714416163891359,
+        0.06929199753423132
+      ],
+      "weightedVertices": 263
+    },
+    {
+      "joint": "ForeFetlockL",
+      "parent": "CarpusL",
+      "part": "ForeL",
+      "point": [
+        -0.3198709870023683,
+        0.172,
+        0.10873812335791999
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.06749069334126193,
+        0.06295589460428296
+      ],
+      "weightedVertices": 398
+    },
+    {
+      "joint": "ForeHoofL",
+      "parent": "ForeFetlockL",
+      "part": "ForeHoofL",
+      "point": [
+        -0.3606462148541294,
+        0.082,
+        0.10322388861977164
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.0740343315583187,
+        0.07361743896985921
+      ],
+      "weightedVertices": 475
+    },
+    {
+      "joint": "HipL",
+      "parent": "Pelvis",
+      "part": "HindL",
+      "point": [
+        0.48545076643294377,
+        1.12,
+        0.1203145614717904
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.08885979994779053,
+        0.09075522158216127
+      ],
+      "weightedVertices": 189
+    },
+    {
+      "joint": "StifleL",
+      "parent": "HipL",
+      "part": "HindL",
+      "point": [
+        0.3701244461909521,
+        0.873,
+        0.1278346930033852
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.07827248121393308,
+        0.08144449704749597
+      ],
+      "weightedVertices": 237
+    },
+    {
+      "joint": "HockL",
+      "parent": "StifleL",
+      "part": "HindL",
+      "point": [
+        0.7155592894292381,
+        0.556,
+        0.11372193555271934
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.0720575224203249,
+        0.07522848856930732
+      ],
+      "weightedVertices": 247
+    },
+    {
+      "joint": "HindFetlockL",
+      "parent": "HockL",
+      "part": "HindL",
+      "point": [
+        0.80620111582882,
+        0.172,
+        0.1342807878171283
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.08305309745172598,
+        0.07787757846326164
+      ],
+      "weightedVertices": 295
+    },
+    {
+      "joint": "HindHoofL",
+      "parent": "HindFetlockL",
+      "part": "HindHoofL",
+      "point": [
+        0.781576190210139,
+        0.082,
+        0.13783064774733045
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.08615553294038872,
+        0.08310560362894986
+      ],
+      "weightedVertices": 491
+    },
+    {
+      "joint": "EarR",
+      "parent": "Head",
+      "part": "EarR",
+      "point": [
+        -0.555060963796603,
+        1.66,
+        -0.22245344734575326
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.052636137153743406,
+        0.03172567678161328
+      ],
+      "weightedVertices": 393
+    },
+    {
+      "joint": "ScapulaR",
+      "parent": "Chest",
+      "part": "Body",
+      "point": [
+        -0.265,
+        1.2101196935248926,
+        -0.1766196338925396
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.12135499207101083,
+        0.4383731333224954
+      ],
+      "weightedVertices": 86
+    },
+    {
+      "joint": "ShoulderR",
+      "parent": "ScapulaR",
+      "part": "ForeR",
+      "point": [
+        -0.4220657168329814,
+        1.065,
+        -0.10139003633106977
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.07039245321459195,
+        0.07381536032989652
+      ],
+      "weightedVertices": 171
+    },
+    {
+      "joint": "ElbowR",
+      "parent": "ShoulderR",
+      "part": "ForeR",
+      "point": [
+        -0.3257265889096468,
+        0.83,
+        -0.13027334150060157
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.07684212143688815,
+        0.07404532845798248
+      ],
+      "weightedVertices": 208
+    },
+    {
+      "joint": "CarpusR",
+      "parent": "ElbowR",
+      "part": "ForeR",
+      "point": [
+        -0.3424647851830758,
+        0.515,
+        -0.1365901786793981
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.0701881986458755,
+        0.07193158086670386
+      ],
+      "weightedVertices": 254
+    },
+    {
+      "joint": "ForeFetlockR",
+      "parent": "CarpusR",
+      "part": "ForeR",
+      "point": [
+        -0.34432261944184084,
+        0.172,
+        -0.1491716838794683
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.06389701798620412,
+        0.06323068173514042
+      ],
+      "weightedVertices": 401
+    },
+    {
+      "joint": "ForeHoofR",
+      "parent": "ForeFetlockR",
+      "part": "ForeHoofR",
+      "point": [
+        -0.38052422516673245,
+        0.082,
+        -0.14872380855263792
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.06831503882506412,
+        0.06844780127591524
+      ],
+      "weightedVertices": 488
+    },
+    {
+      "joint": "HipR",
+      "parent": "Pelvis",
+      "part": "HindR",
+      "point": [
+        0.4591127710014171,
+        1.12,
+        -0.13077488566376566
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.07304628735278755,
+        0.07407482026611238
+      ],
+      "weightedVertices": 173
+    },
+    {
+      "joint": "StifleR",
+      "parent": "HipR",
+      "part": "HindR",
+      "point": [
+        0.3296512219992424,
+        0.873,
+        -0.1539340312904873
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.08008687121392208,
+        0.05745909307207836
+      ],
+      "weightedVertices": 219
+    },
+    {
+      "joint": "HockR",
+      "parent": "StifleR",
+      "part": "HindR",
+      "point": [
+        0.5921902346111716,
+        0.556,
+        -0.11558631015140106
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.06191020502719905,
+        0.06520792308681206
+      ],
+      "weightedVertices": 258
+    },
+    {
+      "joint": "HindFetlockR",
+      "parent": "HockR",
+      "part": "HindR",
+      "point": [
+        0.5838084582709896,
+        0.172,
+        -0.14280344364992967
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.07439137427945393,
+        0.0761963562848164
+      ],
+      "weightedVertices": 313
+    },
+    {
+      "joint": "HindHoofR",
+      "parent": "HindFetlockR",
+      "part": "HindHoofR",
+      "point": [
+        0.5434601202562579,
+        0.082,
+        -0.14902405487443712
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.0887453339219207,
+        0.08993364458180647
+      ],
+      "weightedVertices": 494
+    },
+    {
+      "joint": "ChestBell",
+      "parent": "Chest",
+      "part": "ChestBell",
+      "point": [
+        -0.639530196656232,
+        0.941032910823822,
+        0.03977572065564051
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.017980623925933283,
+        0.01747340479541589
+      ],
+      "weightedVertices": 323
+    },
+    {
+      "joint": "SideBellL",
+      "parent": "Chest",
+      "part": "SideBellL",
+      "point": [
+        -0.3594726404411939,
+        1.062528694152832,
+        0.285190897856188
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.019689542310206105,
+        0.019455404514865316
+      ],
+      "weightedVertices": 323
+    },
+    {
+      "joint": "SideBellR",
+      "parent": "Chest",
+      "part": "SideBellR",
+      "point": [
+        -0.4347433288179355,
+        1.0383145456314087,
+        -0.27760935176494084
+      ],
+      "insideClearanceAlongTestRaysM": [
+        0.013521757076587758,
+        0.013833613146970385
+      ],
+      "weightedVertices": 323
+    }
+  ],
+  "beforeAfterExport": [
+    {
+      "outlineIoU": 1.0,
+      "meanChannelErrorOf255": 0.000273903188917877
+    },
+    {
+      "outlineIoU": 1.0,
+      "meanChannelErrorOf255": 0.00035040659247713294
+    },
+    {
+      "outlineIoU": 1.0,
+      "meanChannelErrorOf255": 0.00022706630336058128
+    },
+    {
+      "outlineIoU": 1.0,
+      "meanChannelErrorOf255": 0.0005796203199963272
+    }
+  ]
+}
