@@ -103,16 +103,13 @@ export function homeArt(t: Tr) {
     '</p></div>'
   )
 }
-export function home(t: Tr, kind: ReindeerType, name: string, ready: string) {
+export function home(t: Tr, name: string) {
   const rent = (['small', 'medium', 'large'] as const)
     .map((k) => {
       const r = RENTALS[k]
       return btn(
         'rental',
-        '<span class="pin">' +
-          (k === kind ? '✓' : '') +
-          '</span>' +
-          '<img alt="" src="models/portraits/' +
+        '<span class="pin" aria-hidden="true"></span><img alt="" src="models/portraits/' +
           k +
           '.webp">' +
           '<b>' +
@@ -124,8 +121,8 @@ export function home(t: Tr, kind: ReindeerType, name: string, ready: string) {
           ' · ' +
           r.forwardSpeed +
           ' m/s</small>',
-        'rental ' + (k === kind ? 'chosen' : ''),
-        'data-value="' + k + '" aria-pressed="' + (kind === k) + '"',
+        'rental',
+        'data-value="' + k + '" aria-pressed="false"',
       )
     })
     .join('')
@@ -149,17 +146,8 @@ export function home(t: Tr, kind: ReindeerType, name: string, ready: string) {
     '"></label></div><div class="rentals">' +
     rent +
     '</div>' +
-    button(
-      ready === 'error' ? 'retry' : 'start',
-      ready === 'error' ? 'retry' : ready === 'ready' ? 'start' : 'loading',
-      t,
-      'primary start',
-      '',
-      ready === 'loading',
-    ) +
-    (ready === 'error'
-      ? '<p role="alert">' + esc(t('loadError')) + '</p>'
-      : '') +
+    button('start', 'loading', t, 'primary start', '', true) +
+    '<p role="alert" hidden>' + esc(t('loadError')) + '</p>' +
     '<div class="aux">' +
     share(t) +
     button('help', 'help', t) +
@@ -167,6 +155,20 @@ export function home(t: Tr, kind: ReindeerType, name: string, ready: string) {
     '</div></section>'
   )
 }
+export function updateHomeRental(root: HTMLElement, t: Tr, kind: ReindeerType, ready: string) {
+  for (const rental of root.querySelectorAll<HTMLElement>('.rental')) {
+    const selected = rental.dataset.value === kind
+    rental.setAttribute('aria-pressed', String(selected))
+    rental.classList.toggle('chosen', selected)
+    rental.querySelector('.pin')!.textContent = selected ? '✓' : ''
+  }
+  const start = root.querySelector<HTMLButtonElement>('.start')!
+  start.dataset.act = ready === 'error' ? 'retry' : 'start'
+  start.textContent = t(ready === 'error' ? 'retry' : ready === 'ready' ? 'start' : 'loading')
+  start.disabled = ready === 'loading'
+  root.querySelector<HTMLElement>('[role="alert"]')!.hidden = ready !== 'error'
+}
+
 export function rankRows(
   t: Tr,
   rs: { rank: number; displayName: string; score: number }[] | null,

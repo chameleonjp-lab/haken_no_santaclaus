@@ -26,6 +26,10 @@ jobs:
       webkit_digest: ${{ steps.fingerprint.outputs.webkit_digest }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Keep this image in step with the Playwright version in package-lock.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --shm-size=1g
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,7 +49,6 @@ jobs:
         run: |
           digest=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)
           echo "${BROWSER}_digest=${digest%% *}" >> "$GITHUB_OUTPUT"
-      - run: npx playwright install --with-deps --only-shell "$BROWSER"
       - run: npm run test:browser -- --project="$BROWSER"
       - uses: actions/upload-pages-artifact@v3
         if: matrix.browser == 'chromium' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
