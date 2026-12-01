@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import type { Result } from '../../src/domain/types'
+import { createRecords, DEFAULT_PREFS, RULES_VERSION, SCENARIO_ID } from '../../src/integration/ranking'
+import { prefix } from '../../src/integration/local'
+import type { Entry, Remote } from '../../src/integration/protocol'
+
+const start = '00000000-0000-4000-8000-000000000001'
+const later = '00000000-0000-4000-8000-000000000002'
+const third = '00000000-0000-4000-8000-000000000003'
+const participant = '00000000-0000-4000-8000-000000000004'
+
+function makeStorage() {
+  const values = new Map<string, string>()
+  return {
+    get length() { return values.size },
+    key(index: number) { return [...values.keys()][index] ?? null },
+    getItem(key: string) { return values.get(key) ?? null },
+    setItem(key: string, value: string) { values.set(key, value) },
+    removeItem(key: string) { values.delete(key) },
+  }
+}
+
+function result(runId: string, finalScore = 0, scenarioId = SCENARIO_ID): Result {
+  return {
+    runId, scenarioId, rulesVersion: RULES_VERSION, rental: { reindeerType: 'large', capacity: 6, forwardSpeed: 9 },
+    reason: 'retired', delivered: 0, basePoints: 0, speedPoints: 0, accidents: [], accidentPenalty: 0,
+    thefts: [], theftPenalty: 0, quotaShortfall: 8, quotaPenalty: 640, evaluationTotal: -640,
+    finalScore, receipts: [], returnSkips: [], skippedSec: 0,
+  }
+}
+
+test('keeps prefs and last result across loads and does not lower another rental’s best', () => {
+  const store = makeStorage()
+  let at = 0
+  const first = createRecords({ storage: () => store, now: () => ++at })
+  assert.equal(first.loadPrefs().lang, '')
+  const prefs = { ...DEFAULT_PREFS, lang: 'pt-BR', sound: false, quality: 'low' as const,
+    steady: true, keys: { left: 'KeyA' } }
+  assert.deepEqual(first.savePrefs(prefs), { ok: true })
+  first.onResult(result(start, 90))
+  first.onResult({ ...result(later, 20), rental: { reindeerType: 'small', capacity: 2, forwardSpeed: 18 } })
+  first.onResult(result(third, 400, 'other-scenario'))
+
+  const anotherTab = createRecords({ storage: () => store })
+  assert.deepEqual(anotherTab.loadPrefs(), prefs)
+  assert.equal(anotherTab.getBest()?.runId, start)
+  assert.equal(anotherTab.getBest(RULES_VERSION, 'other-scenario')?.runId, third)
+  assert.equal(anotherTab.getLast()?.runId, third)
+  assert.equal(anotherTab.pending, 0)
+  assert.equal(anotherTab.unsaved, false)
+})
+
+test('unavailable, full or corrupt storage leaves current settings and result usable', async () => {
+  const backing = makeStorage()
+  backing.setItem(prefix + 'prefs', '{broken')
+  const store = { ...backing, setItem() { throw new Error('QuotaExceededError') } }
+  const records = createRecords({ storage: () => store })
+  assert.equal(records.loadPrefs().lang, '')
+  assert.equal(records.unsaved, true)
+  assert.equal(records.savePrefs({ ...DEFAULT_PREFS, lang: 'vi' }).ok, false)
+  assert.equal(records.loadPrefs().lang, 'vi')
+  records.onStart(start, 'large')
+  records.onResult(result(start))
+  assert.equal(records.pending, 1)
+  assert.deepEqual(records.getLast(), result(start))
+  assert.deepEqual(records.getBest(), result(start))
+
+  const inaccessible = createRecords({ storage: () => { throw new Error('SecurityError') } })
+  inaccessible.onResult(result(later))
+  assert.equal(inaccessible.getLast()?.runId, later)
+  assert.equal(inaccessible.unsaved, true)
+  await assert.rejects(() => inaccessible.getRanking(), /unavailable/)
+})
+
+test('anonymous and abandoned plays record only one start, named zero and retirement submit', async () => {
+  const store = makeStorage()
+  const calls: Entry[] = []
+  const remote: Remote = { async submit(entry) { calls.push(entry) }, async rank() { return [] } }
+  const records = createRecords({ storage: () => store, remote, newId: () => participant })
+  records.onStart(start, 'large')
+  records.onStart(start, 'large')
+  records.onResult(result(start), ' \r ')
+  records.onStart(later, 'small')
+  records.onStart(third, 'large')
+  records.onResult(result(third), '  Noël  ')
+  await records.flush()
+  assert.equal(records.pending, 0)
+  assert.deepEqual(calls.filter(entry => entry.kind === 'start').map(entry => entry.runId), [start, later, third])
+  assert.deepEqual(calls.filter(entry => entry.kind === 'result'), [
+    { kind: 'result', runId: third, name: 'Noël', result: result(third), participantId: participant },
+  ])
+  assert.equal(records.getLast()?.reason, 'retired')
+})
+
+test('in-flight and offline retries reuse exact payload and never overwrite a newer result', async () => {
+  const store = makeStorage()
+  const attempts: Entry[] = []
+  let failOld: () => void = () => {}
+  const remote: Remote = { async submit(entry) {
+    attempts.push(entry)
+    if (entry.runId === start && attempts.length === 1) {
+      await new Promise<void>((_resolve, reject) => { failOld = () => reject(new Error('response lost')) })
+    }
+  }, async rank() { return [] } }
+  let at = 0
+  const a = createRecords({ storage: () => store, remote, newId: () => participant, now: () => ++at })
+  a.onResult(result(start, 90), 'Same name')
+  await Promise.resolve()
+  const b = createRecords({ storage: () => store, remote, now: () => ++at })
+  b.onResult(result(later, 35), 'Same name')
+  failOld()
+  await Promise.all([a.flush(), b.flush()])
+  assert.equal(a.getLast()?.runId, later)
+  assert.equal(a.getBest()?.runId, start)
+  assert.equal(b.pending, 0)
+  assert.equal(attempts.filter(entry => entry.runId === start).length, 2)
+  const oldAttempts = attempts.filter(entry => entry.runId === start)
+  assert.deepEqual(oldAttempts[0], oldAttempts[1])
+})
+
+test('ranking waits for a pending submission, paginates ties, and makes read errors visible', async () => {
+  const store = makeStorage()
+  let resolved = false
+  let release: () => void = () => {}
+  const rows = Array.from({ length: 501 }, () => ({ rank: 1, displayName: 'Same name', score: 100, reindeerType: 'large' as const }))
+  const remote: Remote = {
+    async submit() { await new Promise<void>(resolve => { release = resolve }); resolved = true },
+    async rank(offset, limit) {
+      assert.equal(resolved, true)
+      if (offset === 501) throw new Error('offline')
+      return rows.slice(offset, offset + limit)
+    },
+  }
+  const records = createRecords({ storage: () => store, remote, newId: () => participant })
+  records.onResult(result(start), 'Player')
+  const initial = records.getRanking(0, 500)
+  await Promise.resolve()
+  assert.equal(records.pending, 1)
+  release()
+  const page = await initial
+  assert.equal(page.rows.length, 500)
+  assert.equal(page.nextOffset, 500)
+  const next = await records.getRanking(500, 500)
+  assert.equal(next.rows.at(0)?.rank, page.rows.at(-1)?.rank)
+  assert.equal(next.nextOffset, null)
+  await assert.rejects(() => records.getRanking(501, 30), /offline/)
+})
