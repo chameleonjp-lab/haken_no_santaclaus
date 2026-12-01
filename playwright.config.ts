@@ -20,4 +20,5 @@ export default defineConfig({
     },
     { name: 'webkit', use: { browserName: 'webkit' } },
   ],
+  forbidOnly: !!process.env.CI,
 })
