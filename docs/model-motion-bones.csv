@@ -1,0 +1,220 @@
+モデルGLB,ボーン名,直接の親（GLBノード名）,同梱クリップと先頭キーからの最大変化,使う場面,動きの方向,制作時の目標／制限,接点・固定条件
+delivery-courier.glb,Pelvis,DeliveryCourier,トラックなし,待機・乗降・回避,位置／微小な左右傾き,待機上下1cm、乗車0.38秒で着座、飛行は着座点に固定,座席基準に乗員全体の移動を任せる
+delivery-courier.glb,Chest,Pelvis,トラックなし,端末・受取・回避・事故,前後屈／側屈,読む4°、受取8°、横回避8°、接触12°,座席側の骨盤を動かさない
+delivery-courier.glb,Head,Chest,トラックなし,端末・一致確認・配達・盗難,下向き／左右向き,端末は左12°下16°、配達15°、盗難18°,注文表示を操作する時間を延ばさない
+delivery-courier.glb,Thigh_L,Pelvis,トラックなし,踏み替え・乗降,股を前へ上げる,乗車時は左28°から、着座は左右とも局所X −72°,支持足と遊脚を入れ替え、腰は席を外れない
+delivery-courier.glb,Shin_L,Thigh_L,トラックなし,踏み替え・乗降,膝の屈曲,左踏み替え40°、着座は左右とも局所X +76°,靴はすねの子として接地。足首の回転は足さない
+delivery-courier.glb,UpperArm_L,Chest,トラックなし,端末・受注・乗降,肩を前へ,端末を読む20°、乗車中は胸の前に保持,端末の表面が目と向き合う
+delivery-courier.glb,Forearm_L,UpperArm_L,トラックなし,端末・受取,肘の屈曲,読むとき基準から25°曲げ、受取中は保持,左手袋と端末の相対姿勢を固定する
+delivery-courier.glb,Thigh_R,Pelvis,トラックなし,踏み替え・乗降,股を前へ上げる,乗車時は左28°から、着座は左右とも局所X −72°,支持足と遊脚を入れ替え、腰は席を外れない
+delivery-courier.glb,Shin_R,Thigh_R,トラックなし,踏み替え・乗降,膝の屈曲,左踏み替え40°、着座は左右とも局所X +76°,靴はすねの子として接地。足首の回転は足さない
+delivery-courier.glb,UpperArm_R,Chest,トラックなし,受取・着座・回避,肩を前へ,受取32°、着座は既存の局所X −27°,掌が届くよう胸と作業位置を先に決める
+delivery-courier.glb,Forearm_R,UpperArm_R,トラックなし,受取・着座・事故,肘の屈曲,受取45°、着座は既存の局所X −23°、事故は着座から15°屈曲,手首・指の独立回転はない
+santa.glb,Pelvis,Santa,トラックなし,棚出し・包装・受渡し,上下／左右の重心移動,上下2cm、支持脚側へ最大3cm,作業台を前後に貫通しない
+santa.glb,Spine,Pelvis,トラックなし,包装・受渡し,前屈,腰から前へ4°、作業終了で0°,胸の分と合計して包装10°
+santa.glb,Chest,Spine,トラックなし,棚出し・包装・受渡し,前屈／ひねり,包装6°、棚側へ12°、受渡し6°,箱の通る空間を残す
+santa.glb,Neck,Chest,トラックなし,棚出し・宛先確認,下向き／左右向き,宛先を読む14°下、棚に向け左右10°,頭の動きと分担
+santa.glb,Head,Neck,トラックなし,札を見る・手渡し,下向き／左右向き,読むときさらに6°下、手渡しで相手に戻す,ひげが箱に近ければ顎を2°上げる
+santa.glb,Beard,Head,トラックなし,前傾・静止復帰,前後揺れ,胸より0.06秒遅れて最大4°,根元は頭に固定
+santa.glb,BeardTip,Beard,トラックなし,前傾・静止復帰,前後揺れ,胸より0.10秒遅れて最大6°,箱表面に近づいたら振幅を減らす
+santa.glb,Hat,Head,トラックなし,振り向き・棚出し,側屈,根元2°まで,頭皮との接点を保つ
+santa.glb,HatMid,Hat,トラックなし,振り向き・棚出し,側屈,中部4°まで、根元より0.04秒遅れる,曲げは中間から分散
+santa.glb,HatTip,HatMid,トラックなし,振り向き・棚出し,側屈,先端6°まで、中部より0.04秒遅れる,静止後0.30秒で収束
+santa.glb,Pompom,HatTip,トラックなし,振り向き・静止復帰,振り子,最大8°、先端より0.04秒遅れる,帽子から分離させない
+santa.glb,Clavicle_L,Chest,トラックなし,棚出し・受渡し,肩を前に出す／挙上,棚側8°、受渡両側6°,肩の高さを突然上げない
+santa.glb,UpperArm_L,Clavicle_L,トラックなし,棚出し・包装・受渡し,前方挙上,棚側40°、受渡時32°,腰・鎖骨を合わせて届く範囲で使う
+santa.glb,Forearm_L,UpperArm_L,トラックなし,棚出し・包装・受渡し,肘の屈伸,棚へ伸ばす32°、引き寄せる58°、渡すとき25°,両手の位置を箱幅に合わせる
+santa.glb,Hand_L,Forearm_L,トラックなし,箱の支持・包装・札付け,掌の向き／手首,折る手は内へ12°、支持側は底面に対して±5°,指を閉じる前に掌を置く
+santa.glb,Thigh_L,Pelvis,トラックなし,棚出し・踏ん張り,前屈／荷重,支持側前屈5°、反対側10°まで,机の真下へ膝を入れすぎない
+santa.glb,Shin_L,Thigh_L,トラックなし,棚出し・踏ん張り,膝の屈曲,支持側5°、反対側12°,ブーツ裏の高さを合わせる
+santa.glb,Foot_L,Shin_L,トラックなし,棚出し・受渡し,足首の背屈,支持側0〜5°、上下動に合わせて補う,靴底が床から浮かない
+santa.glb,Toe_L,Foot_L,トラックなし,踏み直し,つま先の反り,支持中0°、踏み直し最大8°,背景ループでは足を滑らせない
+santa.glb,Thumb1_L,Hand_L,トラックなし,箱を支える・札を貼る・手放す,対向と屈曲,箱支持で18°を起点。0.40〜0.56秒の手放しで開く,親指と人差し指で札を保持
+santa.glb,Thumb2_L,Thumb1_L,トラックなし,箱を支える・札を貼る・手放す,対向と屈曲,箱支持で20°を起点。0.40〜0.56秒の手放しで開く,親指と人差し指で札を保持
+santa.glb,Thumb3_L,Thumb2_L,トラックなし,箱を支える・札を貼る・手放す,対向と屈曲,箱支持で10°を起点。0.40〜0.56秒の手放しで開く,親指と人差し指で札を保持
+santa.glb,Index1_L,Hand_L,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で28°を起点。0.40〜0.56秒の手放しで開く,親指と人差し指で札を保持
+santa.glb,Index2_L,Index1_L,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で38°を起点。0.40〜0.56秒の手放しで開く,親指と人差し指で札を保持
+santa.glb,Index3_L,Index2_L,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で18°を起点。0.40〜0.56秒の手放しで開く,親指と人差し指で札を保持
+santa.glb,Middle1_L,Hand_L,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で28°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Middle2_L,Middle1_L,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で38°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Middle3_L,Middle2_L,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で18°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Ring1_L,Hand_L,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で28°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Ring2_L,Ring1_L,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で38°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Ring3_L,Ring2_L,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で18°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Little1_L,Hand_L,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で28°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Little2_L,Little1_L,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で38°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Little3_L,Little2_L,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で18°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Clavicle_R,Chest,トラックなし,棚出し・受渡し,肩を前に出す／挙上,棚側8°、受渡両側6°,肩の高さを突然上げない
+santa.glb,UpperArm_R,Clavicle_R,トラックなし,棚出し・包装・受渡し,前方挙上,棚側40°、受渡時32°,腰・鎖骨を合わせて届く範囲で使う
+santa.glb,Forearm_R,UpperArm_R,トラックなし,棚出し・包装・受渡し,肘の屈伸,棚へ伸ばす32°、引き寄せる58°、渡すとき25°,両手の位置を箱幅に合わせる
+santa.glb,Hand_R,Forearm_R,トラックなし,箱の支持・包装・札付け,掌の向き／手首,折る手は内へ12°、支持側は底面に対して±5°,指を閉じる前に掌を置く
+santa.glb,Thigh_R,Pelvis,トラックなし,棚出し・踏ん張り,前屈／荷重,支持側前屈5°、反対側10°まで,机の真下へ膝を入れすぎない
+santa.glb,Shin_R,Thigh_R,トラックなし,棚出し・踏ん張り,膝の屈曲,支持側5°、反対側12°,ブーツ裏の高さを合わせる
+santa.glb,Foot_R,Shin_R,トラックなし,棚出し・受渡し,足首の背屈,支持側0〜5°、上下動に合わせて補う,靴底が床から浮かない
+santa.glb,Toe_R,Foot_R,トラックなし,踏み直し,つま先の反り,支持中0°、踏み直し最大8°,背景ループでは足を滑らせない
+santa.glb,Thumb1_R,Hand_R,トラックなし,箱を支える・札を貼る・手放す,対向と屈曲,箱支持で18°を起点。0.40〜0.56秒の手放しで開く,親指と人差し指で札を保持
+santa.glb,Thumb2_R,Thumb1_R,トラックなし,箱を支える・札を貼る・手放す,対向と屈曲,箱支持で20°を起点。0.40〜0.56秒の手放しで開く,親指と人差し指で札を保持
+santa.glb,Thumb3_R,Thumb2_R,トラックなし,箱を支える・札を貼る・手放す,対向と屈曲,箱支持で10°を起点。0.40〜0.56秒の手放しで開く,親指と人差し指で札を保持
+santa.glb,Index1_R,Hand_R,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で28°を起点。0.40〜0.56秒の手放しで開く,親指と人差し指で札を保持
+santa.glb,Index2_R,Index1_R,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で38°を起点。0.40〜0.56秒の手放しで開く,親指と人差し指で札を保持
+santa.glb,Index3_R,Index2_R,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で18°を起点。0.40〜0.56秒の手放しで開く,親指と人差し指で札を保持
+santa.glb,Middle1_R,Hand_R,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で28°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Middle2_R,Middle1_R,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で38°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Middle3_R,Middle2_R,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で18°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Ring1_R,Hand_R,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で28°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Ring2_R,Ring1_R,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で38°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Ring3_R,Ring2_R,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で18°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Little1_R,Hand_R,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で28°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Little2_R,Little1_R,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で38°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+santa.glb,Little3_R,Little2_R,トラックなし,箱を支える・札を貼る・手放す,掌側への屈曲,箱支持で18°を起点。0.40〜0.56秒の手放しで開く,札を貼る間は半開き。表面に当たった節から止める
+reindeer-teal-harness.glb,Pelvis,HarnessedReindeer,トラックなし,待機・歩様・踏切,モデル上下／姿勢,踏切の沈み最大2cm,ゲームの進路とは独立
+reindeer-teal-harness.glb,SpineRear,Pelvis,トラックなし,待機・回避,前後屈／側屈,呼吸1°、腰側の補正2°,胸側と合わせて1つの曲線
+reindeer-teal-harness.glb,SpineMid,SpineRear,トラックなし,待機・回避,前後屈／側屈,呼吸1°、胸側の補正2°,後背から胸へ滑らかにつなぐ
+reindeer-teal-harness.glb,Chest,SpineMid,トラックなし,巡航・回避・減速,側屈／前後屈,移動側7°以内,牽引点の再評価は胸の姿勢適用後
+reindeer-teal-harness.glb,NeckBase,Chest,Trot 回1.4°,注意・離陸・着地,首の上下,注意で頭を起こす4°、着地前に下へ5°,角は頭と一緒に動く
+reindeer-teal-harness.glb,NeckMid,NeckBase,トラックなし,注意・回避,上下／左右,前節と反対に最大3°、進行方向を見る,頭角を首全体に分配
+reindeer-teal-harness.glb,Head,NeckMid,Trot 回1.7°,踏切・回避・着地,上下／左右,首の動きを最大3°相殺、着地で下5°まで,長い角が綱・そりに入らない
+reindeer-teal-harness.glb,TailBase,Pelvis,Trot 回3.7°,巡航・回避・接地,横振り,巡航3〜6°、回避で外側へ3°,骨盤に追従、根元から揺らす
+reindeer-teal-harness.glb,TailTip,TailBase,トラックなし,巡航・接地,横振り,最大7°、前節より0.04秒遅れる,着地後は揺れを収束
+reindeer-teal-harness.glb,EarL,Head,トラックなし,待機・警告,耳の付け根を音側へ向ける,注意側を4〜8°、反対耳は2〜3°,耳を独立に、角は動かさない
+reindeer-teal-harness.glb,ForeScapulaL,Chest,Trot 回3.4°,歩様・踏切,肩甲部を前後にゆする,前後4°以内,胸から離さない
+reindeer-teal-harness.glb,ForeShoulderL,ForeScapulaL,Trot 回16.6°,歩様・踏切,肩を前後へ,大は前後16°、小中は既存歩様を基準,対側の後脚と歩様の位相を合わせるのは小・大
+reindeer-teal-harness.glb,ForeElbowL,ForeShoulderL,Trot 回12.0°,歩様・回避,肘の屈伸,大3〜18°、小中は既存曲線に遊脚補正,脚が逆に折れない
+reindeer-teal-harness.glb,ForeCarpusL,ForeElbowL,Trot 回14.9°,歩様・着地,手根を折る,大は遊脚15°／支持0°、小中は既存歩様,着地時には伸ばす
+reindeer-teal-harness.glb,ForeFetlockL,ForeCarpusL,Trot 回6.9°,歩様・接地,球節の屈伸,支持で4°沈み、遊脚5°戻す,中型の支持区間は既存曲線優先
+reindeer-teal-harness.glb,ForeHoofL,ForeFetlockL,Trot 回4.0°,歩様・接地,蹄先を上げる,大は最大8°、小中は接地面±3°を目標,支持時は足裏を地面に合わせる
+reindeer-teal-harness.glb,HindHipL,Pelvis,Trot 回19.5°,歩様・踏切,股を前後へ,大は前後15°、小中は既存曲線,骨盤の上下と合わせる
+reindeer-teal-harness.glb,HindStifleL,HindHipL,Trot 回20.1°,歩様・踏切,膝の屈伸,大は5〜24°／踏切25°、小22°、中18°は踏切の目標,膝と飛節の折れ方を区別
+reindeer-teal-harness.glb,HindHockL,HindStifleL,Trot 回16.6°,歩様・着地,飛節の屈伸,大は3〜19°、小中は既存曲線を維持,遊脚で地面に当てない
+reindeer-teal-harness.glb,HindFetlockL,HindHockL,Trot 回6.9°,歩様・接地,球節の屈伸,支持3°、遊脚6°以内,支持中は蹄接地を優先
+reindeer-teal-harness.glb,HindHoofL,HindFetlockL,Trot 回2.9°,歩様・接地,蹄先を上げる,遊脚最大8°、支持時は水平,四蹄を接地させて休止
+reindeer-teal-harness.glb,EarR,Head,トラックなし,待機・警告,耳の付け根を音側へ向ける,注意側を4〜8°、反対耳は2〜3°,耳を独立に、角は動かさない
+reindeer-teal-harness.glb,ForeScapulaR,Chest,Trot 回3.4°,歩様・踏切,肩甲部を前後にゆする,前後4°以内,胸から離さない
+reindeer-teal-harness.glb,ForeShoulderR,ForeScapulaR,Trot 回16.6°,歩様・踏切,肩を前後へ,大は前後16°、小中は既存歩様を基準,対側の後脚と歩様の位相を合わせるのは小・大
+reindeer-teal-harness.glb,ForeElbowR,ForeShoulderR,Trot 回12.0°,歩様・回避,肘の屈伸,大3〜18°、小中は既存曲線に遊脚補正,脚が逆に折れない
+reindeer-teal-harness.glb,ForeCarpusR,ForeElbowR,Trot 回14.9°,歩様・着地,手根を折る,大は遊脚15°／支持0°、小中は既存歩様,着地時には伸ばす
+reindeer-teal-harness.glb,ForeFetlockR,ForeCarpusR,Trot 回6.9°,歩様・接地,球節の屈伸,支持で4°沈み、遊脚5°戻す,中型の支持区間は既存曲線優先
+reindeer-teal-harness.glb,ForeHoofR,ForeFetlockR,Trot 回4.0°,歩様・接地,蹄先を上げる,大は最大8°、小中は接地面±3°を目標,支持時は足裏を地面に合わせる
+reindeer-teal-harness.glb,HindHipR,Pelvis,Trot 回19.5°,歩様・踏切,股を前後へ,大は前後15°、小中は既存曲線,骨盤の上下と合わせる
+reindeer-teal-harness.glb,HindStifleR,HindHipR,Trot 回20.1°,歩様・踏切,膝の屈伸,大は5〜24°／踏切25°、小22°、中18°は踏切の目標,膝と飛節の折れ方を区別
+reindeer-teal-harness.glb,HindHockR,HindStifleR,Trot 回16.6°,歩様・着地,飛節の屈伸,大は3〜19°、小中は既存曲線を維持,遊脚で地面に当てない
+reindeer-teal-harness.glb,HindFetlockR,HindHockR,Trot 回6.9°,歩様・接地,球節の屈伸,支持3°、遊脚6°以内,支持中は蹄接地を優先
+reindeer-teal-harness.glb,HindHoofR,HindFetlockR,Trot 回2.9°,歩様・接地,蹄先を上げる,遊脚最大8°、支持時は水平,四蹄を接地させて休止
+reindeer-bell.glb,Pelvis,（シーン直下）,Walk 移1.2cm,待機・歩様・踏切,モデル上下／姿勢,Walkの腰移動を使用。追加の巡航上下は0cm,ゲームの進路とは独立
+reindeer-bell.glb,Spine,Pelvis,トラックなし,待機・回避,前後屈／側屈,呼吸1〜2°、回避の補正2°,胴を折れ曲がらせない
+reindeer-bell.glb,Chest,Spine,トラックなし,巡航・回避・減速,側屈／前後屈,移動側5°以内,牽引点の再評価は胸の姿勢適用後
+reindeer-bell.glb,Neck,Chest,Walk 回1.8°,注意・離陸・着地,首の上下,注意で頭を起こす4°、着地前に下へ5°,角は頭と一緒に動く
+reindeer-bell.glb,UpperNeck,Neck,Walk 回1.2°,注意・回避,上下／左右,前節と反対に最大3°、進行方向を見る,頭角を首全体に分配
+reindeer-bell.glb,Head,UpperNeck,Walk 回1.4°,踏切・回避・着地,上下／左右,首の動きを最大3°相殺、着地で下5°まで,長い角が綱・そりに入らない
+reindeer-bell.glb,TailBase,Pelvis,Walk 回6.9°,巡航・回避・接地,横振り,巡航3〜6°、回避で外側へ3°,骨盤に追従、根元から揺らす
+reindeer-bell.glb,TailTip,TailBase,Walk 回7.4°,巡航・接地,横振り,最大7°、前節より0.04秒遅れる,着地後は揺れを収束
+reindeer-bell.glb,EarL,Head,Walk 回2.4°,待機・警告,耳の付け根を音側へ向ける,注意側を4〜8°、反対耳は2〜3°,耳を独立に、角は動かさない
+reindeer-bell.glb,ScapulaL,Chest,トラックなし,歩様・踏切,肩甲部を前後にゆする,前後4°以内,胸から離さない
+reindeer-bell.glb,ShoulderL,ScapulaL,Walk 回14.5°,歩様・踏切,肩を前後へ,大は前後16°、小中は既存歩様を基準,対側の後脚と歩様の位相を合わせるのは小・大
+reindeer-bell.glb,ElbowL,ShoulderL,Walk 回25.3°,歩様・回避,肘の屈伸,大3〜18°、小中は既存曲線に遊脚補正,脚が逆に折れない
+reindeer-bell.glb,CarpusL,ElbowL,Walk 回60.2°,歩様・着地,手根を折る,大は遊脚15°／支持0°、小中は既存歩様,着地時には伸ばす
+reindeer-bell.glb,ForeFetlockL,CarpusL,Walk 回29.0°,歩様・接地,球節の屈伸,支持で4°沈み、遊脚5°戻す,中型の支持区間は既存曲線優先
+reindeer-bell.glb,ForeHoofL,ForeFetlockL,トラックなし,歩様・接地,蹄先を上げる,大は最大8°、小中は接地面±3°を目標,支持時は足裏を地面に合わせる
+reindeer-bell.glb,HipL,Pelvis,Walk 回15.1°,歩様・踏切,股を前後へ,大は前後15°、小中は既存曲線,骨盤の上下と合わせる
+reindeer-bell.glb,StifleL,HipL,Walk 回13.1°,歩様・踏切,膝の屈伸,大は5〜24°／踏切25°、小22°、中18°は踏切の目標,膝と飛節の折れ方を区別
+reindeer-bell.glb,HockL,StifleL,Walk 回13.9°,歩様・着地,飛節の屈伸,大は3〜19°、小中は既存曲線を維持,遊脚で地面に当てない
+reindeer-bell.glb,HindFetlockL,HockL,Walk 回16.2°,歩様・接地,球節の屈伸,支持3°、遊脚6°以内,支持中は蹄接地を優先
+reindeer-bell.glb,HindHoofL,HindFetlockL,トラックなし,歩様・接地,蹄先を上げる,遊脚最大8°、支持時は水平,四蹄を接地させて休止
+reindeer-bell.glb,EarR,Head,Walk 回2.4°,待機・警告,耳の付け根を音側へ向ける,注意側を4〜8°、反対耳は2〜3°,耳を独立に、角は動かさない
+reindeer-bell.glb,ScapulaR,Chest,トラックなし,歩様・踏切,肩甲部を前後にゆする,前後4°以内,胸から離さない
+reindeer-bell.glb,ShoulderR,ScapulaR,Walk 回10.5°,歩様・踏切,肩を前後へ,大は前後16°、小中は既存歩様を基準,対側の後脚と歩様の位相を合わせるのは小・大
+reindeer-bell.glb,ElbowR,ShoulderR,Walk 回22.9°,歩様・回避,肘の屈伸,大3〜18°、小中は既存曲線に遊脚補正,脚が逆に折れない
+reindeer-bell.glb,CarpusR,ElbowR,Walk 回42.4°,歩様・着地,手根を折る,大は遊脚15°／支持0°、小中は既存歩様,着地時には伸ばす
+reindeer-bell.glb,ForeFetlockR,CarpusR,Walk 回28.9°,歩様・接地,球節の屈伸,支持で4°沈み、遊脚5°戻す,中型の支持区間は既存曲線優先
+reindeer-bell.glb,ForeHoofR,ForeFetlockR,トラックなし,歩様・接地,蹄先を上げる,大は最大8°、小中は接地面±3°を目標,支持時は足裏を地面に合わせる
+reindeer-bell.glb,HipR,Pelvis,Walk 回14.3°,歩様・踏切,股を前後へ,大は前後15°、小中は既存曲線,骨盤の上下と合わせる
+reindeer-bell.glb,StifleR,HipR,Walk 回22.3°,歩様・踏切,膝の屈伸,大は5〜24°／踏切25°、小22°、中18°は踏切の目標,膝と飛節の折れ方を区別
+reindeer-bell.glb,HockR,StifleR,Walk 回17.4°,歩様・着地,飛節の屈伸,大は3〜19°、小中は既存曲線を維持,遊脚で地面に当てない
+reindeer-bell.glb,HindFetlockR,HockR,Walk 回13.7°,歩様・接地,球節の屈伸,支持3°、遊脚6°以内,支持中は蹄接地を優先
+reindeer-bell.glb,HindHoofR,HindFetlockR,トラックなし,歩様・接地,蹄先を上げる,遊脚最大8°、支持時は水平,四蹄を接地させて休止
+reindeer-bell.glb,ChestBell,Chest,Walk 回6.3°,巡航・制動,前後に振る,中型は通常歩様込み12°以内、大型7°以内,着地後0.25秒で静止
+reindeer-bell.glb,SideBellL,Chest,Walk 回10.0°,回避・接地,横／前後に振る,中型は通常歩様込み12°以内、大型9°以内,反対側と初動を分け、胸帯に固定
+reindeer-bell.glb,SideBellR,Chest,Walk 回10.0°,回避・接地,横／前後に振る,中型は通常歩様込み12°以内、大型9°以内,反対側と初動を分け、胸帯に固定
+broad-antler-reindeer.glb,Pelvis,（シーン直下）,トラックなし,待機・歩様・踏切,モデル上下／姿勢,踏切で3cm沈み、離陸開始時に解放,ゲームの進路とは独立
+broad-antler-reindeer.glb,Spine,Pelvis,トラックなし,待機・回避,前後屈／側屈,呼吸1〜2°、回避の補正2°,胴を折れ曲がらせない
+broad-antler-reindeer.glb,Chest,Spine,トラックなし,巡航・回避・減速,側屈／前後屈,移動側4°以内,牽引点の再評価は胸の姿勢適用後
+broad-antler-reindeer.glb,NeckBase,Chest,トラックなし,注意・離陸・着地,首の上下,注意で頭を起こす4°、着地前に下へ5°,角は頭と一緒に動く
+broad-antler-reindeer.glb,NeckUpper,NeckBase,トラックなし,注意・回避,上下／左右,前節と反対に最大3°、進行方向を見る,頭角を首全体に分配
+broad-antler-reindeer.glb,Head,NeckUpper,トラックなし,踏切・回避・着地,上下／左右,首の動きを最大3°相殺、着地で下5°まで,長い角が綱・そりに入らない
+broad-antler-reindeer.glb,Ear_L,Head,トラックなし,待機・警告,耳の付け根を音側へ向ける,注意側を4〜8°、反対耳は2〜3°,耳を独立に、角は動かさない
+broad-antler-reindeer.glb,Ear_R,Head,トラックなし,待機・警告,耳の付け根を音側へ向ける,注意側を4〜8°、反対耳は2〜3°,耳を独立に、角は動かさない
+broad-antler-reindeer.glb,TailBase,Pelvis,トラックなし,巡航・回避・接地,横振り,巡航3〜6°、回避で外側へ3°,骨盤に追従、根元から揺らす
+broad-antler-reindeer.glb,TailMid,TailBase,トラックなし,巡航・接地,横振り,最大5°、根元より0.04秒遅れる,尾先から逆に振らない
+broad-antler-reindeer.glb,TailTip,TailMid,トラックなし,巡航・接地,横振り,最大7°、前節より0.04秒遅れる,着地後は揺れを収束
+broad-antler-reindeer.glb,ForeScapula_L,Chest,トラックなし,歩様・踏切,肩甲部を前後にゆする,前後4°以内,胸から離さない
+broad-antler-reindeer.glb,ForeShoulder_L,ForeScapula_L,トラックなし,歩様・踏切,肩を前後へ,大は前後16°、小中は既存歩様を基準,対側の後脚と歩様の位相を合わせるのは小・大
+broad-antler-reindeer.glb,ForeElbow_L,ForeShoulder_L,トラックなし,歩様・回避,肘の屈伸,大3〜18°、小中は既存曲線に遊脚補正,脚が逆に折れない
+broad-antler-reindeer.glb,ForeCarpus_L,ForeElbow_L,トラックなし,歩様・着地,手根を折る,大は遊脚15°／支持0°、小中は既存歩様,着地時には伸ばす
+broad-antler-reindeer.glb,ForeFetlock_L,ForeCarpus_L,トラックなし,歩様・接地,球節の屈伸,支持で4°沈み、遊脚5°戻す,中型の支持区間は既存曲線優先
+broad-antler-reindeer.glb,ForeHoof_L,ForeFetlock_L,トラックなし,歩様・接地,蹄先を上げる,大は最大8°、小中は接地面±3°を目標,支持時は足裏を地面に合わせる
+broad-antler-reindeer.glb,HindHip_L,Pelvis,トラックなし,歩様・踏切,股を前後へ,大は前後15°、小中は既存曲線,骨盤の上下と合わせる
+broad-antler-reindeer.glb,HindStifle_L,HindHip_L,トラックなし,歩様・踏切,膝の屈伸,大は5〜24°／踏切25°、小22°、中18°は踏切の目標,膝と飛節の折れ方を区別
+broad-antler-reindeer.glb,HindHock_L,HindStifle_L,トラックなし,歩様・着地,飛節の屈伸,大は3〜19°、小中は既存曲線を維持,遊脚で地面に当てない
+broad-antler-reindeer.glb,HindFetlock_L,HindHock_L,トラックなし,歩様・接地,球節の屈伸,支持3°、遊脚6°以内,支持中は蹄接地を優先
+broad-antler-reindeer.glb,HindHoof_L,HindFetlock_L,トラックなし,歩様・接地,蹄先を上げる,遊脚最大8°、支持時は水平,四蹄を接地させて休止
+broad-antler-reindeer.glb,ForeScapula_R,Chest,トラックなし,歩様・踏切,肩甲部を前後にゆする,前後4°以内,胸から離さない
+broad-antler-reindeer.glb,ForeShoulder_R,ForeScapula_R,トラックなし,歩様・踏切,肩を前後へ,大は前後16°、小中は既存歩様を基準,対側の後脚と歩様の位相を合わせるのは小・大
+broad-antler-reindeer.glb,ForeElbow_R,ForeShoulder_R,トラックなし,歩様・回避,肘の屈伸,大3〜18°、小中は既存曲線に遊脚補正,脚が逆に折れない
+broad-antler-reindeer.glb,ForeCarpus_R,ForeElbow_R,トラックなし,歩様・着地,手根を折る,大は遊脚15°／支持0°、小中は既存歩様,着地時には伸ばす
+broad-antler-reindeer.glb,ForeFetlock_R,ForeCarpus_R,トラックなし,歩様・接地,球節の屈伸,支持で4°沈み、遊脚5°戻す,中型の支持区間は既存曲線優先
+broad-antler-reindeer.glb,ForeHoof_R,ForeFetlock_R,トラックなし,歩様・接地,蹄先を上げる,大は最大8°、小中は接地面±3°を目標,支持時は足裏を地面に合わせる
+broad-antler-reindeer.glb,HindHip_R,Pelvis,トラックなし,歩様・踏切,股を前後へ,大は前後15°、小中は既存曲線,骨盤の上下と合わせる
+broad-antler-reindeer.glb,HindStifle_R,HindHip_R,トラックなし,歩様・踏切,膝の屈伸,大は5〜24°／踏切25°、小22°、中18°は踏切の目標,膝と飛節の折れ方を区別
+broad-antler-reindeer.glb,HindHock_R,HindStifle_R,トラックなし,歩様・着地,飛節の屈伸,大は3〜19°、小中は既存曲線を維持,遊脚で地面に当てない
+broad-antler-reindeer.glb,HindFetlock_R,HindHock_R,トラックなし,歩様・接地,球節の屈伸,支持3°、遊脚6°以内,支持中は蹄接地を優先
+broad-antler-reindeer.glb,HindHoof_R,HindFetlock_R,トラックなし,歩様・接地,蹄先を上げる,遊脚最大8°、支持時は水平,四蹄を接地させて休止
+broad-antler-reindeer.glb,Bell_Center,Chest,トラックなし,巡航・制動,前後に振る,中型は通常歩様込み12°以内、大型7°以内,着地後0.25秒で静止
+broad-antler-reindeer.glb,Bell_L,Chest,トラックなし,回避・接地,横／前後に振る,中型は通常歩様込み12°以内、大型9°以内,反対側と初動を分け、胸帯に固定
+broad-antler-reindeer.glb,Bell_R,Chest,トラックなし,回避・接地,横／前後に振る,中型は通常歩様込み12°以内、大型9°以内,反対側と初動を分け、胸帯に固定
+krampus.glb,Root,Krampus,idle 定値 / approach 定値 / telegraph 定値 / lunge 定値 / steal 定値 / retreat 定値,全攻撃区間,姿勢の基準,既存クリップの局所動作を保持、追加の経路移動0m,ゲームの進路は敵の親グループだけが運ぶ
+krampus.glb,Pelvis,Root,idle 移2.2cm・回1.1° / approach 移4.4cm・回1.1° / telegraph 移8.0cm・回1.1° / lunge 移5.4cm・回1.1° / steal 移3.0cm・回1.1° / retreat 移3.5cm・回1.1°,待機・接近・退去,上下／重心,浮遊はクリップ内、追加の上下は0cm,警告の危険中心を動かさない
+krampus.glb,Chest,Pelvis,idle 回1.4° / approach 回2.2° / telegraph 回8.0° / lunge 定値 / steal 回12.1° / retreat 回1.7°,予告・突進,前後傾／ひねり,予告後傾7°、接近前傾10°、上空姿勢は下向き25°を親と分担,目標に向ける補正は1回
+krampus.glb,Neck,Chest,idle 定値 / approach 定値 / telegraph 定値 / lunge 定値 / steal 定値 / retreat 定値,予告・狙い,上下／左右,頭の追い向きを最大8°分担,体の向きと頭を分ける
+krampus.glb,Head,Neck,idle 回2.5° / approach 回1.4° / telegraph 回6.2° / lunge 定値 / steal 回7.4° / retreat 定値,予告・空振り,視線を荷台へ向ける,首との合計で左右15°まで補正,危険円から逃げた相手を追尾しない
+krampus.glb,Jaw,Head,idle 回0.8° / approach 回0.8° / telegraph 回7.4° / lunge 定値 / steal 回0.8° / retreat 回0.8°,予告・退去,開閉,予告で約8°開き、退去終端へ閉じる,顔の輪郭を保つ
+krampus.glb,Tongue,Jaw,idle 定値 / approach 定値 / telegraph 定値 / lunge 定値 / steal 定値 / retreat 定値,顎の開閉,顎に追従,追加の揺れ3°以内,顎を閉じる前に口内へ戻す
+krampus.glb,Sack,Chest,idle 回3.9° / approach 回3.9° / telegraph 回3.9° / lunge 回3.9° / steal 回3.9° / retreat 回3.9°,突進・退去,前後揺れ,胸より0.06秒遅れ、補正最大5°,背中の飾りを盗難荷物として数えない
+krampus.glb,Collar_L,Chest,idle 定値 / approach 定値 / telegraph 定値 / lunge 定値 / steal 定値 / retreat 定値,予告・突進,肩甲帯を前後に出す,判定前は右を主、補正は最大6°,反対肩は釣り合いに使う
+krampus.glb,UpperArm_L,Collar_L,idle 回2.6° / approach 回3.0° / telegraph 回93.8° / lunge 回11.5° / steal 回50.3° / retreat 回2.9°,突進・奪取・空振り,肩からのリーチ,既存クリップ主導、接点合わせの追加は8°以内,肘だけで箱まで届かせない
+krampus.glb,Forearm_L,UpperArm_L,idle 定値 / approach 定値 / telegraph 回106.7° / lunge 回6.2° / steal 回12.2° / retreat 定値,突進・奪取・空振り,肘を伸ばす／引く,判定時は伸び切る手前。成功時0.40秒で引く、追加補正10°以内,左右で主腕と補助腕を入れ替えない
+krampus.glb,Hand_L,Forearm_L,idle 定値 / approach 定値 / telegraph 回44.2° / lunge 回5.2° / steal 回16.7° / retreat 定値,予告・奪取,掌の向き,箱面に掌を向ける補正は10°以内,右の取付点を手からずらさない
+krampus.glb,Finger1_01_L,Hand_L,idle 定値 / approach 定値 / telegraph 回8.7° / lunge 回7.6° / steal 回56.4° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,35〜55°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger1_02_L,Finger1_01_L,idle 定値 / approach 定値 / telegraph 回7.6° / lunge 回6.7° / steal 回49.6° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,20〜40°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger2_01_L,Hand_L,idle 定値 / approach 定値 / telegraph 回9.1° / lunge 回7.9° / steal 回59.0° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,35〜55°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger2_02_L,Finger2_01_L,idle 定値 / approach 定値 / telegraph 回8.0° / lunge 回7.0° / steal 回51.9° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,20〜40°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger3_01_L,Hand_L,idle 定値 / approach 定値 / telegraph 回9.5° / lunge 回8.3° / steal 回61.7° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,35〜55°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger3_02_L,Finger3_01_L,idle 定値 / approach 定値 / telegraph 回8.3° / lunge 回7.3° / steal 回54.3° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,20〜40°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger4_01_L,Hand_L,idle 定値 / approach 定値 / telegraph 回9.9° / lunge 回8.7° / steal 回64.4° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,35〜55°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger4_02_L,Finger4_01_L,idle 定値 / approach 定値 / telegraph 回8.7° / lunge 回7.6° / steal 回56.6° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,20〜40°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Thumb_01_L,Hand_L,idle 定値 / approach 定値 / telegraph 回3.7° / lunge 回3.3° / steal 回24.3° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,15〜30°の対向を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Thumb_02_L,Thumb_01_L,idle 定値 / approach 定値 / telegraph 回6.4° / lunge 回5.6° / steal 回41.7° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,20〜40°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,GrabSocket_L,Hand_L,idle 定値 / approach 定値 / telegraph 定値 / lunge 定値 / steal 定値 / retreat 定値,確定した荷物の取付,親に固定,局所追加回転0°、追加移動0cm,右のみ実荷物を表示、左は空のまま
+krampus.glb,Collar_R,Chest,idle 定値 / approach 定値 / telegraph 定値 / lunge 定値 / steal 定値 / retreat 定値,予告・突進,肩甲帯を前後に出す,判定前は右を主、補正は最大6°,反対肩は釣り合いに使う
+krampus.glb,UpperArm_R,Collar_R,idle 回2.6° / approach 回3.0° / telegraph 回84.9° / lunge 回10.5° / steal 回74.1° / retreat 回2.9°,突進・奪取・空振り,肩からのリーチ,既存クリップ主導、接点合わせの追加は8°以内,肘だけで箱まで届かせない
+krampus.glb,Forearm_R,UpperArm_R,idle 定値 / approach 定値 / telegraph 回106.7° / lunge 回7.0° / steal 回97.2° / retreat 定値,突進・奪取・空振り,肘を伸ばす／引く,判定時は伸び切る手前。成功時0.40秒で引く、追加補正10°以内,左右で主腕と補助腕を入れ替えない
+krampus.glb,Hand_R,Forearm_R,idle 定値 / approach 定値 / telegraph 回44.2° / lunge 回3.6° / steal 回22.1° / retreat 定値,予告・奪取,掌の向き,箱面に掌を向ける補正は10°以内,右の取付点を手からずらさない
+krampus.glb,Finger1_01_R,Hand_R,idle 定値 / approach 定値 / telegraph 回8.7° / lunge 回7.6° / steal 回56.4° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,35〜55°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger1_02_R,Finger1_01_R,idle 定値 / approach 定値 / telegraph 回7.6° / lunge 回6.7° / steal 回49.6° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,20〜40°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger2_01_R,Hand_R,idle 定値 / approach 定値 / telegraph 回9.1° / lunge 回7.9° / steal 回59.0° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,35〜55°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger2_02_R,Finger2_01_R,idle 定値 / approach 定値 / telegraph 回8.0° / lunge 回7.0° / steal 回51.9° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,20〜40°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger3_01_R,Hand_R,idle 定値 / approach 定値 / telegraph 回9.5° / lunge 回8.3° / steal 回61.7° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,35〜55°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger3_02_R,Finger3_01_R,idle 定値 / approach 定値 / telegraph 回8.3° / lunge 回7.3° / steal 回54.3° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,20〜40°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger4_01_R,Hand_R,idle 定値 / approach 定値 / telegraph 回9.9° / lunge 回8.7° / steal 回64.4° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,35〜55°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Finger4_02_R,Finger4_01_R,idle 定値 / approach 定値 / telegraph 回8.7° / lunge 回7.6° / steal 回56.6° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,20〜40°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Thumb_01_R,Hand_R,idle 定値 / approach 定値 / telegraph 回6.5° / lunge 回5.7° / steal 回42.3° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,15〜30°の対向を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,Thumb_02_R,Thumb_01_R,idle 定値 / approach 定値 / telegraph 回6.4° / lunge 回5.6° / steal 回41.7° / retreat 定値,予告・盗難成立・空振り,指の固有の折れ軸,20〜40°の屈曲を握りの目安とし、素材からの二重加算を避ける,右は成立時のみ握る、左は補助。空振りは半開き
+krampus.glb,GrabSocket_R,Hand_R,idle 定値 / approach 定値 / telegraph 定値 / lunge 定値 / steal 定値 / retreat 定値,確定した荷物の取付,親に固定,局所追加回転0°、追加移動0cm,右のみ実荷物を表示、左は空のまま
+krampus.glb,Thigh_L,Pelvis,idle 回2.2° / approach 回1.1° / telegraph 回1.1° / lunge 回1.1° / steal 回1.1° / retreat 回1.1°,突進・退去,股を引く／持ち上げる,素材姿勢を使い、方向補正6°以内,反対脚で釣り合いを取る
+krampus.glb,Shin_L,Thigh_L,idle 回1.9° / approach 定値 / telegraph 定値 / lunge 定値 / steal 定値 / retreat 定値,突進・退去,膝の屈伸,素材姿勢を使い、追加の屈曲5°以内,胴の前に蹄を出しすぎない
+krampus.glb,Hoof_L,Shin_L,idle 定値 / approach 定値 / telegraph 定値 / lunge 定値 / steal 定値 / retreat 定値,空中待機・退去,蹄先の向き,素材姿勢を使い、先端補正4°以内,地上接地は要求しない
+krampus.glb,Thigh_R,Pelvis,idle 回2.2° / approach 回1.1° / telegraph 回1.1° / lunge 回1.1° / steal 回1.1° / retreat 回1.1°,突進・退去,股を引く／持ち上げる,素材姿勢を使い、方向補正6°以内,反対脚で釣り合いを取る
+krampus.glb,Shin_R,Thigh_R,idle 回1.9° / approach 定値 / telegraph 定値 / lunge 定値 / steal 定値 / retreat 定値,突進・退去,膝の屈伸,素材姿勢を使い、追加の屈曲5°以内,胴の前に蹄を出しすぎない
+krampus.glb,Hoof_R,Shin_R,idle 定値 / approach 定値 / telegraph 定値 / lunge 定値 / steal 定値 / retreat 定値,空中待機・退去,蹄先の向き,素材姿勢を使い、先端補正4°以内,地上接地は要求しない
+krampus.glb,Bell_1,Pelvis,idle 回6.6° / approach 回6.5° / telegraph 回6.6° / lunge 回6.5° / steal 回6.5° / retreat 回6.6°,突進・減速,振り子,腰に対して最大8°、退去終端で収束,3個の頂点を同じ空間に重ねない
+krampus.glb,Bell_2,Pelvis,idle 回10.7° / approach 回10.6° / telegraph 回10.6° / lunge 回10.6° / steal 回10.6° / retreat 回10.7°,突進・減速,振り子,腰に対して最大8°、退去終端で収束,3個の頂点を同じ空間に重ねない
+krampus.glb,Bell_3,Pelvis,idle 回12.8° / approach 回12.8° / telegraph 回12.8° / lunge 回12.8° / steal 回12.8° / retreat 回12.8°,突進・減速,振り子,腰に対して最大8°、退去終端で収束,3個の頂点を同じ空間に重ねない

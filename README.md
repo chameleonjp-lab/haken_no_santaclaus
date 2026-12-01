@@ -15,6 +15,7 @@
 | [Uber Eatsの調査資料](docs/uber-eats-delivery-research.md) | 公式31資料による配達業務の調査と、ゲームに採用する考え方を分けています。 |
 | [要件仕様書](docs/santa-delivery-requirements.md) | 倉庫、3種類のトナカイ、連続オーダー、照合、配達順、自動操縦、回避、クランプス、帰還・夜景鑑賞と採点を定義しています。 |
 | [実装計画書](docs/santa-delivery-implementation-plan.md) | 制作順、担当ファイル、状態と入出力、要件に対応する検査、公開前の確認を定義しています。 |
+| [モデル別モーション設計](docs/model-motion-design.md) ／ [ボーン別設計表](docs/model-motion-bones.csv) | 7モデルの場面別の姿勢と時間、全219本の関節の役割、手・蹄・荷物・引き綱の接点をまとめています。 |
 | [敵対的検証と修正記録](docs/santa-delivery-review.md) | 旧案からの変更理由、反例による仕様確認、今回実施した検査と今後の確認を記録しています。 |
 | [クランプスのモデル仕様](docs/krampus-model.md) | 作成した立体と6つの動作、手への荷物の取付位置、ファイル規模、再生成・取り込み方法をまとめています。 |
 
