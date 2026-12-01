@@ -56,7 +56,6 @@ let lang = detect(prefs.lang, navigator.languages),
   name = '',
   s = createReadyState()
 let scene: NightScene | undefined,
-  portraits: Record<string, string> = {},
   readiness = 'loading',
   panel = '',
   chosen = '',
@@ -240,7 +239,7 @@ function pause() {
 function reset() {
   s = createReadyState()
   clearInput()
-  kind = 'medium'
+  selectRental('medium')
   panel = ''
   toast.classList.remove('visible')
   paint(true)
@@ -336,7 +335,7 @@ function paint(force = false) {
     shell.className = mode
     if (homePage) {
       art.innerHTML = homeArt(t)
-      surface.innerHTML = home(t, kind, name, portraits, readiness)
+      surface.innerHTML = home(t, kind, name, readiness)
     } else if (finished && s.result) {
       art.replaceChildren()
       surface.innerHTML =
@@ -467,7 +466,13 @@ function frame(wall: number) {
     toast.classList.remove('visible')
   const home = s.phase === 'ready',
     show = home || s.phase === 'active'
-  if (scene && show && !document.hidden && (!home || wall - lastTiming > 42)) {
+  if (
+    scene &&
+    readiness === 'ready' &&
+    show &&
+    !document.hidden &&
+    (!home || wall - lastTiming > 42)
+  ) {
     scene.draw(
       s,
       home ? kind : s.rental.reindeerType,
@@ -516,7 +521,8 @@ function act(el: HTMLElement) {
     rv = { routeVersion: s.route.version }
   switch (a) {
     case 'retry':
-      void loadScene()
+      if (scene) selectRental(kind)
+      else void loadScene()
       break
     case 'lang':
     case 'help':
@@ -541,10 +547,16 @@ function act(el: HTMLElement) {
       binding = d.key!
       break
     case 'rental':
-      if (s.phase === 'ready') kind = d.value as ReindeerType
+      if (s.phase === 'ready') selectRental(d.value as ReindeerType)
       break
     case 'start':
-      if (s.phase === 'ready' && scene && contentReady) {
+      if (
+        s.phase === 'ready' &&
+        readiness === 'ready' &&
+        scene &&
+        !scene.renderer.getContext().isContextLost() &&
+        contentReady
+      ) {
         bells.unlock()
         lastFrame = lastClock = performance.now()
         effects(
@@ -848,14 +860,48 @@ window.addEventListener('blur', () => {
 window.addEventListener('pagehide', () => pause())
 const orientation = matchMedia('(orientation: landscape)')
 orientation.addEventListener('change', () => pause())
+let sceneVersion = 0
+let rentalVersion = 0
+
+function selectRental(selected: ReindeerType) {
+  kind = selected
+  const current = scene
+  if (!current || current.renderer.getContext().isContextLost()) return
+  const version = ++rentalVersion
+  readiness = 'loading'
+  void current.cast
+    .prepareRental(selected)
+    .then(() => {
+      if (
+        version !== rentalVersion ||
+        scene !== current ||
+        current.renderer.getContext().isContextLost()
+      )
+        return
+      current.draw(s, selected, 0, prefs.steady, s.phase === 'ready')
+      readiness = 'ready'
+      paint()
+    })
+    .catch((error) => {
+      if (version !== rentalVersion || scene !== current) return
+      console.error('Santa rental:', error)
+      readiness = 'error'
+      paint()
+    })
+}
+
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault()
+  sceneVersion++
+  rentalVersion++
   pause()
-  readiness = 'error'
+  readiness = 'loading'
   say(t('loadError'))
+  paint()
 })
 canvas.addEventListener('webglcontextrestored', () => void loadScene())
 async function loadScene() {
+  const version = ++sceneVersion
   readiness = 'loading'
   paint(true)
   try {
@@ -866,12 +912,15 @@ async function loadScene() {
       throw new Error('Invalid town data: ' + contentErrors[0])
     contentReady = true
     const next = await NightScene.load(canvas)
+    if (version !== sceneVersion) {
+      next.dispose()
+      return
+    }
     scene = next
     scene.quality(prefs.quality === 'low')
-    portraits = scene.portraits()
-    scene.draw(s, kind, 0, prefs.steady, s.phase === 'ready')
-    readiness = 'ready'
+    selectRental(s.phase === 'ready' ? kind : s.rental.reindeerType)
   } catch (e) {
+    if (version !== sceneVersion) return
     console.error('Santa scene:', e)
     readiness = 'error'
   }

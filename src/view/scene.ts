@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { Pieces, deer, house, parcel, pine, santa, team } from './models'
+import { DeliveryModels, loadModel, releaseObjects } from './delivery-models'
+import { Pieces, crowdSanta, crowdSleigh, house, parcel, pine } from './models'
 import {
   HOUSES,
   getPath,
@@ -282,9 +282,13 @@ export class NightScene {
   renderer: T.WebGLRenderer
   private scene = new T.Scene()
   private camera = new T.PerspectiveCamera(55, 1, 0.12, 820)
-  private rig = team('medium')
-  private kind = 'medium'
-  private player = santa()
+  readonly cast = new DeliveryModels()
+  private player = this.cast.player
+  private seat = V()
+  private groundRotation = new T.Quaternion().setFromAxisAngle(
+    V(0, 1, 0),
+    Math.PI,
+  )
   private crowd: T.InstancedMesh
   private dummy = new T.Object3D()
   private crowdSled: T.InstancedMesh
@@ -334,10 +338,11 @@ export class NightScene {
     }),
   )
   private knownAttack: Attack | null = null
-  private cargo: T.Mesh[] = []
   private workBoxes: T.InstancedMesh
   private distantGifts: T.InstancedMesh
   private pickupGift = giftMesh(0.55, '#268b76')
+  private heldGift = giftMesh(0.48, '#268b76')
+  private handoffStart = V()
   private pickupAt = -100
   private lastPackedCount = 0
   private receiptIndex = 0
@@ -387,8 +392,9 @@ export class NightScene {
     this.scene.add(
       moon,
       town(),
-      this.rig.root,
+      this.cast.rig,
       this.player,
+      this.cast.foreman,
       this.marker,
       this.krampus,
     )
@@ -398,27 +404,19 @@ export class NightScene {
       this.dangerRing,
       this.pickupGift,
     )
+    this.heldGift.position.set(0, 1.03, 0.44)
+    this.cast.foreman.add(this.heldGift)
     this.dangerRing.add(this.dangerFill)
     for (const d of this.deliveries) {
       this.scene.add(d.gift, d.flash, d.windows)
       d.flash.rotation.x = -Math.PI / 2
     }
-    for (let i = 0; i < 6; i++) {
-      const box = giftMesh(0.43, ['#2e8479', '#b53d3a', '#e7af64'][i % 3])
-      box.position.set(
-        ((i % 2) - 0.5) * 0.49,
-        0.94 + Math.floor(i / 4) * 0.38,
-        -0.9 + (Math.floor(i / 2) % 2) * 0.44,
-      )
-      this.rig.root.add(box)
-      this.cargo.push(box)
-    }
     this.marker.rotation.x = Math.PI / 2
-    const worker = santa()
+    const worker = crowdSanta()
     this.crowd = new T.InstancedMesh(worker.geometry, worker.material, 36)
     this.crowd.frustumCulled = false
     this.scene.add(this.crowd)
-    const sledPiece = this.rig.root.children[0].children[0] as T.Mesh
+    const sledPiece = crowdSleigh()
     this.crowdSled = new T.InstancedMesh(
       sledPiece.geometry,
       sledPiece.material,
@@ -456,9 +454,7 @@ export class NightScene {
   static async load(c: HTMLCanvasElement) {
     const s = new NightScene(c)
     try {
-      const g = await new GLTFLoader().loadAsync(
-        new URL('models/krampus.glb', document.baseURI).href,
-      )
+      const g = await loadModel('krampus')
       s.krampus.add(g.scene)
       s.mixer = new T.AnimationMixer(g.scene)
       for (const clip of g.animations) {
@@ -474,47 +470,12 @@ export class NightScene {
       s.stolenGift = p.mesh()
       g.scene.getObjectByName('GrabSocket_R')?.add(s.stolenGift)
       s.krampus.visible = false
+      await s.cast.loadPeopleAndSleigh()
       return s
     } catch (e) {
       s.dispose()
       throw e
     }
-  }
-  portraits() {
-    const canvas = document.createElement('canvas'),
-      result: Record<string, string> = {}
-    canvas.width = 168
-    canvas.height = 100
-    const target = new T.WebGLRenderTarget(168, 100),
-      scene = new T.Scene()
-    const camera = new T.PerspectiveCamera(32, 1.68, 0.1, 30)
-    camera.position.set(3.4, 2.25, 3.9)
-    camera.lookAt(0, 1.28, 0.16)
-    scene.add(new T.HemisphereLight(0xffffff, 0xc3a58d, 2.8))
-    const light = new T.DirectionalLight(0xffe8bd, 2.2)
-    light.position.set(1, 4, 4)
-    scene.add(light)
-    this.renderer.setRenderTarget(target)
-    this.renderer.setClearColor(0x000000, 0)
-    for (const kind of ['small', 'medium', 'large']) {
-      const model = deer(kind)
-      model.rotation.y = -0.72
-      scene.add(model)
-      this.renderer.render(scene, camera)
-      const pixels = new Uint8Array(168 * 100 * 4)
-      this.renderer.readRenderTargetPixels(target, 0, 0, 168, 100, pixels)
-      const ctx = canvas.getContext('2d')!,
-        im = ctx.createImageData(168, 100)
-      for (let y = 0; y < 100; y++)
-        im.data.set(pixels.subarray((99 - y) * 672, (100 - y) * 672), y * 672)
-      ctx.putImageData(im, 0, 0)
-      result[kind] = canvas.toDataURL()
-      scene.remove(model)
-      model.geometry.dispose()
-    }
-    this.renderer.setRenderTarget(null)
-    target.dispose()
-    return result
   }
   private resize() {
     const { width, height } = this.canvas.getBoundingClientRect()
@@ -546,8 +507,11 @@ export class NightScene {
   private animateCrowd(t: number, sightseeing: boolean) {
     const d = this.dummy,
       station = this.workLow ? 6 : 12
-    this.crowd.count = 24 + station
-    this.workBoxes.count = station
+    const nearby =
+      this.player.position.distanceToSquared(this.warehousePose) < 24 * 24
+    this.cast.foreman.visible = nearby
+    this.crowd.count = 24 + station - (nearby ? 1 : 0)
+    this.workBoxes.count = station - (nearby ? 1 : 0)
     this.distantGifts.visible = sightseeing
     let visibleGifts = 0
     for (let i = 0; i < 24 + station; i++) {
@@ -608,6 +572,10 @@ export class NightScene {
         const sx = -5.5 + bench * 4.5
         x = sx + (lane - 1) * 0.86
         z = 10.35 + lane * 0.52
+        if (j === station - 1) {
+          x = -0.85
+          z = 13.35
+        }
         rot = 1.1 * Math.sin(cycle * Math.PI * 2)
         y = 0.04 + 0.055 * bob
         const packing = cycle < 0.32,
@@ -626,7 +594,11 @@ export class NightScene {
       d.rotation.set(i >= 24 ? Math.max(0, Math.sin(a * 9)) * 0.28 : 0, rot, 0)
       d.scale.setScalar(scale)
       d.updateMatrix()
-      this.crowd.setMatrixAt(i, d.matrix)
+      if (nearby && i === 24 + station - 1) {
+        // One packing station uses the detailed Santa, within the existing head count.
+        this.cast.foreman.position.copy(d.position)
+        this.cast.foreman.quaternion.copy(d.quaternion)
+      } else this.crowd.setMatrixAt(i, d.matrix)
     }
     this.workBoxes.instanceMatrix.needsUpdate = true
     this.distantGifts.count = visibleGifts
@@ -641,17 +613,7 @@ export class NightScene {
     steady: boolean,
     home = false,
   ) {
-    if (kind !== this.kind) {
-      const previous = this.rig.animal
-      previous.traverse((o) => {
-        if (o instanceof T.Mesh) o.geometry.dispose()
-      })
-      this.rig.root.remove(previous)
-      this.rig.animal = deer(kind, true)
-      this.rig.animal.position.z = 3.1
-      this.rig.root.add(this.rig.animal)
-      this.kind = kind
-    }
+    this.cast.showRental(kind)
     if (this.lastHome !== home) {
       this.lastHome = home
       this.resize()
@@ -670,8 +632,7 @@ export class NightScene {
     }
     const v = s.vehicle,
       fly = v.phase === 'flying',
-      rig = this.rig.root,
-      rider = this.rig.rider
+      rig = this.cast.rig
     const progress = clamp01(1 - ((v.completesAt ?? s.now) - s.now))
     const forward = this.forward.set(v.forward.x, 0, v.forward.z).normalize()
     if (v.phase === 'boarding' && s.route.stops[0]) {
@@ -693,11 +654,7 @@ export class NightScene {
     rig.visible = home || v.phase !== 'warehouse'
     rig.position.set(0, 0, 18)
     rig.rotation.set(0, Math.atan2(forward.x, forward.z), 0)
-    this.player.position.copy(this.warehousePose)
-    this.player.rotation.set(0, Math.PI, 0)
-    this.player.scale.setScalar(1)
-    rider.visible = home || fly
-    this.player.visible = !home && !rider.visible
+    let mounted = home || fly ? 1 : 0
     if (home) {
       rig.position.set(0, 16 + Math.sin(t * 0.8) * 0.09, 30)
       rig.rotation.set(0.025, -0.72, -0.075)
@@ -709,7 +666,7 @@ export class NightScene {
       rig.position.z += 8 * (1 - smooth(progress))
     } else if (v.phase === 'boarding' || v.phase === 'landing') {
       const boarding = v.phase === 'boarding'
-      const mounted = boarding
+      mounted = boarding
         ? smooth(progress / 0.38)
         : 1 - smooth((progress - 0.64) / 0.36)
       rig.position.y =
@@ -717,40 +674,33 @@ export class NightScene {
         (boarding
           ? smooth((progress - 0.38) / 0.62)
           : 1 - smooth(progress / 0.64))
-      rider.visible = mounted >= 0.999
-      this.player.visible = !rider.visible
-      this.player.position.set(
-        forward.x * 0.12 * mounted,
-        rig.position.y + 0.86 * mounted,
-        17 + mounted * (1 + forward.z * 0.12),
-      )
-      this.player.scale.setScalar(1 - 0.3 * mounted)
-      this.player.rotation.y = rig.rotation.y
     }
+    this.seat.copy(this.cast.seatedOrigin)
+    rig.localToWorld(this.seat)
+    this.player.position.lerpVectors(this.warehousePose, this.seat, mounted)
+    this.player.quaternion.slerpQuaternions(
+      this.groundRotation,
+      rig.quaternion,
+      mounted,
+    )
     const airborne = home || fly || rig.position.y > 0.15
-    const stride = t * (airborne ? 5 : 2.1)
-    this.rig.animal.position.y = (airborne ? 0.08 : 0.015) * Math.cos(stride)
-    this.rig.animal.rotation.x = Math.sin(stride) * (airborne ? 0.055 : 0.014)
-    this.rig.animal.children.forEach((leg, i) => {
-      leg.rotation.x =
-        Math.sin(stride + (i === 0 || i === 3 ? 0 : Math.PI)) *
-        (airborne ? 0.48 : 0.075)
-    })
     let packed = 0
     for (const id in s.parcels) if (s.parcels[id].phase === 'carried') packed++
-    for (let i = 0; i < this.cargo.length; i++)
-      this.cargo[i].visible = i < (home ? 3 : packed)
-    if (packed > this.lastPackedCount && v.phase === 'warehouse')
+    this.cast.pose(t, airborne, mounted, home ? 3 : packed)
+    this.animateCrowd(t, v.flight?.mode === 'sightseeing')
+    if (packed > this.lastPackedCount && v.phase === 'warehouse') {
       this.pickupAt = s.now
+      this.heldGift.getWorldPosition(this.handoffStart)
+    }
     this.lastPackedCount = packed
     const pickup = clamp01((s.now - this.pickupAt) / 0.85)
     this.pickupGift.visible = !home && v.phase === 'warehouse' && pickup < 1
+    this.heldGift.visible = !this.pickupGift.visible
     if (this.pickupGift.visible) {
-      this.pickupGift.position.set(
-        -1.1 * (1 - pickup),
-        1.25 + Math.sin(pickup * Math.PI) * 0.6,
-        11.25 + pickup * 5.35,
-      )
+      this.pickupGift.position
+        .set(0.22, 0.91, 16.86)
+        .lerp(this.handoffStart, 1 - pickup)
+      this.pickupGift.position.y += Math.sin(pickup * Math.PI) * 0.36
       this.pickupGift.rotation.y = pickup * 1.2
     }
     this.keyLight.position.copy(
@@ -759,7 +709,6 @@ export class NightScene {
     this.keyLight.position.x += 2
     this.keyLight.position.y += 4
     this.keyLight.position.z += 3
-    this.animateCrowd(t, v.flight?.mode === 'sightseeing')
     this.glitter.position.set(rig.position.x, -(t * 0.26) % 3, rig.position.z)
     const id = v.flight?.leg.targetHouseId,
       target = id ? HOUSES.find((h) => h.id === id) : undefined
@@ -823,7 +772,7 @@ export class NightScene {
         h = HOUSES.find((h) => h.id === receipt.houseId)
       if (!h || s.now - receipt.deliveredAt > 1.4) continue
       const d = this.deliveries[this.nextDelivery++ % this.deliveries.length]
-      d.from.copy(this.rig.root.position)
+      d.from.copy(this.cast.rig.position)
       d.from.y += 1.05
       d.to.set(h.x, 7.9, h.z)
       d.at = receipt.deliveredAt
@@ -909,7 +858,7 @@ export class NightScene {
     if (this.stolenGift) this.stolenGift.visible = stolen && u >= 0
     if (s.phase === 'active') this.mixer?.update(dt)
     const center = this.dangerWorld
-      .copy(this.rig.root.position)
+      .copy(this.cast.rig.position)
       .addScaledVector(
         this.right,
         a.dangerCenter.lateral - (current?.offset.lateral ?? 0),
@@ -932,30 +881,10 @@ export class NightScene {
   dispose() {
     this.observer.disconnect()
     this.mixer?.stopAllAction()
-    const geometries = new Set<T.BufferGeometry>(),
-      materials = new Set<T.Material>(),
-      textures = new Set<T.Texture>()
-    this.scene.traverse((o) => {
-      if (
-        o instanceof T.Mesh ||
-        o instanceof T.Points ||
-        o instanceof T.Sprite
-      ) {
-        if (o instanceof T.InstancedMesh) o.dispose()
-        if (!(o instanceof T.Sprite)) geometries.add(o.geometry)
-        const list = Array.isArray(o.material) ? o.material : [o.material]
-        for (const mat of list) {
-          materials.add(mat)
-          for (const val of Object.values(mat))
-            if (val instanceof T.Texture) textures.add(val)
-        }
-      }
-    })
+    this.cast.dispose()
+    releaseObjects(this.scene)
     if (this.scene.background instanceof T.Texture)
-      textures.add(this.scene.background)
-    textures.forEach((tex) => tex.dispose())
-    geometries.forEach((geo) => geo.dispose())
-    materials.forEach((mat) => mat.dispose())
+      this.scene.background.dispose()
     this.renderer.dispose()
   }
 }

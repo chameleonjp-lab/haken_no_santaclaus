@@ -335,10 +335,6 @@ h2 {
 .aux .share {
   font-size: 12px;
 }
-.deer-fallback {
-  font-size: 32px;
-  color: #8b6b48;
-}
 .working {
   height: 100dvh;
   min-height: 280px !important;

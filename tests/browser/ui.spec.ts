@@ -92,6 +92,7 @@ test('T21 T31 six accepted parcels, scrollable stops and route ordering', async 
   await p
     .locator('[data-act="rental"][data-value="large"]')
     .tap({ force: true })
+  await expect(act(p, 'start')).toBeEnabled()
   await tap(p, 'start')
   for (let i = 0; i < 6; i++) await tap(p, 'accept')
   for (const offer of await act(p, 'accept').all())
