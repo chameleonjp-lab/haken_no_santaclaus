@@ -1,0 +1,834 @@
+{
+  "checks": [
+    {
+      "name": "Pelvis",
+      "parent": null,
+      "landmarkAdjustmentM": 7.804280658636457e-17,
+      "shellChecks": [
+        {
+          "name": "Coat",
+          "insideDirections": 6
+        },
+        {
+          "name": "Collar",
+          "insideDirections": 0
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 2563.61
+    },
+    {
+      "name": "Spine",
+      "parent": "Pelvis",
+      "landmarkAdjustmentM": 1.592618398271739e-12,
+      "shellChecks": [
+        {
+          "name": "Coat",
+          "insideDirections": 6
+        },
+        {
+          "name": "Collar",
+          "insideDirections": 0
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 2038.87
+    },
+    {
+      "name": "Chest",
+      "parent": "Spine",
+      "landmarkAdjustmentM": 1.417968242822809e-10,
+      "shellChecks": [
+        {
+          "name": "Coat",
+          "insideDirections": 6
+        },
+        {
+          "name": "Collar",
+          "insideDirections": 0
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 7263.19
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "landmarkAdjustmentM": 2.8134820861946963e-12,
+      "shellChecks": [
+        {
+          "name": "Coat",
+          "insideDirections": 6
+        },
+        {
+          "name": "Collar",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 792.32
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "landmarkAdjustmentM": 3.2955846993940453e-10,
+      "shellChecks": [
+        {
+          "name": "Head",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 9968.99
+    },
+    {
+      "name": "Beard",
+      "parent": "Head",
+      "landmarkAdjustmentM": 0.01409344017468081,
+      "shellChecks": [
+        {
+          "name": "Beard",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 1067.78
+    },
+    {
+      "name": "BeardTip",
+      "parent": "Beard",
+      "landmarkAdjustmentM": 0.0008787767449115191,
+      "shellChecks": [
+        {
+          "name": "Beard",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 977.23
+    },
+    {
+      "name": "Hat",
+      "parent": "Head",
+      "landmarkAdjustmentM": 0.010952645638129192,
+      "shellChecks": [
+        {
+          "name": "Cap",
+          "insideDirections": 6
+        },
+        {
+          "name": "CapTail",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 285.8
+    },
+    {
+      "name": "HatMid",
+      "parent": "Hat",
+      "landmarkAdjustmentM": 0.015496859206498978,
+      "shellChecks": [
+        {
+          "name": "Cap",
+          "insideDirections": 0
+        },
+        {
+          "name": "CapTail",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 529.64
+    },
+    {
+      "name": "HatTip",
+      "parent": "HatMid",
+      "landmarkAdjustmentM": 0.015966430114068147,
+      "shellChecks": [
+        {
+          "name": "Cap",
+          "insideDirections": 0
+        },
+        {
+          "name": "CapTail",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 313.56
+    },
+    {
+      "name": "Pompom",
+      "parent": "HatTip",
+      "landmarkAdjustmentM": 0.005124097861805133,
+      "shellChecks": [
+        {
+          "name": "Pompom",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 639
+    },
+    {
+      "name": "Clavicle_L",
+      "parent": "Chest",
+      "landmarkAdjustmentM": 2.472584699349682e-12,
+      "shellChecks": [
+        {
+          "name": "Coat",
+          "insideDirections": 6
+        },
+        {
+          "name": "Collar",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 142.52
+    },
+    {
+      "name": "UpperArm_L",
+      "parent": "Clavicle_L",
+      "landmarkAdjustmentM": 0.003936923163978212,
+      "shellChecks": [
+        {
+          "name": "Sleeve_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 1062.98
+    },
+    {
+      "name": "Forearm_L",
+      "parent": "UpperArm_L",
+      "landmarkAdjustmentM": 0.0008733485486486738,
+      "shellChecks": [
+        {
+          "name": "Sleeve_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 1498.63
+    },
+    {
+      "name": "Hand_L",
+      "parent": "Forearm_L",
+      "landmarkAdjustmentM": 0.014216185403254644,
+      "shellChecks": [
+        {
+          "name": "Palm_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 662.39
+    },
+    {
+      "name": "Thigh_L",
+      "parent": "Pelvis",
+      "landmarkAdjustmentM": 9.228891817425477e-9,
+      "shellChecks": [
+        {
+          "name": "Trouser_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 1278.55
+    },
+    {
+      "name": "Shin_L",
+      "parent": "Thigh_L",
+      "landmarkAdjustmentM": 0.00019105492150283963,
+      "shellChecks": [
+        {
+          "name": "Trouser_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 1142.44
+    },
+    {
+      "name": "Foot_L",
+      "parent": "Shin_L",
+      "landmarkAdjustmentM": 0.005808555016531721,
+      "shellChecks": [
+        {
+          "name": "Boot_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 624.83
+    },
+    {
+      "name": "Toe_L",
+      "parent": "Foot_L",
+      "landmarkAdjustmentM": 0.0032896378792157087,
+      "shellChecks": [
+        {
+          "name": "Boot_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 192.18
+    },
+    {
+      "name": "Thumb1_L",
+      "parent": "Hand_L",
+      "landmarkAdjustmentM": 0.002635807077461417,
+      "shellChecks": [
+        {
+          "name": "Thumb_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 67.48
+    },
+    {
+      "name": "Thumb2_L",
+      "parent": "Thumb1_L",
+      "landmarkAdjustmentM": 0.005121497703506579,
+      "shellChecks": [
+        {
+          "name": "Thumb_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 76.43
+    },
+    {
+      "name": "Thumb3_L",
+      "parent": "Thumb2_L",
+      "landmarkAdjustmentM": 0.005256805830921654,
+      "shellChecks": [
+        {
+          "name": "Thumb_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 62.38
+    },
+    {
+      "name": "Index1_L",
+      "parent": "Hand_L",
+      "landmarkAdjustmentM": 0.014396048821575094,
+      "shellChecks": [
+        {
+          "name": "Index_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 77.25
+    },
+    {
+      "name": "Index2_L",
+      "parent": "Index1_L",
+      "landmarkAdjustmentM": 0.01162801200205679,
+      "shellChecks": [
+        {
+          "name": "Index_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 95.79
+    },
+    {
+      "name": "Index3_L",
+      "parent": "Index2_L",
+      "landmarkAdjustmentM": 0.015000000000000013,
+      "shellChecks": [
+        {
+          "name": "Index_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 75.25
+    },
+    {
+      "name": "Middle1_L",
+      "parent": "Hand_L",
+      "landmarkAdjustmentM": 0.014684083073041088,
+      "shellChecks": [
+        {
+          "name": "Middle_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 75.5
+    },
+    {
+      "name": "Middle2_L",
+      "parent": "Middle1_L",
+      "landmarkAdjustmentM": 0.01214599983359943,
+      "shellChecks": [
+        {
+          "name": "Middle_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 118.57
+    },
+    {
+      "name": "Middle3_L",
+      "parent": "Middle2_L",
+      "landmarkAdjustmentM": 0.015000000000000013,
+      "shellChecks": [
+        {
+          "name": "Middle_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 96.22
+    },
+    {
+      "name": "Ring1_L",
+      "parent": "Hand_L",
+      "landmarkAdjustmentM": 0.01481319203003506,
+      "shellChecks": [
+        {
+          "name": "Ring_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 75.05
+    },
+    {
+      "name": "Ring2_L",
+      "parent": "Ring1_L",
+      "landmarkAdjustmentM": 0.012285822782870548,
+      "shellChecks": [
+        {
+          "name": "Ring_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 111.3
+    },
+    {
+      "name": "Ring3_L",
+      "parent": "Ring2_L",
+      "landmarkAdjustmentM": 0.014999999999999958,
+      "shellChecks": [
+        {
+          "name": "Ring_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 82.95
+    },
+    {
+      "name": "Little1_L",
+      "parent": "Hand_L",
+      "landmarkAdjustmentM": 0.014999999999999958,
+      "shellChecks": [
+        {
+          "name": "Little_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 76.03
+    },
+    {
+      "name": "Little2_L",
+      "parent": "Little1_L",
+      "landmarkAdjustmentM": 0.012664709642335015,
+      "shellChecks": [
+        {
+          "name": "Little_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 102.17
+    },
+    {
+      "name": "Little3_L",
+      "parent": "Little2_L",
+      "landmarkAdjustmentM": 0.012850650802163799,
+      "shellChecks": [
+        {
+          "name": "Little_L",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 70.1
+    },
+    {
+      "name": "Clavicle_R",
+      "parent": "Chest",
+      "landmarkAdjustmentM": 2.4725892189529923e-12,
+      "shellChecks": [
+        {
+          "name": "Coat",
+          "insideDirections": 6
+        },
+        {
+          "name": "Collar",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 142.52
+    },
+    {
+      "name": "UpperArm_R",
+      "parent": "Clavicle_R",
+      "landmarkAdjustmentM": 0.005593018893912176,
+      "shellChecks": [
+        {
+          "name": "Sleeve_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 1062.98
+    },
+    {
+      "name": "Forearm_R",
+      "parent": "UpperArm_R",
+      "landmarkAdjustmentM": 0.0020072138984810048,
+      "shellChecks": [
+        {
+          "name": "Sleeve_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 1498.63
+    },
+    {
+      "name": "Hand_R",
+      "parent": "Forearm_R",
+      "landmarkAdjustmentM": 0.014962148480811177,
+      "shellChecks": [
+        {
+          "name": "Palm_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 662.39
+    },
+    {
+      "name": "Thigh_R",
+      "parent": "Pelvis",
+      "landmarkAdjustmentM": 7.365740434250867e-9,
+      "shellChecks": [
+        {
+          "name": "Trouser_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 1278.55
+    },
+    {
+      "name": "Shin_R",
+      "parent": "Thigh_R",
+      "landmarkAdjustmentM": 0.0002889127747618261,
+      "shellChecks": [
+        {
+          "name": "Trouser_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 1142.44
+    },
+    {
+      "name": "Foot_R",
+      "parent": "Shin_R",
+      "landmarkAdjustmentM": 0.0033526583147665645,
+      "shellChecks": [
+        {
+          "name": "Boot_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 624.83
+    },
+    {
+      "name": "Toe_R",
+      "parent": "Foot_R",
+      "landmarkAdjustmentM": 0.00139245391039742,
+      "shellChecks": [
+        {
+          "name": "Boot_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 192.18
+    },
+    {
+      "name": "Thumb1_R",
+      "parent": "Hand_R",
+      "landmarkAdjustmentM": 0.0026576525424896755,
+      "shellChecks": [
+        {
+          "name": "Thumb_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 67.48
+    },
+    {
+      "name": "Thumb2_R",
+      "parent": "Thumb1_R",
+      "landmarkAdjustmentM": 0.006073980626054326,
+      "shellChecks": [
+        {
+          "name": "Thumb_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 76.43
+    },
+    {
+      "name": "Thumb3_R",
+      "parent": "Thumb2_R",
+      "landmarkAdjustmentM": 0.003427720007902029,
+      "shellChecks": [
+        {
+          "name": "Thumb_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 62.38
+    },
+    {
+      "name": "Index1_R",
+      "parent": "Hand_R",
+      "landmarkAdjustmentM": 0.013640147148675362,
+      "shellChecks": [
+        {
+          "name": "Index_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 77.25
+    },
+    {
+      "name": "Index2_R",
+      "parent": "Index1_R",
+      "landmarkAdjustmentM": 0.009124681851506637,
+      "shellChecks": [
+        {
+          "name": "Index_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 95.79
+    },
+    {
+      "name": "Index3_R",
+      "parent": "Index2_R",
+      "landmarkAdjustmentM": 0.014700519827048175,
+      "shellChecks": [
+        {
+          "name": "Index_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 75.25
+    },
+    {
+      "name": "Middle1_R",
+      "parent": "Hand_R",
+      "landmarkAdjustmentM": 0.01385267442616972,
+      "shellChecks": [
+        {
+          "name": "Middle_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 75.5
+    },
+    {
+      "name": "Middle2_R",
+      "parent": "Middle1_R",
+      "landmarkAdjustmentM": 0.009947964533137732,
+      "shellChecks": [
+        {
+          "name": "Middle_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 118.57
+    },
+    {
+      "name": "Middle3_R",
+      "parent": "Middle2_R",
+      "landmarkAdjustmentM": 0.015000000000000013,
+      "shellChecks": [
+        {
+          "name": "Middle_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 96.22
+    },
+    {
+      "name": "Ring1_R",
+      "parent": "Hand_R",
+      "landmarkAdjustmentM": 0.01395567574732709,
+      "shellChecks": [
+        {
+          "name": "Ring_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 75.05
+    },
+    {
+      "name": "Ring2_R",
+      "parent": "Ring1_R",
+      "landmarkAdjustmentM": 0.01048424025336564,
+      "shellChecks": [
+        {
+          "name": "Ring_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 111.3
+    },
+    {
+      "name": "Ring3_R",
+      "parent": "Ring2_R",
+      "landmarkAdjustmentM": 0.014999999999999958,
+      "shellChecks": [
+        {
+          "name": "Ring_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 82.95
+    },
+    {
+      "name": "Little1_R",
+      "parent": "Hand_R",
+      "landmarkAdjustmentM": 0.01407112704301472,
+      "shellChecks": [
+        {
+          "name": "Little_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 76.03
+    },
+    {
+      "name": "Little2_R",
+      "parent": "Little1_R",
+      "landmarkAdjustmentM": 0.010835265739704558,
+      "shellChecks": [
+        {
+          "name": "Little_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 102.17
+    },
+    {
+      "name": "Little3_R",
+      "parent": "Little2_R",
+      "landmarkAdjustmentM": 0.011528624325079784,
+      "shellChecks": [
+        {
+          "name": "Little_R",
+          "insideDirections": 6
+        }
+      ],
+      "insideExpectedShell": true,
+      "influence": 70.1
+    }
+  ],
+  "motion": [
+    {
+      "name": "Forearm_L",
+      "weightedVertices": 1621,
+      "maxDisplacementM": 0.12752856823604944
+    },
+    {
+      "name": "Forearm_R",
+      "weightedVertices": 1621,
+      "maxDisplacementM": 0.12752856823604922
+    },
+    {
+      "name": "Shin_L",
+      "weightedVertices": 1276,
+      "maxDisplacementM": 0.12108743403957654
+    },
+    {
+      "name": "Shin_R",
+      "weightedVertices": 1276,
+      "maxDisplacementM": 0.12108743403957656
+    },
+    {
+      "name": "Hand_L",
+      "weightedVertices": 797,
+      "maxDisplacementM": 0.08209585939773173
+    },
+    {
+      "name": "Toe_L",
+      "weightedVertices": 226,
+      "maxDisplacementM": 0.04373552769214861
+    },
+    {
+      "name": "Index2_L",
+      "weightedVertices": 126,
+      "maxDisplacementM": 0.01815952352602106
+    },
+    {
+      "name": "HatMid",
+      "weightedVertices": 637,
+      "maxDisplacementM": 0.0655561256472877
+    },
+    {
+      "name": "BeardTip",
+      "weightedVertices": 1069,
+      "maxDisplacementM": 0.06432945737333905
+    }
+  ],
+  "bindError": 8.83385907386075e-8,
+  "weightError": 2.9802322387695312e-8,
+  "vertices": 42174,
+  "triangles": 82856,
+  "roundTripRenderIdentical": true,
+  "sha256": "a9d129e3ce49750f17fce149365415cc859a5f20a0a239d7e2ce8c40f279cc34"
+}

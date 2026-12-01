@@ -1,0 +1,14 @@
+{
+  "fullSilhouette": {
+    "sourcePairIoU": 93.843,
+    "upperBoundForWorseView": 96.922
+  },
+  "fingersRegion": {
+    "sourcePairIoU": 73.665,
+    "upperBoundForWorseView": 86.832
+  },
+  "pompomRegion": {
+    "sourcePairIoU": 20.131,
+    "upperBoundForWorseView": 60.066
+  }
+}

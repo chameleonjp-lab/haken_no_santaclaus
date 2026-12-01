@@ -1,0 +1,526 @@
+{
+  "Front": {
+    "overall": {
+      "pixels": 190320,
+      "silhouette_iou": 96.678,
+      "color": 93.16,
+      "structure": 78.703
+    },
+    "cap": {
+      "pixels": 13862,
+      "silhouette_iou": 95.224,
+      "color": 88.396,
+      "structure": 62.965
+    },
+    "pompom": {
+      "pixels": 2008,
+      "silhouette_iou": 89.193,
+      "color": 82.493,
+      "structure": 51.715
+    },
+    "face": {
+      "pixels": 7616,
+      "silhouette_iou": 100.0,
+      "color": 95.781,
+      "structure": 76.553
+    },
+    "eyes_brows": {
+      "pixels": 3071,
+      "silhouette_iou": 100.0,
+      "color": 96.675,
+      "structure": 86.248
+    },
+    "nose": {
+      "pixels": 1240,
+      "silhouette_iou": 100.0,
+      "color": 96.88,
+      "structure": 85.038
+    },
+    "beard": {
+      "pixels": 28904,
+      "silhouette_iou": 99.481,
+      "color": 96.471,
+      "structure": 82.684
+    },
+    "collar": {
+      "pixels": 27015,
+      "silhouette_iou": 99.271,
+      "color": 95.32,
+      "structure": 77.446
+    },
+    "brooch": {
+      "pixels": 2915,
+      "silhouette_iou": 100.0,
+      "color": 90.641,
+      "structure": 44.3
+    },
+    "chest": {
+      "pixels": 15622,
+      "silhouette_iou": 99.981,
+      "color": 97.701,
+      "structure": 90.364
+    },
+    "belt_buckle": {
+      "pixels": 14124,
+      "silhouette_iou": 97.763,
+      "color": 95.1,
+      "structure": 85.035
+    },
+    "coat_skirt": {
+      "pixels": 27864,
+      "silhouette_iou": 98.371,
+      "color": 95.775,
+      "structure": 89.516
+    },
+    "coat_trim": {
+      "pixels": 21164,
+      "silhouette_iou": 98.823,
+      "color": 95.399,
+      "structure": 85.258
+    },
+    "left_sleeve": {
+      "pixels": 10702,
+      "silhouette_iou": 97.075,
+      "color": 92.218,
+      "structure": 66.786
+    },
+    "right_sleeve": {
+      "pixels": 10758,
+      "silhouette_iou": 98.234,
+      "color": 92.377,
+      "structure": 67.713
+    },
+    "left_cuff": {
+      "pixels": 7013,
+      "silhouette_iou": 94.154,
+      "color": 89.362,
+      "structure": 68.927
+    },
+    "right_cuff": {
+      "pixels": 7008,
+      "silhouette_iou": 94.035,
+      "color": 89.015,
+      "structure": 68.31
+    },
+    "left_glove": {
+      "pixels": 7275,
+      "silhouette_iou": 87.354,
+      "color": 80.726,
+      "structure": 52.575
+    },
+    "right_glove": {
+      "pixels": 7253,
+      "silhouette_iou": 86.723,
+      "color": 79.562,
+      "structure": 49.646
+    },
+    "left_fingers": {
+      "pixels": 4123,
+      "silhouette_iou": 87.218,
+      "color": 79.497,
+      "structure": 49.578
+    },
+    "right_fingers": {
+      "pixels": 4105,
+      "silhouette_iou": 86.261,
+      "color": 78.099,
+      "structure": 46.638
+    },
+    "left_trouser": {
+      "pixels": 6079,
+      "silhouette_iou": 96.43,
+      "color": 94.161,
+      "structure": 84.194
+    },
+    "right_trouser": {
+      "pixels": 6065,
+      "silhouette_iou": 94.839,
+      "color": 92.091,
+      "structure": 79.514
+    },
+    "left_boot": {
+      "pixels": 9768,
+      "silhouette_iou": 94.574,
+      "color": 92.34,
+      "structure": 79.368
+    },
+    "right_boot": {
+      "pixels": 9796,
+      "silhouette_iou": 92.354,
+      "color": 89.677,
+      "structure": 75.411
+    }
+  },
+  "Facing left": {
+    "overall": {
+      "pixels": 141907,
+      "silhouette_iou": 98.303,
+      "color": 93.574,
+      "structure": 77.253
+    },
+    "cap": {
+      "pixels": 18593,
+      "silhouette_iou": 94.987,
+      "color": 90.983,
+      "structure": 75.135
+    },
+    "pompom": {
+      "pixels": 2271,
+      "silhouette_iou": 87.847,
+      "color": 78.211,
+      "structure": 49.971
+    },
+    "face": {
+      "pixels": 6682,
+      "silhouette_iou": 98.279,
+      "color": 94.476,
+      "structure": 77.68
+    },
+    "eye_brow": {
+      "pixels": 1241,
+      "silhouette_iou": 96.052,
+      "color": 87.571,
+      "structure": 51.356
+    },
+    "nose": {
+      "pixels": 1093,
+      "silhouette_iou": 95.059,
+      "color": 88.977,
+      "structure": 54.45
+    },
+    "ear": {
+      "pixels": 2200,
+      "silhouette_iou": 100.0,
+      "color": 98.092,
+      "structure": 93.355
+    },
+    "beard": {
+      "pixels": 15443,
+      "silhouette_iou": 98.252,
+      "color": 92.9,
+      "structure": 67.872
+    },
+    "hair": {
+      "pixels": 9381,
+      "silhouette_iou": 96.855,
+      "color": 91.974,
+      "structure": 73.358
+    },
+    "collar": {
+      "pixels": 25736,
+      "silhouette_iou": 98.741,
+      "color": 93.063,
+      "structure": 71.41
+    },
+    "chest": {
+      "pixels": 6057,
+      "silhouette_iou": 99.637,
+      "color": 90.717,
+      "structure": 67.713
+    },
+    "belt_buckle": {
+      "pixels": 5372,
+      "silhouette_iou": 99.684,
+      "color": 92.792,
+      "structure": 69.802
+    },
+    "coat_skirt": {
+      "pixels": 6745,
+      "silhouette_iou": 99.778,
+      "color": 90.203,
+      "structure": 69.27
+    },
+    "coat_trim": {
+      "pixels": 19759,
+      "silhouette_iou": 98.765,
+      "color": 92.721,
+      "structure": 75.731
+    },
+    "sleeve": {
+      "pixels": 19350,
+      "silhouette_iou": 100.0,
+      "color": 97.905,
+      "structure": 89.377
+    },
+    "cuff": {
+      "pixels": 11223,
+      "silhouette_iou": 100.0,
+      "color": 94.489,
+      "structure": 73.153
+    },
+    "glove": {
+      "pixels": 11628,
+      "silhouette_iou": 100.0,
+      "color": 92.234,
+      "structure": 68.004
+    },
+    "fingers": {
+      "pixels": 5896,
+      "silhouette_iou": 100.0,
+      "color": 90.484,
+      "structure": 66.769
+    },
+    "trouser": {
+      "pixels": 8220,
+      "silhouette_iou": 98.929,
+      "color": 97.245,
+      "structure": 91.494
+    },
+    "boot": {
+      "pixels": 14884,
+      "silhouette_iou": 98.159,
+      "color": 96.209,
+      "structure": 87.944
+    }
+  },
+  "Back": {
+    "overall": {
+      "pixels": 190628,
+      "silhouette_iou": 95.943,
+      "color": 93.312,
+      "structure": 83.888
+    },
+    "cap": {
+      "pixels": 14342,
+      "silhouette_iou": 96.277,
+      "color": 90.403,
+      "structure": 69.24
+    },
+    "pompom": {
+      "pixels": 3132,
+      "silhouette_iou": 100.0,
+      "color": 87.25,
+      "structure": 38.503
+    },
+    "hair": {
+      "pixels": 22856,
+      "silhouette_iou": 95.205,
+      "color": 91.24,
+      "structure": 78.143
+    },
+    "collar": {
+      "pixels": 28077,
+      "silhouette_iou": 99.028,
+      "color": 96.097,
+      "structure": 87.482
+    },
+    "chest": {
+      "pixels": 16960,
+      "silhouette_iou": 99.953,
+      "color": 98.972,
+      "structure": 94.786
+    },
+    "belt": {
+      "pixels": 11440,
+      "silhouette_iou": 96.565,
+      "color": 94.778,
+      "structure": 86.332
+    },
+    "coat_skirt": {
+      "pixels": 31036,
+      "silhouette_iou": 98.998,
+      "color": 97.004,
+      "structure": 90.889
+    },
+    "coat_trim": {
+      "pixels": 21109,
+      "silhouette_iou": 97.773,
+      "color": 95.141,
+      "structure": 86.434
+    },
+    "left_sleeve": {
+      "pixels": 11874,
+      "silhouette_iou": 96.8,
+      "color": 93.207,
+      "structure": 81.622
+    },
+    "right_sleeve": {
+      "pixels": 11885,
+      "silhouette_iou": 97.804,
+      "color": 94.437,
+      "structure": 80.707
+    },
+    "left_cuff": {
+      "pixels": 7687,
+      "silhouette_iou": 94.185,
+      "color": 91.363,
+      "structure": 77.318
+    },
+    "right_cuff": {
+      "pixels": 7761,
+      "silhouette_iou": 93.454,
+      "color": 90.639,
+      "structure": 75.654
+    },
+    "left_glove": {
+      "pixels": 5809,
+      "silhouette_iou": 84.782,
+      "color": 81.728,
+      "structure": 66.672
+    },
+    "right_glove": {
+      "pixels": 5845,
+      "silhouette_iou": 84.842,
+      "color": 81.305,
+      "structure": 64.326
+    },
+    "left_fingers": {
+      "pixels": 3231,
+      "silhouette_iou": 80.068,
+      "color": 76.747,
+      "structure": 58.252
+    },
+    "right_fingers": {
+      "pixels": 3221,
+      "silhouette_iou": 79.385,
+      "color": 76.024,
+      "structure": 56.831
+    },
+    "left_trouser": {
+      "pixels": 6411,
+      "silhouette_iou": 97.442,
+      "color": 95.057,
+      "structure": 87.01
+    },
+    "right_trouser": {
+      "pixels": 6408,
+      "silhouette_iou": 96.442,
+      "color": 94.262,
+      "structure": 85.229
+    },
+    "left_boot": {
+      "pixels": 9659,
+      "silhouette_iou": 94.006,
+      "color": 91.817,
+      "structure": 83.166
+    },
+    "right_boot": {
+      "pixels": 9695,
+      "silhouette_iou": 91.882,
+      "color": 90.262,
+      "structure": 82.121
+    }
+  },
+  "Facing right": {
+    "overall": {
+      "pixels": 140807,
+      "silhouette_iou": 97.94,
+      "color": 93.137,
+      "structure": 77.09
+    },
+    "cap": {
+      "pixels": 18688,
+      "silhouette_iou": 93.804,
+      "color": 89.782,
+      "structure": 75.278
+    },
+    "pompom": {
+      "pixels": 2438,
+      "silhouette_iou": 83.224,
+      "color": 72.073,
+      "structure": 42.778
+    },
+    "face": {
+      "pixels": 7031,
+      "silhouette_iou": 97.696,
+      "color": 94.301,
+      "structure": 78.796
+    },
+    "eye_brow": {
+      "pixels": 1209,
+      "silhouette_iou": 94.293,
+      "color": 88.18,
+      "structure": 59.584
+    },
+    "nose": {
+      "pixels": 1076,
+      "silhouette_iou": 92.1,
+      "color": 86.668,
+      "structure": 57.252
+    },
+    "ear": {
+      "pixels": 2200,
+      "silhouette_iou": 100.0,
+      "color": 97.77,
+      "structure": 90.724
+    },
+    "beard": {
+      "pixels": 15436,
+      "silhouette_iou": 98.005,
+      "color": 93.64,
+      "structure": 74.495
+    },
+    "hair": {
+      "pixels": 9366,
+      "silhouette_iou": 96.583,
+      "color": 91.363,
+      "structure": 70.377
+    },
+    "collar": {
+      "pixels": 25660,
+      "silhouette_iou": 98.609,
+      "color": 93.635,
+      "structure": 75.374
+    },
+    "chest": {
+      "pixels": 6064,
+      "silhouette_iou": 99.373,
+      "color": 89.726,
+      "structure": 66.261
+    },
+    "belt_buckle": {
+      "pixels": 5371,
+      "silhouette_iou": 99.628,
+      "color": 91.712,
+      "structure": 66.02
+    },
+    "coat_skirt": {
+      "pixels": 6757,
+      "silhouette_iou": 99.719,
+      "color": 88.939,
+      "structure": 68.564
+    },
+    "coat_trim": {
+      "pixels": 19718,
+      "silhouette_iou": 98.884,
+      "color": 93.059,
+      "structure": 76.096
+    },
+    "sleeve": {
+      "pixels": 19350,
+      "silhouette_iou": 100.0,
+      "color": 97.856,
+      "structure": 88.685
+    },
+    "cuff": {
+      "pixels": 11223,
+      "silhouette_iou": 100.0,
+      "color": 94.301,
+      "structure": 72.241
+    },
+    "glove": {
+      "pixels": 11628,
+      "silhouette_iou": 100.0,
+      "color": 92.188,
+      "structure": 68.59
+    },
+    "fingers": {
+      "pixels": 5896,
+      "silhouette_iou": 100.0,
+      "color": 90.327,
+      "structure": 68.441
+    },
+    "trouser": {
+      "pixels": 8186,
+      "silhouette_iou": 99.059,
+      "color": 97.224,
+      "structure": 90.216
+    },
+    "boot": {
+      "pixels": 14806,
+      "silhouette_iou": 98.028,
+      "color": 96.124,
+      "structure": 87.217
+    }
+  }
+}
