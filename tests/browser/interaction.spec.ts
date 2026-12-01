@@ -23,6 +23,17 @@ test('受取画面を操作中は背後の注文を受けない', async ({ game 
 })
 
 test('注文の更新中も選択位置を保ち、閉じたら操作元に戻る', async ({ game }) => {
+  await tap(game, 'settings')
+  for (const size of [
+    { width: 700, height: 402 },
+    { width: 820, height: 1180 },
+    { width: 402, height: 700 },
+  ]) {
+    await game.setViewportSize(size)
+    await expect(game.locator('.key-settings')).toBeHidden()
+    await expect(game.locator('[data-setting="low"]')).toBeVisible()
+  }
+  await tap(game, 'close')
   const help = act(game, 'help')
   await help.focus()
   await game.keyboard.press('Enter')

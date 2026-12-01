@@ -618,6 +618,7 @@ h2 {
   accent-color: var(--teal);
 }
 .key-settings {
+  display: none;
   margin-top: 15px;
 }
 .key-settings h3 {
@@ -856,9 +857,6 @@ dd {
   .aux .share {
     padding: 6px 9px;
     font-size: 12px;
-  }
-  .key-settings {
-    display: none;
   }
   .offer {
     padding: 6px;
