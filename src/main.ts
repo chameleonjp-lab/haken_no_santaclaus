@@ -821,6 +821,7 @@ document.addEventListener('keydown', (e) => {
   )
     return
   if (
+    panel ||
     s.phase !== 'active' ||
     (e.target !== shell && e.target !== document.body)
   )
