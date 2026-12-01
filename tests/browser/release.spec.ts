@@ -1,22 +1,161 @@
-import {act,expect,tap,test} from './fixture';
+import { act, expect, tap, test } from './fixture'
 
-test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require resume',async({game:p,context})=>{
-  await context.setOffline(true);
-  await tap(p,'start');
-  await tap(p,'accept');await tap(p,'pickup');
-  const target=(await p.locator('.match-target').innerText()).replace(/^#\d+\s*/,'').trim();
-  await act(p,'box').filter({hasText:target}).tap({force:true});
-  await tap(p,'receive');await tap(p,'route');await tap(p,'confirm');await tap(p,'summon');
-  await p.clock.fastForward(1100);await tap(p,'board');
-  await p.clock.fastForward(900);await p.clock.fastForward(200);
-  await expect(p.locator('#stick')).toBeVisible();
-  await p.clock.fastForward(250);await expect(act(p,'resume')).toHaveCount(0);
-  await p.clock.fastForward(251);await expect(act(p,'resume')).toBeVisible();
-  await tap(p,'resume');
-  for(let i=0;i<250 && !await act(p,'skipReturn').count();i++)await p.clock.fastForward(200);
-  await expect(p.locator('.hud')).toContainText('1 / 8');
-  await expect(act(p,'skipReturn')).toBeVisible();
-  await p.locator('#shell').focus();await p.keyboard.press('Enter');
-  await expect(act(p,'skipReturn')).toBeVisible();
-  await tap(p,'skipReturn');await expect(act(p,'skipReturn')).toHaveCount(0);
-});
+test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require resume', async ({
+  game: p,
+  context,
+  browserName,
+}) => {
+  // Delay the next screen presentation while ordinary input events and clocks continue.
+  // This intercepts the browser scheduler only and never reads the game's state.
+  await p.addInitScript(() => {
+    let hold = false
+    window.addEventListener('hold-test-frame', () => {
+      hold = true
+    })
+    window.addEventListener('release-test-frame', () => {
+      hold = false
+    })
+    const request = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (callback) => {
+      const draw: FrameRequestCallback = (time) => {
+        if (hold) request(draw)
+        else callback(time)
+      }
+      return request(draw)
+    }
+  })
+  await p.reload()
+  await expect(act(p, 'start')).toBeEnabled()
+  await context.setOffline(true)
+  await tap(p, 'start')
+  await tap(p, 'accept')
+  await tap(p, 'pickup')
+  const target = (await p.locator('.match-target').innerText())
+    .replace(/^#\d+\s*/, '')
+    .trim()
+  await act(p, 'box').filter({ hasText: target }).tap({ force: true })
+  await tap(p, 'receive')
+  await tap(p, 'route')
+  await tap(p, 'confirm')
+  await tap(p, 'summon')
+  await p.clock.fastForward(1100)
+  await tap(p, 'board')
+  await p.clock.fastForward(900)
+  await p.clock.fastForward(200)
+  await expect(p.locator('#stick')).toBeVisible()
+  await p.clock.fastForward(250)
+  await expect(act(p, 'resume')).toHaveCount(0)
+  await p.clock.fastForward(251)
+  await expect(act(p, 'resume')).toBeVisible()
+  await tap(p, 'resume')
+  // The warehouse and boarding steps used 2.20s and the last healthy flight
+  // frame added 0.25s. At 3.95s the HUD is just short of its 4.00s update.
+  for (let i = 0; i < 6; i++) await p.clock.fastForward(250)
+  const lastClock = await p.locator('[data-clock]').innerText()
+  const lastOffers = await act(p, 'accept').evaluateAll((buttons) =>
+    buttons.map((b) => b.getAttribute('data-order')),
+  )
+  const lastCargo = await p.locator('.cargo b').innerText()
+  await p.evaluate(() => window.dispatchEvent(new Event('hold-test-frame')))
+  await p.clock.fastForward(100)
+  await tap(p, 'accept')
+  await p.locator('#shell').focus()
+  await p.keyboard.press('2')
+  await p.keyboard.down('ArrowLeft')
+  const stickBox = (await p.locator('#stick').boundingBox())!
+  await p.mouse.move(
+    stickBox.x + stickBox.width * 0.8,
+    stickBox.y + stickBox.height * 0.5,
+  )
+  await p.mouse.down()
+  await expect(p.locator('.cargo b')).toHaveText(lastCargo)
+  await p.evaluate(() => window.dispatchEvent(new Event('release-test-frame')))
+  await p.clock.fastForward(201)
+  await expect(act(p, 'resume')).toBeVisible()
+  await p.mouse.up()
+  await p.keyboard.up('ArrowLeft')
+  await expect(p.locator('[data-clock]')).toHaveText(lastClock)
+  await tap(p, 'resume')
+  await expect(p.locator('.cargo b')).toHaveText(lastCargo)
+  await expect(p.locator('[data-clock]')).toHaveText(lastClock)
+  expect(
+    await act(p, 'accept').evaluateAll((buttons) =>
+      buttons.map((b) => b.getAttribute('data-order')),
+    ),
+  ).toEqual(lastOffers)
+  expect(
+    await p
+      .locator('.stick i')
+      .evaluate((el) => getComputedStyle(el).transform),
+  ).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)
+  await p.locator('#shell').focus()
+  await p.keyboard.press('3')
+  await expect(p.locator('.cargo b')).toHaveText(lastCargo)
+  await p.clock.fastForward(50)
+  await expect(p.locator('.cargo b')).toContainText(/1.*1.*4/)
+  await expect(p.locator('[data-clock]')).not.toHaveText(lastClock)
+  if (browserName === 'chromium') {
+    const touch = await context.newCDPSession(p)
+    const stick = (await p.locator('#stick').boundingBox())!
+    const offer = act(p, 'accept').first(),
+      box = (await offer.boundingBox())!
+    const previous = await offer.getAttribute('data-order')
+    const first = {
+      id: 1,
+      x: stick.x + stick.width * 0.7,
+      y: stick.y + stick.height * 0.5,
+    }
+    const second = {
+      id: 2,
+      x: box.x + box.width * 0.5,
+      y: box.y + box.height * 0.5,
+    }
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [first],
+    })
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [first, second],
+    })
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    })
+    await p.clock.fastForward(16)
+    await expect(offer).not.toHaveAttribute('data-order', previous!)
+    await expect(p.locator('.cargo')).toContainText(/1.*2.*4/)
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [second],
+    })
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchCancel',
+      touchPoints: [],
+    })
+    await p.clock.fastForward(16)
+    await expect(p.locator('.cargo')).toContainText(/1.*2.*4/)
+    await touch.detach()
+  }
+  for (let i = 0; i < 250 && !(await act(p, 'skipReturn').count()); i++)
+    await p.clock.fastForward(200)
+  await expect(p.locator('.hud')).toContainText('1 / 8')
+  await expect(act(p, 'skipReturn')).toBeVisible()
+  await p.locator('#shell').focus()
+  await p.keyboard.press('Enter')
+  await expect(act(p, 'skipReturn')).toBeVisible()
+  await tap(p, 'sightsee')
+  // A requested switch takes effect at the next route connection.
+  for (let i = 0; i < 100 && !(await act(p, 'returnNormally').count()); i++)
+    await p.clock.fastForward(200)
+  await expect(act(p, 'returnNormally')).toBeVisible()
+  await tap(p, 'route')
+  await expect(p.locator('.map')).toBeVisible()
+  await tap(p, 'close')
+  await tap(p, 'returnNormally')
+  for (let i = 0; i < 200 && !(await act(p, 'sightsee').count()); i++)
+    await p.clock.fastForward(200)
+  await expect(act(p, 'sightsee')).toBeVisible()
+  await tap(p, 'skipReturn')
+  await expect(act(p, 'skipReturn')).toHaveCount(0)
+})

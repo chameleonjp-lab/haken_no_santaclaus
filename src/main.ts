@@ -88,6 +88,9 @@ const down = new Map<
     { identity: string; x: number; y: number; at: number }
   >(),
   keys = new Set<string>()
+// Commands received between flight frames are provisional until the next frame is visible.
+const pendingInputs: { wall: number; apply: () => void }[] = []
+let statusReadAt = -Infinity
 const bells = new Bells()
 bells.enabled = prefs.sound
 document.documentElement.lang = lang
@@ -104,6 +107,7 @@ function settingsSave() {
   scene?.quality(prefs.quality === 'low')
 }
 function clearInput() {
+  pendingInputs.length = 0
   down.clear()
   keys.clear()
   joy = null
@@ -204,6 +208,17 @@ async function fetchPage(offset: number) {
   paint(true)
 }
 function setPanel(p: string) {
+  if (p && joy !== null) {
+    joy = null
+    joyX = joyY = 0
+    evade()
+  }
+  if (p === 'rank' && location.hash !== '#ranking')
+    history.pushState({ santaRank: true }, '', '#ranking')
+  if (panel === 'rank' && p !== 'rank' && location.hash === '#ranking') {
+    if (history.state?.santaRank) history.back()
+    else history.replaceState(null, '', location.pathname + location.search)
+  }
   panel = p
   binding = ''
   chosen = ''
@@ -268,7 +283,18 @@ function modalBody() {
             button('cancelRetire', 'back', t) +
             '</div>'
         : '<div class="actions">' +
-            button('resume', 'resume', t, 'primary') +
+            button(
+              'resume',
+              readiness === 'ready'
+                ? 'resume'
+                : readiness === 'error'
+                  ? 'retry'
+                  : 'loading',
+              t,
+              'primary',
+              '',
+              readiness === 'loading',
+            ) +
             button('retire', 'retire', t) +
             '</div>'
     case 'rank':
@@ -378,35 +404,64 @@ function paint(force = false) {
     }
   }
   if (s.phase === 'active') updateTimes(t, s)
-  const st = document.querySelector('#save-state')
-  if (st)
-    st.textContent = [
-      records.unsaved ? t('unsaved') : '',
-      records.pending ? t('pending') + ' (' + records.pending + ')' : '',
-    ]
-      .filter(Boolean)
-      .join(' · ')
+  const wall = performance.now()
+  if (finished && (force || wall - statusReadAt > 750)) {
+    statusReadAt = wall
+    const pending = records.pending
+    const st = document.querySelector('#save-state')
+    if (st)
+      st.textContent = [
+        records.unsaved ? t('unsaved') : '',
+        pending ? t('pending') + ' (' + pending + ')' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+  }
 }
-function clockTo(wall: number) {
-  const dt = Math.max(0, (wall - lastClock) / 1000),
-    gap = (wall - lastFrame) / 1000
+function advanceClock(wall: number) {
+  const dt = Math.max(0, (wall - lastClock) / 1000)
+  lastClock = Math.max(wall, lastClock)
+  if (s.phase !== 'active') return
+  const expired = s.offers.some((o) => o && o.expiresAt <= s.now + dt)
+  effects(advanceTo(s, s.now + dt).effects)
+  if (expired && !panel && performance.now() >= messageUntil) say(t('claimed'))
+}
+function inputAt(wall: number, apply: () => void) {
+  const v = s.vehicle
+  if (
+    s.phase === 'active' &&
+    (v.flight?.mode === 'delivery' || v.phase === 'boarding')
+  ) {
+    pendingInputs.push({ wall, apply })
+    return
+  }
+  advanceClock(wall)
+  apply()
+}
+function presentClock(wall: number) {
+  const gap = (wall - lastFrame) / 1000
   const v = s.vehicle
   if (
     s.phase === 'active' &&
     gap > 0.25000001 &&
     (v.flight?.mode === 'delivery' ||
-      (v.phase === 'boarding' && s.now + dt >= (v.completesAt ?? Infinity)))
+      (v.phase === 'boarding' &&
+        s.now + (wall - lastClock) / 1000 >= (v.completesAt ?? Infinity)))
   ) {
     pause()
-    return false
+    lastClock = wall
+    return
   }
-  lastClock = wall
-  if (s.phase === 'active') effects(advanceTo(s, s.now + dt).effects)
-  return true
+  while (pendingInputs.length && pendingInputs[0].wall <= wall) {
+    const input = pendingInputs.shift()!
+    advanceClock(input.wall)
+    if (s.phase === 'active') input.apply()
+  }
+  advanceClock(wall)
 }
 function frame(wall: number) {
   const dt = Math.max(0, (wall - lastFrame) / 1000)
-  clockTo(wall)
+  presentClock(wall)
   lastFrame = wall
   if (wall >= messageUntil && toast.classList.contains('visible'))
     toast.classList.remove('visible')
@@ -554,6 +609,10 @@ function act(el: HTMLElement) {
       pause()
       break
     case 'resume':
+      if (readiness !== 'ready') {
+        void loadScene()
+        break
+      }
       command({ type: 'resume' })
       bells.unlock()
       lastClock = lastFrame = performance.now()
@@ -593,13 +652,11 @@ function targetAt(e: PointerEvent) {
 function evade() {
   if (!s.vehicle.flight || s.phase !== 'active') return
   const k = prefs.keys
-  command({
-    type: 'setEvasion',
-    payload: {
-      lateral: joyX + Number(keys.has(k.right)) - Number(keys.has(k.left)),
-      vertical: joyY + Number(keys.has(k.up)) - Number(keys.has(k.down)),
-    },
-  })
+  const payload = {
+    lateral: joyX + Number(keys.has(k.right)) - Number(keys.has(k.left)),
+    vertical: joyY + Number(keys.has(k.up)) - Number(keys.has(k.down)),
+  }
+  inputAt(performance.now(), () => command({ type: 'setEvasion', payload }))
   stickVisual()
 }
 function stickVisual() {
@@ -664,9 +721,17 @@ function release(e: PointerEvent, ok: boolean) {
     performance.now() - p.at > 850
   )
     return
-  const oldID = guardedIdentity(b)
-  if (!clockTo(performance.now()) || oldID !== guardedIdentity(b)) return
-  act(b)
+  submitButton(b)
+}
+function submitButton(b: HTMLElement) {
+  const identity = guardedIdentity(b)
+  if (b.dataset.act === 'pause') {
+    pause()
+    return
+  }
+  inputAt(performance.now(), () => {
+    if (identity === guardedIdentity(b)) act(b)
+  })
 }
 document.addEventListener('pointerup', (e) => release(e, true))
 document.addEventListener('pointercancel', (e) => release(e, false))
@@ -677,7 +742,7 @@ document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')
   if (!b) return
   e.preventDefault()
-  if (e.detail === 0 && clockTo(performance.now())) act(b)
+  if (e.detail === 0) submitButton(b)
 })
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement
@@ -716,6 +781,22 @@ document.addEventListener('keydown', (e) => {
     }
     return
   }
+  if (
+    panel === 'pickup' &&
+    binding === '' &&
+    e.code === prefs.keys.primary &&
+    !e.repeat &&
+    chosen &&
+    (e.target === document.body ||
+      e.target === shell ||
+      (e.target instanceof HTMLButtonElement &&
+        ['box', 'receive'].includes(e.target.dataset.act ?? '')))
+  ) {
+    e.preventDefault()
+    const receive = layer.querySelector<HTMLElement>('[data-act="receive"]')
+    if (receive) submitButton(receive)
+    return
+  }
   if (panel && e.code === 'Escape') {
     e.preventDefault()
     if (panel !== 'pause') setPanel('')
@@ -735,7 +816,6 @@ document.addEventListener('keydown', (e) => {
   const key = Object.entries(prefs.keys).find(([, v]) => v === e.code)?.[0]
   if (!key) return
   e.preventDefault()
-  if (!clockTo(performance.now())) return
   if (key === 'pause') pause()
   else if (['up', 'down', 'left', 'right'].includes(key)) {
     keys.add(e.code)
@@ -749,7 +829,7 @@ document.addEventListener('keydown', (e) => {
         : ''
     if (selector) {
       const b = surface.querySelector<HTMLElement>(selector)
-      if (b) act(b)
+      if (b) submitButton(b)
     }
   }
 })
@@ -781,7 +861,9 @@ async function loadScene() {
   try {
     scene?.dispose()
     scene = undefined
-    validateContent()
+    const contentErrors = validateContent()
+    if (contentErrors.length)
+      throw new Error('Invalid town data: ' + contentErrors[0])
     contentReady = true
     const next = await NightScene.load(canvas)
     scene = next
@@ -795,6 +877,15 @@ async function loadScene() {
   }
   paint(true)
 }
+window.addEventListener('popstate', () => {
+  if (
+    location.hash === '#ranking' &&
+    (s.phase === 'ready' || s.phase === 'finished')
+  )
+    setPanel('rank')
+  else if (panel === 'rank') setPanel('')
+})
+if (location.hash === '#ranking') setPanel('rank')
 paint(true)
 void loadScene()
 requestAnimationFrame(frame)

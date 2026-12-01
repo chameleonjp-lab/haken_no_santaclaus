@@ -106,7 +106,8 @@
     "notice": "お知らせ",
     "preferences": "表示と音",
     "results": "勤務結果",
-    "how": "約6分で8件の配達を目指します。容量の範囲で受注し、倉庫で荷物を照合して受け取ります。配達順を確定したら、そりを呼んで乗りましょう。そりは自動で前進し、光る屋根に近づくと配達できます。警告が出たら上下左右によけてください。早く届けると加点、事故・盗難・ノルマ不足は減点です。帰還を省略しても移動時間は使います。"
+    "how": "約6分で8件の配達を目指します。容量の範囲で受注し、倉庫で荷物を照合して受け取ります。配達順を確定したら、そりを呼んで乗りましょう。そりは自動で前進し、光る屋根に近づくと配達できます。警告が出たら上下左右によけてください。早く届けると加点、事故・盗難・ノルマ不足は減点です。帰還を省略しても移動時間は使います。",
+    "claimed": "ほかのサンタが受注しました"
   },
   "en": {
     "title": "Santa on Shift",
@@ -215,7 +216,8 @@
     "notice": "Notice",
     "preferences": "Display and sound",
     "results": "Shift results",
-    "how": "Aim for 8 deliveries in about 6 minutes. Accept orders within capacity and match and collect the packages. Confirm the route, summon your sleigh and board. It moves forward automatically and delivers near glowing roofs. Watch for warnings and dodge up, down, left or right. Fast deliveries earn bonus points. Crashes, theft and missed quota cost points. Skipping the return still uses travel time."
+    "how": "Aim for 8 deliveries in about 6 minutes. Accept orders within capacity and match and collect the packages. Confirm the route, summon your sleigh and board. It moves forward automatically and delivers near glowing roofs. Watch for warnings and dodge up, down, left or right. Fast deliveries earn bonus points. Crashes, theft and missed quota cost points. Skipping the return still uses travel time.",
+    "claimed": "Another Santa accepted the order"
   },
   "es": {
     "title": "Santa de turno",
@@ -324,7 +326,8 @@
     "notice": "Aviso",
     "preferences": "Pantalla y sonido",
     "results": "Resultados del turno",
-    "how": "Haz 8 entregas en unos 6 minutos. Acepta pedidos según tu capacidad y coteja y recoge los paquetes. Confirma la ruta, llama al trineo y sube. Avanza solo y entrega al acercarse a los tejados iluminados. Atiende los avisos y esquiva arriba, abajo, a la izquierda o a la derecha. Las entregas rápidas suman puntos extra. Los choques, los robos y las entregas que falten para la meta restan puntos. Omitir el regreso consume el tiempo de viaje."
+    "how": "Haz 8 entregas en unos 6 minutos. Acepta pedidos según tu capacidad y coteja y recoge los paquetes. Confirma la ruta, llama al trineo y sube. Avanza solo y entrega al acercarse a los tejados iluminados. Atiende los avisos y esquiva arriba, abajo, a la izquierda o a la derecha. Las entregas rápidas suman puntos extra. Los choques, los robos y las entregas que falten para la meta restan puntos. Omitir el regreso consume el tiempo de viaje.",
+    "claimed": "Otro Papá Noel aceptó el pedido"
   },
   "pt-BR": {
     "title": "Papai Noel de Plantão",
@@ -433,7 +436,8 @@
     "notice": "Aviso",
     "preferences": "Tela e som",
     "results": "Resultados do turno",
-    "how": "Faça 8 entregas em cerca de 6 minutos. Aceite pedidos dentro da capacidade e confira e retire os pacotes. Confirme a rota, chame o trenó e suba. Ele avança sozinho e entrega perto dos telhados iluminados. Veja os avisos e desvie para cima, para baixo, para a esquerda ou para a direita. Entregas rápidas rendem bônus. Colisões, roubos e entregas abaixo da meta tiram pontos. Pular o retorno ainda consome tempo de viagem."
+    "how": "Faça 8 entregas em cerca de 6 minutos. Aceite pedidos dentro da capacidade e confira e retire os pacotes. Confirme a rota, chame o trenó e suba. Ele avança sozinho e entrega perto dos telhados iluminados. Veja os avisos e desvie para cima, para baixo, para a esquerda ou para a direita. Entregas rápidas rendem bônus. Colisões, roubos e entregas abaixo da meta tiram pontos. Pular o retorno ainda consome tempo de viagem.",
+    "claimed": "Outro Papai Noel aceitou o pedido"
   },
   "zh-Hans": {
     "title": "圣诞老人值夜班",
@@ -542,7 +546,8 @@
     "notice": "通知",
     "preferences": "显示与声音",
     "results": "值班结果",
-    "how": "在约6分钟内争取送达8份礼物。按载量接单，在仓库核对并领取包裹。确认配送顺序，召唤雪橇后登车。雪橇会自动前进，靠近发光的屋顶就会送达。留意警告，向上下左右躲避。送得快会加分，碰撞、失窃和未达目标会扣分。跳过返航也会消耗返航时间。"
+    "how": "在约6分钟内争取送达8份礼物。按载量接单，在仓库核对并领取包裹。确认配送顺序，召唤雪橇后登车。雪橇会自动前进，靠近发光的屋顶就会送达。留意警告，向上下左右躲避。送得快会加分，碰撞、失窃和未达目标会扣分。跳过返航也会消耗返航时间。",
+    "claimed": "另一位圣诞老人接单了"
   },
   "fr": {
     "title": "Le Père Noël de service",
@@ -651,7 +656,8 @@
     "notice": "Info",
     "preferences": "Affichage et son",
     "results": "Bilan du service",
-    "how": "Vise 8 livraisons en 6 minutes environ. Accepte les commandes selon ta capacité, vérifie les colis et récupère-les. Confirme le trajet, appelle le traîneau et monte à bord. Il avance seul et livre près des toits lumineux. Suis les alertes et esquive vers le haut, le bas, la gauche ou la droite. Les livraisons rapides rapportent un bonus. Les collisions, les vols et les livraisons manquantes font perdre des points. Passer le retour prend quand même le temps du trajet."
+    "how": "Vise 8 livraisons en 6 minutes environ. Accepte les commandes selon ta capacité, vérifie les colis et récupère-les. Confirme le trajet, appelle le traîneau et monte à bord. Il avance seul et livre près des toits lumineux. Suis les alertes et esquive vers le haut, le bas, la gauche ou la droite. Les livraisons rapides rapportent un bonus. Les collisions, les vols et les livraisons manquantes font perdre des points. Passer le retour prend quand même le temps du trajet.",
+    "claimed": "Un autre Père Noël a pris la commande"
   },
   "de": {
     "title": "Weihnachtsmann im Einsatz",
@@ -760,7 +766,8 @@
     "notice": "Hinweis",
     "preferences": "Anzeige und Ton",
     "results": "Schichtergebnis",
-    "how": "Schaffe 8 Lieferungen in etwa 6 Minuten. Nimm so viele Aufträge an, wie Platz ist, und gleiche die Pakete beim Abholen ab. Bestätige die Route, rufe den Schlitten und steige ein. Er fliegt selbstständig vorwärts und liefert bei leuchtenden Dächern. Achte auf Warnungen und weiche nach oben, unten, links oder rechts aus. Schnelle Lieferungen bringen Bonuspunkte. Unfälle, Diebstähle und fehlende Lieferungen kosten Punkte. Die Rückflugzeit zählt auch beim Überspringen."
+    "how": "Schaffe 8 Lieferungen in etwa 6 Minuten. Nimm so viele Aufträge an, wie Platz ist, und gleiche die Pakete beim Abholen ab. Bestätige die Route, rufe den Schlitten und steige ein. Er fliegt selbstständig vorwärts und liefert bei leuchtenden Dächern. Achte auf Warnungen und weiche nach oben, unten, links oder rechts aus. Schnelle Lieferungen bringen Bonuspunkte. Unfälle, Diebstähle und fehlende Lieferungen kosten Punkte. Die Rückflugzeit zählt auch beim Überspringen.",
+    "claimed": "Ein anderer Weihnachtsmann hat den Auftrag angenommen"
   },
   "ko": {
     "title": "산타의 야간 근무",
@@ -869,7 +876,8 @@
     "notice": "알림",
     "preferences": "화면과 소리",
     "results": "근무 결과",
-    "how": "약 6분 안에 8건 배달을 목표로 하세요. 적재량에 맞춰 주문을 받고, 창고에서 상자를 확인해 수령하세요. 배달 순서를 확정한 뒤 썰매를 불러 타세요. 썰매는 자동으로 전진하고, 빛나는 지붕에 가까워지면 배달합니다. 경고가 뜨면 상하좌우로 피하세요. 빠른 배달에는 추가 점수가 붙고, 충돌·도난·목표 미달은 감점됩니다. 복귀를 건너뛰어도 이동 시간은 차감됩니다."
+    "how": "약 6분 안에 8건 배달을 목표로 하세요. 적재량에 맞춰 주문을 받고, 창고에서 상자를 확인해 수령하세요. 배달 순서를 확정한 뒤 썰매를 불러 타세요. 썰매는 자동으로 전진하고, 빛나는 지붕에 가까워지면 배달합니다. 경고가 뜨면 상하좌우로 피하세요. 빠른 배달에는 추가 점수가 붙고, 충돌·도난·목표 미달은 감점됩니다. 복귀를 건너뛰어도 이동 시간은 차감됩니다.",
+    "claimed": "다른 산타가 주문을 받았어요"
   },
   "ru": {
     "title": "Санта на смене",
@@ -978,7 +986,8 @@
     "notice": "Уведомление",
     "preferences": "Экран и звук",
     "results": "Итоги смены",
-    "how": "Постарайся сделать 8 доставок за 6 минут. Принимай заказы, пока хватает места, сверяй посылки и забирай их. Подтверди маршрут, позови сани и садись. Сани летят вперёд сами и доставляют подарки у светящихся крыш. Следи за предупреждениями и уклоняйся вверх, вниз, влево или вправо. За скорость дают бонус, а за аварии, кражи и недостачу снимают очки. Время возврата учитывается даже при пропуске."
+    "how": "Постарайся сделать 8 доставок за 6 минут. Принимай заказы, пока хватает места, сверяй посылки и забирай их. Подтверди маршрут, позови сани и садись. Сани летят вперёд сами и доставляют подарки у светящихся крыш. Следи за предупреждениями и уклоняйся вверх, вниз, влево или вправо. За скорость дают бонус, а за аварии, кражи и недостачу снимают очки. Время возврата учитывается даже при пропуске.",
+    "claimed": "Другой Санта принял заказ"
   },
   "it": {
     "title": "Babbo Natale di turno",
@@ -1087,7 +1096,8 @@
     "notice": "Avviso",
     "preferences": "Schermo e audio",
     "results": "Risultati del turno",
-    "how": "Punta a 8 consegne in circa 6 minuti. Accetta ordini secondo la capacità, controlla e ritira i pacchi. Conferma il percorso, chiama la slitta e sali a bordo. Avanza da sola e consegna vicino ai tetti luminosi. Segui gli avvisi e schiva in alto, in basso, a sinistra o a destra. Le consegne rapide danno punti extra. Collisioni, furti e consegne mancanti fanno perdere punti. Anche saltando il rientro, il tempo del tragitto viene conteggiato."
+    "how": "Punta a 8 consegne in circa 6 minuti. Accetta ordini secondo la capacità, controlla e ritira i pacchi. Conferma il percorso, chiama la slitta e sali a bordo. Avanza da sola e consegna vicino ai tetti luminosi. Segui gli avvisi e schiva in alto, in basso, a sinistra o a destra. Le consegne rapide danno punti extra. Collisioni, furti e consegne mancanti fanno perdere punti. Anche saltando il rientro, il tempo del tragitto viene conteggiato.",
+    "claimed": "Un altro Babbo Natale ha accettato l’ordine"
   },
   "zh-Hant": {
     "title": "聖誕老人值夜班",
@@ -1196,7 +1206,8 @@
     "notice": "通知",
     "preferences": "顯示與音效",
     "results": "值班結果",
-    "how": "在約6分鐘內爭取送達8份禮物。依載量接單，在倉庫核對並領取包裹。確認配送順序，召喚雪橇後上車。雪橇會自動前進，靠近發光的屋頂就會完成配送。留意警告，向上下左右閃避。送得快會加分，撞擊、遭竊和未達目標會扣分。跳過返航也會消耗返航時間。"
+    "how": "在約6分鐘內爭取送達8份禮物。依載量接單，在倉庫核對並領取包裹。確認配送順序，召喚雪橇後上車。雪橇會自動前進，靠近發光的屋頂就會完成配送。留意警告，向上下左右閃避。送得快會加分，撞擊、遭竊和未達目標會扣分。跳過返航也會消耗返航時間。",
+    "claimed": "另一位聖誕老人接單了"
   },
   "id": {
     "title": "Sinterklas Jaga Malam",
@@ -1305,7 +1316,8 @@
     "notice": "Pemberitahuan",
     "preferences": "Tampilan dan suara",
     "results": "Hasil giliran",
-    "how": "Usahakan 8 pengantaran dalam sekitar 6 menit. Terima pesanan sesuai kapasitas, cocokkan paket, lalu ambil. Konfirmasi rute, panggil kereta salju dan naik. Kereta maju sendiri dan mengirim hadiah saat mendekati atap bercahaya. Perhatikan peringatan dan hindar ke atas, bawah, kiri atau kanan. Pengantaran cepat memberi bonus. Tabrakan, pencurian dan target tak tercapai mengurangi skor. Melewati perjalanan pulang tetap menghabiskan waktu tempuh."
+    "how": "Usahakan 8 pengantaran dalam sekitar 6 menit. Terima pesanan sesuai kapasitas, cocokkan paket, lalu ambil. Konfirmasi rute, panggil kereta salju dan naik. Kereta maju sendiri dan mengirim hadiah saat mendekati atap bercahaya. Perhatikan peringatan dan hindar ke atas, bawah, kiri atau kanan. Pengantaran cepat memberi bonus. Tabrakan, pencurian dan target tak tercapai mengurangi skor. Melewati perjalanan pulang tetap menghabiskan waktu tempuh.",
+    "claimed": "Santa lain menerima pesanan"
   },
   "tr": {
     "title": "Noel Baba Görevde",
@@ -1414,7 +1426,8 @@
     "notice": "Bildirim",
     "preferences": "Görüntü ve ses",
     "results": "Vardiya sonuçları",
-    "how": "Yaklaşık 6 dakikada 8 teslimat yapmaya çalış. Kapasiten kadar sipariş al, depoda paketleri eşleştir ve teslim al. Rotayı onayla, kızağı çağır ve bin. Kızak kendiliğinden ilerler ve ışıldayan çatılara yaklaşınca teslim eder. Uyarılara dikkat et, yukarı, aşağı, sola veya sağa kaç. Hızlı teslimat ek puan getirir. Kaza, hırsızlık ve eksik teslimat puan düşürür. Dönüşü atlasan da yol süresi işler."
+    "how": "Yaklaşık 6 dakikada 8 teslimat yapmaya çalış. Kapasiten kadar sipariş al, depoda paketleri eşleştir ve teslim al. Rotayı onayla, kızağı çağır ve bin. Kızak kendiliğinden ilerler ve ışıldayan çatılara yaklaşınca teslim eder. Uyarılara dikkat et, yukarı, aşağı, sola veya sağa kaç. Hızlı teslimat ek puan getirir. Kaza, hırsızlık ve eksik teslimat puan düşürür. Dönüşü atlasan da yol süresi işler.",
+    "claimed": "Siparişi başka bir Noel Baba aldı"
   },
   "vi": {
     "title": "Ông già Noel trực đêm",
@@ -1523,7 +1536,8 @@
     "notice": "Thông báo",
     "preferences": "Hiển thị và âm thanh",
     "results": "Kết quả ca làm",
-    "how": "Cố gắng giao 8 phần quà trong khoảng 6 phút. Nhận đơn vừa sức chứa, đối chiếu rồi lấy các kiện hàng. Xác nhận lộ trình, gọi và lên xe trượt tuyết. Xe tự tiến và giao quà khi đến gần mái nhà phát sáng. Để ý cảnh báo và né lên, xuống, trái hoặc phải. Giao nhanh được cộng điểm. Va chạm, mất quà và thiếu chỉ tiêu bị trừ điểm. Bỏ qua chặng về vẫn tốn thời gian di chuyển."
+    "how": "Cố gắng giao 8 phần quà trong khoảng 6 phút. Nhận đơn vừa sức chứa, đối chiếu rồi lấy các kiện hàng. Xác nhận lộ trình, gọi và lên xe trượt tuyết. Xe tự tiến và giao quà khi đến gần mái nhà phát sáng. Để ý cảnh báo và né lên, xuống, trái hoặc phải. Giao nhanh được cộng điểm. Va chạm, mất quà và thiếu chỉ tiêu bị trừ điểm. Bỏ qua chặng về vẫn tốn thời gian di chuyển.",
+    "claimed": "Một ông già Noel khác đã nhận đơn"
   },
   "th": {
     "title": "ซานต้าเข้ากะ",
@@ -1632,6 +1646,7 @@
     "notice": "ประกาศ",
     "preferences": "ภาพและเสียง",
     "results": "ผลการเข้ากะ",
-    "how": "ตั้งเป้าส่งของ 8 ชิ้นในเวลาประมาณ 6 นาที รับงานตามความจุ ตรวจเทียบและรับกล่องจากคลัง ยืนยันเส้นทาง แล้วเรียกรถเลื่อนและขึ้นรถ รถจะเคลื่อนไปเองและส่งของเมื่อเข้าใกล้หลังคาที่เรืองแสง สังเกตคำเตือนแล้วหลบขึ้น ลง ซ้าย หรือขวา ส่งเร็วได้คะแนนเพิ่ม ส่วนการชน ของถูกขโมย หรือส่งไม่ครบเป้าจะถูกหักคะแนน แม้ข้ามขากลับก็ยังใช้เวลาเดินทาง"
+    "how": "ตั้งเป้าส่งของ 8 ชิ้นในเวลาประมาณ 6 นาที รับงานตามความจุ ตรวจเทียบและรับกล่องจากคลัง ยืนยันเส้นทาง แล้วเรียกรถเลื่อนและขึ้นรถ รถจะเคลื่อนไปเองและส่งของเมื่อเข้าใกล้หลังคาที่เรืองแสง สังเกตคำเตือนแล้วหลบขึ้น ลง ซ้าย หรือขวา ส่งเร็วได้คะแนนเพิ่ม ส่วนการชน ของถูกขโมย หรือส่งไม่ครบเป้าจะถูกหักคะแนน แม้ข้ามขากลับก็ยังใช้เวลาเดินทาง",
+    "claimed": "ซานต้าอีกคนรับงานแล้ว"
   }
 }

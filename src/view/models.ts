@@ -7,6 +7,29 @@ const material = new T.MeshStandardMaterial({
   roughness: 0.84,
   flatShading: true,
 })
+// Use painted luminous panes inside the same packed geometry and draw call.
+material.onBeforeCompile = (shader) => {
+  shader.vertexShader =
+    'attribute float lamp; varying float vLamp;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n vLamp = lamp;',
+    )
+  shader.fragmentShader =
+    'varying float vLamp;\n' +
+    shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vLamp;',
+    )
+}
+const lamps = new Set([
+  '#ffca72',
+  '#ffe3a1',
+  '#ffc46e',
+  '#ffc878',
+  '#ffe5a3',
+  '#ffd289',
+])
 const geos = {
   box: new T.BoxGeometry(1, 1, 1),
   ball: new T.SphereGeometry(1, 12, 9),
@@ -44,6 +67,15 @@ export class Pieces {
       colors[i + 2] = c.b
     }
     g.setAttribute('color', new T.BufferAttribute(colors, 3))
+    g.setAttribute(
+      'lamp',
+      new T.BufferAttribute(
+        new Float32Array(g.attributes.position.count).fill(
+          lamps.has(color) ? 1.75 : 0,
+        ),
+        1,
+      ),
+    )
     this.parts.push(g)
     return this
   }
@@ -144,11 +176,12 @@ export function santa(seated = false) {
     .put('ball', fur, 0.045, 2.21, -0.09, 0.087, 0.087, 0.087)
   return p.mesh()
 }
-export function deer(kind: string) {
+export function deer(kind: string, movingLegs = false) {
   const p = new Pieces(),
     hide =
       kind === 'small' ? '#e6b582' : kind === 'large' ? '#695049' : '#ad7752',
     hoof = '#493e42'
+  const legs: T.Group[] = []
   p.put('ball', hide, 0, 1.1, 0, 0.35, 0.44, 0.71).put(
     'ball',
     fur,
@@ -187,13 +220,24 @@ export function deer(kind: string) {
       .rod('#d9b984', [s * 0.41, 2.58, 0.36], [s * 0.29, 2.76, 0.51], 0.034)
     for (const z of [-0.43, 0.42]) {
       const step = s * z > 0 ? 0.12 : -0.09
-      p.rod(hide, [s * 0.21, 0.91, z], [s * 0.23, 0.49, z + step], 0.09).rod(
-        '#795641',
-        [s * 0.23, 0.5, z + step],
-        [s * 0.24, 0.17, z + step - 0.07],
-        0.061,
-      )
-      p.put('ball', hoof, s * 0.24, 0.11, z + step - 0.02, 0.084, 0.09, 0.12)
+      const leg = movingLegs ? new Pieces() : p
+      leg
+        .rod(hide, [s * 0.21, 0.91, z], [s * 0.23, 0.49, z + step], 0.09)
+        .rod(
+          '#795641',
+          [s * 0.23, 0.5, z + step],
+          [s * 0.24, 0.17, z + step - 0.07],
+          0.061,
+        )
+      leg.put('ball', hoof, s * 0.24, 0.11, z + step - 0.02, 0.084, 0.09, 0.12)
+      if (movingLegs) {
+        const pivot = new T.Group(),
+          mesh = leg.mesh()
+        pivot.position.set(s * 0.21, 0.91, z)
+        mesh.position.copy(pivot.position).multiplyScalar(-1)
+        pivot.add(mesh)
+        legs.push(pivot)
+      }
     }
   }
   p.put('ball', '#a33337', 0, 1.49, 0.54, 0.239, 0.07, 0.23).put(
@@ -207,6 +251,7 @@ export function deer(kind: string) {
     0.058,
   )
   const m = p.mesh()
+  for (const leg of legs) m.add(leg)
   m.scale.setScalar(kind === 'small' ? 0.82 : kind === 'large' ? 1.21 : 1)
   return m
 }
@@ -244,23 +289,20 @@ export function sleigh() {
     for (const z of [-0.74, 0.65])
       p.rod(brass, [x, 0.15, z], [x, 0.48, z + 0.08], 0.055)
   }
-  parcel(p, -0.25, 1.03, -0.76, 0.54, '#216a61')
-  parcel(p, 0.25, 1, -0.75, 0.45, '#b3493e')
-  parcel(p, -0.06, 1.35, -0.77, 0.35, '#e6bc77')
   const root = new T.Group()
   root.add(p.mesh())
   const rider = santa(true)
   rider.scale.setScalar(0.7)
   rider.position.set(0, 0.86, 0.12)
   root.add(rider)
-  return root
+  return { root, rider }
 }
 export function team(kind: string) {
   const root = new T.Group(),
     sled = sleigh(),
-    animal = deer(kind)
+    animal = deer(kind, true)
   animal.position.z = 3.1
-  root.add(sled, animal)
+  root.add(sled.root, animal)
   const lines = new Pieces()
   for (const s of [-1, 1])
     lines.rod(
@@ -270,7 +312,7 @@ export function team(kind: string) {
       0.024,
     )
   root.add(lines.mesh())
-  return { root, animal }
+  return { root, animal, rider: sled.rider }
 }
 export function pine(p: Pieces, x: number, y: number, z: number, h: number) {
   p.put('tube', '#5e5054', x, y + h * 0.2, z, h * 0.064, h * 0.4, h * 0.064)

@@ -20,17 +20,6 @@ export const esc = (s: unknown) =>
       ]!,
   )
 export const icons = { bear: '🧸', train: '🚂', book: '📖', ball: '⚽' }
-const signs: Record<string, string> = {
-  language: '◎',
-  share: '𝕏',
-  settings: '⚙',
-  ranking: '♜',
-  help: '?',
-  pause: 'Ⅱ',
-  close: '×',
-  route: '↝',
-  sound: '♫',
-}
 const canonical = 'https://chameleonjp-lab.github.io/haken_no_santaclaus/'
 export function share(t: Tr, r?: Result | null) {
   const desc = r
@@ -244,7 +233,7 @@ export function result(t: Tr, r: Result, ranks: string) {
     row('bonus', r.speedPoints) +
     row('accident', r.accidents.length + ' (−' + r.accidentPenalty + ')') +
     row('stolen', r.thefts.length + ' (−' + r.theftPenalty + ')') +
-    row('shortfall', '−' + r.quotaPenalty) +
+    row('shortfall', r.quotaShortfall + ' (−' + r.quotaPenalty + ')') +
     row('total', r.evaluationTotal) +
     row('skipped', r.skippedSec.toFixed(1) + ' ' + t('seconds')) +
     row('best', records.getBest()?.finalScore ?? r.finalScore) +
@@ -254,6 +243,8 @@ export function result(t: Tr, r: Result, ranks: string) {
         (x) =>
           '<li>' +
           readOrder(x.houseId, t) +
+          ' #' +
+          esc(Number(x.orderId.split(':').at(-1)) + 1) +
           ' · ' +
           x.elapsedSec.toFixed(1) +
           ' ' +
@@ -261,6 +252,16 @@ export function result(t: Tr, r: Result, ranks: string) {
           '　+' +
           (x.basePoints + x.speedPoints) +
           '</li>',
+      )
+      .join('') +
+    r.thefts
+      .map(
+        (x) =>
+          '<li>' +
+          esc(t('stolen')) +
+          ' · #' +
+          esc(Number(x.orderId.split(':').at(-1)) + 1) +
+          '　−250</li>',
       )
       .join('') +
     '</ol></section>'
@@ -345,7 +346,7 @@ export function work(t: Tr, s: RunState) {
     '</small><b>' +
     s.receipts.length +
     ' / 8</b></div>' +
-    btn('pause', signs.pause, 'pause', 'aria-label="' + esc(t('pause')) + '"') +
+    btn('pause', 'Ⅱ', 'pause', 'aria-label="' + esc(t('pause')) + '"') +
     '</header><div class="offers">' +
     offers +
     '</div>' +
@@ -406,10 +407,31 @@ export function updateTimes(t: Tr, s: RunState) {
   if (a)
     a.textContent =
       Math.max(0, Number(a.dataset.strike) - s.now).toFixed(1) + 's'
+  const here = document.querySelector<HTMLElement>('.map .here')
+  if (here) {
+    here.style.left = ((s.vehicle.position.x + 244) / 488) * 100 + '%'
+    here.style.top = ((s.vehicle.position.z + 244) / 488) * 100 + '%'
+  }
   const q = document.querySelector('[data-quote]')
   if (q) {
     const quote = quoteReturn(s)
-    q.textContent = quote ? '(' + Math.ceil(quote.durationSec) + 's)' : ''
+    if (quote) {
+      const locale = document.documentElement.lang
+      const duration = (amount: number, unit: string) =>
+        new Intl.NumberFormat(locale, {
+          style: 'unit',
+          unit,
+          unitDisplay: 'short',
+        }).format(Math.ceil(amount))
+      q.textContent =
+        duration(quote.durationSec, 'second') +
+        ' · ' +
+        t('clock') +
+        ' ' +
+        duration(quote.durationSec / 2, 'minute')
+    } else {
+      q.textContent = ''
+    }
   }
   document
     .querySelectorAll<HTMLElement>('[data-age]')
@@ -424,7 +446,6 @@ export function updateTimes(t: Tr, s: RunState) {
 export function manifest(t: Tr, s: RunState) {
   const edit = s.vehicle.phase === 'warehouse',
     all = Object.values(s.orders)
-  const f = s.vehicle.flight
   const plot = (id: string, x: number, z: number, cls: string) =>
     '<span class="dot ' +
     cls +
@@ -435,20 +456,19 @@ export function manifest(t: Tr, s: RunState) {
     '%">' +
     esc(id) +
     '</span>'
-  const map = f
-    ? '<div class="map">' +
-      HOUSES.map((h) =>
-        plot(
-          h.id,
-          h.x,
-          h.z,
-          s.route.stops.some((x) => x.houseId === h.id) ? 'target' : '',
-        ),
-      ).join('') +
-      plot('⌂', 0, 18, 'depot') +
-      plot('✦', s.vehicle.position.x, s.vehicle.position.z, 'here') +
-      '</div>'
-    : ''
+  const map =
+    '<div class="map">' +
+    HOUSES.map((h) =>
+      plot(
+        h.id,
+        h.x,
+        h.z,
+        s.route.stops.some((x) => x.houseId === h.id) ? 'target' : '',
+      ),
+    ).join('') +
+    plot('⌂', 0, 18, 'depot') +
+    plot('✦', s.vehicle.position.x, s.vehicle.position.z, 'here') +
+    '</div>'
   return (
     map +
     '<ol class="stops">' +
@@ -556,7 +576,10 @@ export function pickup(t: Tr, s: RunState, chosen: string, which: string) {
       .map((p) =>
         btn(
           'box',
-          '🎁　' + label(p.houseId, p.gift),
+          '🎁　#' +
+            (p.orderId === o.orderId ? o.n + 1 : 'S' + (o.n + 1)) +
+            '　' +
+            label(p.houseId, p.gift),
           p.packageId === chosen ? 'chosen' : '',
           'data-value="' +
             esc(p.packageId) +
@@ -578,46 +601,39 @@ export function pickup(t: Tr, s: RunState, chosen: string, which: string) {
   )
 }
 export function settings(t: Tr, p: Prefs) {
-  const checkbox = (v: string, k: Key, on: boolean) =>
+  const options: Record<string, string> = {
+    left: t('evade') + ' ←',
+    right: t('evade') + ' →',
+    up: t('evade') + ' ↑',
+    down: t('evade') + ' ↓',
+    pause: t('pause'),
+    primary: [t('receive'), t('summon'), t('board')].join(' / '),
+    list: t('cargo'),
+    accept1: t('accept') + ' 1',
+    accept2: t('accept') + ' 2',
+    accept3: t('accept') + ' 3',
+  }
+  const checkbox = (v: string, label: string, on: boolean) =>
     '<label class="setting"><span>' +
-    esc(t(k)) +
+    esc(label) +
     '</span><input type="checkbox" data-setting="' +
     v +
     '" ' +
     (on ? 'checked' : '') +
     '></label>'
   return (
-    checkbox('sound', 'sound', p.sound) +
-    checkbox('low', 'low', p.quality === 'low') +
-    checkbox('steady', 'steady', p.steady) +
+    checkbox('sound', t('sound'), p.sound) +
+    checkbox('low', t('quality') + ' · ' + t('low'), p.quality === 'low') +
+    checkbox('steady', t('steady'), p.steady) +
     '<section class="key-settings"><h3>' +
     esc(t('keys')) +
     '</h3>' +
     Object.entries(p.keys)
+      .filter(([name]) => Object.hasOwn(options, name))
       .map(([name, value]) =>
         btn(
           'bind',
-          esc(
-            t(
-              (
-                {
-                  up: 'above',
-                  down: 'evade',
-                  left: 'left',
-                  right: 'right',
-                  pause: 'pause',
-                  primary: 'receive',
-                  orders: 'orders',
-                  list: 'cargo',
-                  accept1: 'accept',
-                  accept2: 'accept',
-                  accept3: 'accept',
-                } as Record<string, Key>
-              )[name] ?? 'keys',
-            ),
-          ) +
-            ' · ' +
-            esc(value),
+          esc(options[name]) + ' · ' + esc(value),
           '',
           'data-key="' + esc(name) + '"',
         ),
