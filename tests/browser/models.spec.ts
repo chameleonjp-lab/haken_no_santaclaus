@@ -143,8 +143,21 @@ test('トナカイを続けて選んだときは最新の選択を使い、読�
   await small.tap()
   await expect(act(game, 'retry')).toBeVisible()
   await game.unroute('**/reindeer-teal-harness.glb')
+  let resumeLoad!: () => void
+  const loading = new Promise<void>((resolve) => { resumeLoad = resolve })
+  await game.route('**/reindeer-teal-harness.glb', async (route) => {
+    await loading
+    await route.fallback()
+  })
   await tap(game, 'retry')
+  const name = game.locator('#name')
+  await name.fill('ゆき')
+  await name.evaluate((input: HTMLInputElement) => input.setSelectionRange(1, 1))
+  resumeLoad()
   await expect(act(game, 'start')).toBeEnabled({ timeout: 20000 })
+  await expect(name).toBeFocused()
+  await game.keyboard.insertText('の')
+  await expect(name).toHaveValue('ゆのき')
   await tap(game, 'start')
   await expect(game.locator('.cargo')).toContainText('/ 2')
 })

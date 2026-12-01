@@ -25,6 +25,7 @@ import {
   rankRows,
   result,
   settings,
+  updateHomeRental,
   updateTimes,
   work,
 } from './ui/markup'
@@ -70,6 +71,7 @@ let page = 0,
 let topRows: typeof rankData = [],
   topStatus = 'loading',
   topRequest = 0
+let homeLanguage: Lang | undefined
 let signature = '',
   panelSignature = '',
   messageUntil = 0,
@@ -345,9 +347,14 @@ function paint(force = false) {
     signature = key
     const mode = homePage ? 'home' : finished ? 'finished' : 'working'
     shell.className = mode
+    if (!homePage) homeLanguage = undefined
     if (homePage) {
-      art.innerHTML = homeArt(t)
-      surface.innerHTML = home(t, kind, name, readiness)
+      if (homeLanguage !== lang) {
+        art.innerHTML = homeArt(t)
+        surface.innerHTML = home(t, name)
+        homeLanguage = lang
+      }
+      updateHomeRental(surface, t, kind, readiness)
     } else if (finished && s.result) {
       art.replaceChildren()
       surface.innerHTML =
