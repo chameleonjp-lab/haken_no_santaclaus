@@ -81,7 +81,8 @@ let joyX = 0,
   joyY = 0,
   lastTiming = 0,
   contentReady = false,
-  lastActiveElement = ''
+  panelOpener = '',
+  renderedPanel = ''
 const down = new Map<
     number,
     { identity: string; x: number; y: number; at: number }
@@ -324,7 +325,18 @@ function statusStamp() {
     s.attacks.current?.phase,
   ].join('|')
 }
+function controlSelector(control: Element | null) {
+  if (!(control instanceof HTMLElement)) return ''
+  return [
+    'data-act', 'data-setting', 'data-order', 'data-house', 'data-key', 'data-value',
+  ]
+    .filter((key) => control.hasAttribute(key))
+    .map((key) => '[' + key + '="' + CSS.escape(control.getAttribute(key)!) + '"]')
+    .join('')
+}
 function paint(force = false) {
+  if (panel && !renderedPanel)
+    panelOpener = controlSelector(document.activeElement)
   const stamp = statusStamp(),
     homePage = s.phase === 'ready',
     finished = s.phase === 'finished',
@@ -359,7 +371,11 @@ function paint(force = false) {
   ].join('/')
   if (force || panelSignature !== modKey) {
     panelSignature = modKey
-    const scroll = layer.querySelector('.dialog-body')?.scrollTop ?? 0
+    const samePanel = Boolean(panel) && renderedPanel === panel
+    const selected = samePanel ? controlSelector(document.activeElement) : ''
+    const scroll = samePanel
+      ? layer.querySelector('.dialog-body')?.scrollTop ?? 0
+      : 0
     const title =
       panel === 'lang'
         ? 'language'
@@ -375,11 +391,6 @@ function paint(force = false) {
               } as Record<string, Key>
             )[panel] ?? 'close',
           )
-    const active = !!layer.firstChild
-    if (!active && panel) {
-      const el = document.activeElement as HTMLElement | null
-      lastActiveElement = el?.dataset.act ?? ''
-    }
     layer.innerHTML = panel
       ? '<div class="shade"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><header><h2 id="dialog-title">' +
         esc(title) +
@@ -392,15 +403,17 @@ function paint(force = false) {
     shell.inert = !!panel
     const body = layer.querySelector('.dialog-body')
     if (body) body.scrollTop = scroll
-    if (panel && !active)
-      layer.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
-    if (!panel && active) {
-      ;(
-        surface.querySelector<HTMLElement>(
-          '[data-act="' + CSS.escape(lastActiveElement) + '"]',
-        ) ?? shell
-      ).focus({ preventScroll: true })
+    if (panel) {
+      const target =
+        (selected && layer.querySelector<HTMLElement>(selected + ':enabled')) ||
+        layer.querySelector<HTMLElement>('button:enabled')
+      target?.focus({ preventScroll: true })
+    } else if (renderedPanel) {
+      const opener =
+        panelOpener && surface.querySelector<HTMLElement>(panelOpener + ':enabled')
+      ;(opener || shell).focus({ preventScroll: true })
     }
+    renderedPanel = panel
   }
   if (s.phase === 'active') updateTimes(t, s)
   const wall = performance.now()
