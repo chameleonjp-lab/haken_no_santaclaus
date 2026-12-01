@@ -1,0 +1,179 @@
+{
+  "restErrorM": 1.1421431709086542e-07,
+  "probes": [
+    {
+      "name": "Pelvis",
+      "maxMotionM": 0.106186,
+      "oppositeHoofMotionM": 0
+    },
+    {
+      "name": "SpineRear",
+      "maxMotionM": 0.121248,
+      "oppositeHoofMotionM": 0
+    },
+    {
+      "name": "SpineMid",
+      "maxMotionM": 0.128389,
+      "oppositeHoofMotionM": 0
+    },
+    {
+      "name": "Chest",
+      "maxMotionM": 0.156295,
+      "oppositeHoofMotionM": 0
+    },
+    {
+      "name": "NeckBase",
+      "maxMotionM": 0.096435,
+      "oppositeHoofMotionM": 0
+    },
+    {
+      "name": "NeckMid",
+      "maxMotionM": 0.082319,
+      "oppositeHoofMotionM": 0
+    },
+    {
+      "name": "Head",
+      "maxMotionM": 0.187758,
+      "oppositeHoofMotionM": 0
+    },
+    {
+      "name": "TailBase",
+      "maxMotionM": 0.048069,
+      "oppositeHoofMotionM": 0
+    },
+    {
+      "name": "TailTip",
+      "maxMotionM": 0.043856,
+      "oppositeHoofMotionM": 0
+    },
+    {
+      "name": "EarL",
+      "maxMotionM": 0.06047,
+      "oppositeHoofMotionM": 0
+    },
+    {
+      "name": "ForeScapulaL",
+      "maxMotionM": 0.055204,
+      "oppositeHoofMotionM": 2e-08
+    },
+    {
+      "name": "ForeShoulderL",
+      "maxMotionM": 0.076368,
+      "oppositeHoofMotionM": 2e-08
+    },
+    {
+      "name": "ForeElbowL",
+      "maxMotionM": 0.089222,
+      "oppositeHoofMotionM": 2e-08
+    },
+    {
+      "name": "ForeCarpusL",
+      "maxMotionM": 0.072063,
+      "oppositeHoofMotionM": 2e-08
+    },
+    {
+      "name": "ForeFetlockL",
+      "maxMotionM": 0.022458,
+      "oppositeHoofMotionM": 2e-08
+    },
+    {
+      "name": "ForeHoofL",
+      "maxMotionM": 0.049524,
+      "oppositeHoofMotionM": 2e-08
+    },
+    {
+      "name": "HindHipL",
+      "maxMotionM": 0.106372,
+      "oppositeHoofMotionM": 5e-08
+    },
+    {
+      "name": "HindStifleL",
+      "maxMotionM": 0.140195,
+      "oppositeHoofMotionM": 5e-08
+    },
+    {
+      "name": "HindHockL",
+      "maxMotionM": 0.079318,
+      "oppositeHoofMotionM": 5e-08
+    },
+    {
+      "name": "HindFetlockL",
+      "maxMotionM": 0.034888,
+      "oppositeHoofMotionM": 5e-08
+    },
+    {
+      "name": "HindHoofL",
+      "maxMotionM": 0.069304,
+      "oppositeHoofMotionM": 5e-08
+    },
+    {
+      "name": "EarR",
+      "maxMotionM": 0.055779,
+      "oppositeHoofMotionM": 0
+    },
+    {
+      "name": "ForeScapulaR",
+      "maxMotionM": 0.051554,
+      "oppositeHoofMotionM": 2e-08
+    },
+    {
+      "name": "ForeShoulderR",
+      "maxMotionM": 0.074135,
+      "oppositeHoofMotionM": 2e-08
+    },
+    {
+      "name": "ForeElbowR",
+      "maxMotionM": 0.090658,
+      "oppositeHoofMotionM": 2e-08
+    },
+    {
+      "name": "ForeCarpusR",
+      "maxMotionM": 0.071694,
+      "oppositeHoofMotionM": 2e-08
+    },
+    {
+      "name": "ForeFetlockR",
+      "maxMotionM": 0.024188,
+      "oppositeHoofMotionM": 2e-08
+    },
+    {
+      "name": "ForeHoofR",
+      "maxMotionM": 0.052128,
+      "oppositeHoofMotionM": 2e-08
+    },
+    {
+      "name": "HindHipR",
+      "maxMotionM": 0.109548,
+      "oppositeHoofMotionM": 5e-08
+    },
+    {
+      "name": "HindStifleR",
+      "maxMotionM": 0.140735,
+      "oppositeHoofMotionM": 5e-08
+    },
+    {
+      "name": "HindHockR",
+      "maxMotionM": 0.079069,
+      "oppositeHoofMotionM": 5e-08
+    },
+    {
+      "name": "HindFetlockR",
+      "maxMotionM": 0.034145,
+      "oppositeHoofMotionM": 5e-08
+    },
+    {
+      "name": "HindHoofR",
+      "maxMotionM": 0.069178,
+      "oppositeHoofMotionM": 5e-08
+    }
+  ],
+  "clip": "Trot",
+  "duration": 0.800000011920929,
+  "hoofMotionM": [
+    0.4980057768839052,
+    0.495262685125201,
+    0.4726729248787223,
+    0.4749696791382175
+  ],
+  "seamError": 0
+}

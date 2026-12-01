@@ -1,0 +1,208 @@
+{
+  "vertices": 94998,
+  "triangles": 184600,
+  "jointCount": 33,
+  "byteSize": 8073680,
+  "sha256": "c8fa7b9b8d023c30a486d9388631cff5b2ea5132e6f459bed25d0e7ce712d049",
+  "serializedSurfaceMatches": true,
+  "joints": [
+    {
+      "joint": "Pelvis",
+      "part": "Body",
+      "insideDirections": 6,
+      "influencedVertices": 6845
+    },
+    {
+      "joint": "SpineRear",
+      "part": "Body",
+      "insideDirections": 6,
+      "influencedVertices": 3629
+    },
+    {
+      "joint": "SpineMid",
+      "part": "Body",
+      "insideDirections": 6,
+      "influencedVertices": 4436
+    },
+    {
+      "joint": "Chest",
+      "part": "Body",
+      "insideDirections": 6,
+      "influencedVertices": 14108
+    },
+    {
+      "joint": "NeckBase",
+      "part": "Ruff",
+      "insideDirections": 6,
+      "influencedVertices": 6215
+    },
+    {
+      "joint": "NeckMid",
+      "part": "Ruff",
+      "insideDirections": 6,
+      "influencedVertices": 4831
+    },
+    {
+      "joint": "Head",
+      "part": "Head",
+      "insideDirections": 6,
+      "influencedVertices": 38871
+    },
+    {
+      "joint": "TailBase",
+      "part": "Tail",
+      "insideDirections": 6,
+      "influencedVertices": 1650
+    },
+    {
+      "joint": "TailTip",
+      "part": "Tail",
+      "insideDirections": 6,
+      "influencedVertices": 1859
+    },
+    {
+      "joint": "EarL",
+      "part": "EarL",
+      "insideDirections": 6,
+      "influencedVertices": 2228
+    },
+    {
+      "joint": "ForeScapulaL",
+      "part": "ForeL",
+      "insideDirections": 6,
+      "influencedVertices": 1007
+    },
+    {
+      "joint": "ForeShoulderL",
+      "part": "ForeL",
+      "insideDirections": 6,
+      "influencedVertices": 1166
+    },
+    {
+      "joint": "ForeElbowL",
+      "part": "ForeL",
+      "insideDirections": 6,
+      "influencedVertices": 1855
+    },
+    {
+      "joint": "ForeCarpusL",
+      "part": "ForeL",
+      "insideDirections": 6,
+      "influencedVertices": 2014
+    },
+    {
+      "joint": "ForeFetlockL",
+      "part": "ForeL",
+      "insideDirections": 6,
+      "influencedVertices": 1272
+    },
+    {
+      "joint": "ForeHoofL",
+      "part": "ForeL",
+      "insideDirections": 6,
+      "influencedVertices": 3172
+    },
+    {
+      "joint": "HindHipL",
+      "part": "HindL",
+      "insideDirections": 6,
+      "influencedVertices": 1643
+    },
+    {
+      "joint": "HindStifleL",
+      "part": "HindL",
+      "insideDirections": 6,
+      "influencedVertices": 2650
+    },
+    {
+      "joint": "HindHockL",
+      "part": "HindL",
+      "insideDirections": 6,
+      "influencedVertices": 2067
+    },
+    {
+      "joint": "HindFetlockL",
+      "part": "HindL",
+      "insideDirections": 6,
+      "influencedVertices": 901
+    },
+    {
+      "joint": "HindHoofL",
+      "part": "HindL",
+      "insideDirections": 6,
+      "influencedVertices": 3013
+    },
+    {
+      "joint": "EarR",
+      "part": "EarR",
+      "insideDirections": 6,
+      "influencedVertices": 2111
+    },
+    {
+      "joint": "ForeScapulaR",
+      "part": "ForeR",
+      "insideDirections": 6,
+      "influencedVertices": 1007
+    },
+    {
+      "joint": "ForeShoulderR",
+      "part": "ForeR",
+      "insideDirections": 6,
+      "influencedVertices": 1113
+    },
+    {
+      "joint": "ForeElbowR",
+      "part": "ForeR",
+      "insideDirections": 6,
+      "influencedVertices": 1855
+    },
+    {
+      "joint": "ForeCarpusR",
+      "part": "ForeR",
+      "insideDirections": 6,
+      "influencedVertices": 1961
+    },
+    {
+      "joint": "ForeFetlockR",
+      "part": "ForeR",
+      "insideDirections": 6,
+      "influencedVertices": 1272
+    },
+    {
+      "joint": "ForeHoofR",
+      "part": "ForeR",
+      "insideDirections": 6,
+      "influencedVertices": 3278
+    },
+    {
+      "joint": "HindHipR",
+      "part": "HindR",
+      "insideDirections": 6,
+      "influencedVertices": 1537
+    },
+    {
+      "joint": "HindStifleR",
+      "part": "HindR",
+      "insideDirections": 6,
+      "influencedVertices": 2650
+    },
+    {
+      "joint": "HindHockR",
+      "part": "HindR",
+      "insideDirections": 6,
+      "influencedVertices": 2173
+    },
+    {
+      "joint": "HindFetlockR",
+      "part": "HindR",
+      "insideDirections": 6,
+      "influencedVertices": 848
+    },
+    {
+      "joint": "HindHoofR",
+      "part": "HindR",
+      "insideDirections": 6,
+      "influencedVertices": 3013
+    }
+  ]
+}
