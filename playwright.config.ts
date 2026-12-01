@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: './tests/browser',
   timeout: 90000,
   reporter: 'list',
-  workers: process.env.CI ? 2 : 1,
+  workers: 1,
   webServer: {
     command:
       'npm exec -- vite preview --host 127.0.0.1 --port 4173 --strictPort --base /haken_no_santaclaus/',
@@ -21,12 +21,11 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      workers: 1,
       use: {
         browserName: 'chromium',
         launchOptions: { args: ['--enable-unsafe-swiftshader'] },
       },
     },
-    { name: 'webkit', workers: 1, use: { browserName: 'webkit' } },
+    { name: 'webkit', use: { browserName: 'webkit' } },
   ],
 })

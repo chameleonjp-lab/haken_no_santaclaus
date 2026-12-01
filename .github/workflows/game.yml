@@ -14,7 +14,16 @@ permissions:
   contents: read
 
 jobs:
-  game:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+    outputs:
+      chromium_digest: ${{ steps.fingerprint.outputs.chromium_digest }}
+      webkit_digest: ${{ steps.fingerprint.outputs.webkit_digest }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,15 +33,40 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run check:docs
+      - if: matrix.browser == 'webkit'
+        run: npm test
+      - if: matrix.browser == 'webkit'
+        run: npm run check:docs
       - run: npm run build
-      - run: npx playwright install --with-deps --only-shell chromium webkit
-      - run: npm run test:browser
+      - name: Fingerprint the published files
+        id: fingerprint
+        working-directory: dist
+        shell: bash
+        run: |
+          digest=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)
+          echo "${BROWSER}_digest=${digest%% *}" >> "$GITHUB_OUTPUT"
+      - run: npx playwright install --with-deps --only-shell "$BROWSER"
+      - run: npm run test:browser -- --project="$BROWSER"
       - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: matrix.browser == 'chromium' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: dist
+  # Keep the existing required check and publish only the tested output.
+  game:
+    needs: browser
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require both browsers to pass on identical files
+        env:
+          BROWSER_RESULT: ${{ needs.browser.result }}
+          CHROMIUM_DIGEST: ${{ needs.browser.outputs.chromium_digest }}
+          WEBKIT_DIGEST: ${{ needs.browser.outputs.webkit_digest }}
+        run: |
+          test "$BROWSER_RESULT" = success
+          test -n "$CHROMIUM_DIGEST"
+          test "$CHROMIUM_DIGEST" = "$WEBKIT_DIGEST"
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: game
