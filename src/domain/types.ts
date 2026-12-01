@@ -1,0 +1,258 @@
+export type Id = string
+export type Sec = number
+export type Vec3 = Readonly<{ x: number; y: number; z: number }>
+export type Offset = Readonly<{ lateral: number; vertical: number }>
+export type Gift = 'bear' | 'train' | 'book' | 'ball'
+export type ReindeerType = 'large' | 'medium' | 'small'
+export type Rental =
+  | Readonly<{ reindeerType: 'large'; capacity: 6; forwardSpeed: 9 }>
+  | Readonly<{ reindeerType: 'medium'; capacity: 4; forwardSpeed: 12 }>
+  | Readonly<{ reindeerType: 'small'; capacity: 2; forwardSpeed: 18 }>
+export type SlotIndex = 0 | 1 | 2
+export type Offer = Readonly<{
+  orderId: Id
+  n: number
+  houseId: Id
+  gift: Gift
+  openedAt: Sec
+  expiresAt: Sec
+}>
+export type OfferSlots = [Offer | null, Offer | null, Offer | null]
+export type Expiry = Readonly<{
+  slotIndex: SlotIndex
+  orderId: Id
+  expiresAt: Sec
+}>
+export type Order = {
+  orderId: Id
+  n: number
+  houseId: Id
+  gift: Gift
+  acceptedAt: Sec
+  phase: 'awaitingPickup' | 'carrying' | 'delivered' | 'stolen' | 'handedOver'
+  parcelId: Id | null
+  pickedUpAt: Sec | null
+}
+export type PackageLabel = Readonly<{
+  packageId: Id
+  orderId: Id
+  houseId: Id
+  gift: Gift
+}>
+export type Parcel = {
+  parcelId: Id
+  orderId: Id
+  houseId: Id
+  gift: Gift
+  phase: 'carried' | 'delivered' | 'stolen' | 'handedOver'
+}
+export type Sortie = Readonly<{
+  sortieId: Id
+  departedAt: Sec
+  parcelIds: readonly Id[]
+}>
+export type RouteStop = Readonly<{ houseId: Id; orderIds: readonly Id[] }>
+export type RoutePlan = {
+  version: number
+  stops: RouteStop[]
+  confirmed: boolean
+}
+export type CubicCurve = Readonly<{ p0: Vec3; p1: Vec3; p2: Vec3; p3: Vec3 }>
+export type ArcSample = Readonly<{
+  distance: number
+  curveIndex: number
+  t: number
+}>
+export type FlightPath = Readonly<{
+  pathId: Id
+  fromNodeId: Id
+  toNodeId: Id
+  curves: readonly CubicCurve[]
+  arcTable: readonly ArcSample[]
+  length: number
+}>
+export type PathPose = Readonly<{ position: Vec3; forward: Vec3; right: Vec3 }>
+export type FlightLeg = Readonly<{ pathId: Id; targetHouseId: Id | null }>
+export type Centering = Readonly<{
+  startedAt: Sec
+  endsAt: Sec
+  from: Offset
+  reason: 'terminal' | 'empty' | 'accident'
+}>
+export type Turning = Readonly<{
+  startedAt: Sec
+  endsAt: Sec
+  fromForward: Vec3
+  toForward: Vec3
+  nextLeg: FlightLeg
+}>
+export type FlightMode = 'delivery' | 'safeReturn' | 'sightseeing'
+export type Flight = {
+  mode: FlightMode
+  pendingMode: 'safeReturn' | 'sightseeing' | null
+  leg: FlightLeg
+  distance: number
+  offset: Offset
+  input: Offset
+  centering: Centering | null
+  turning: Turning | null
+  sightseeingNextNode: number
+}
+export type Vehicle = {
+  phase:
+    | 'warehouse'
+    | 'summoning'
+    | 'summoned'
+    | 'boarding'
+    | 'flying'
+    | 'landing'
+  completesAt: Sec | null
+  position: Vec3
+  forward: Vec3
+  flight: Flight | null
+}
+export type CollisionEpisode = {
+  armed: boolean
+  clearSince: Sec | null
+  recoveringUntil: Sec | null
+  touchingIds: readonly Id[]
+}
+export type AttackDirection = 'left' | 'right' | 'front' | 'back' | 'above'
+export type Attack = {
+  attackId: Id
+  n: number
+  direction: AttackDirection
+  phase: 'telegraph' | 'lunge' | 'retreat'
+  targetOrderId: Id
+  targetParcelId: Id
+  dangerCenter: Offset
+  warnedAt: Sec
+  strikeAt: Sec
+  endsAt: Sec
+  theftAttempted: boolean
+}
+export type AttackState = {
+  nextIndex: number
+  eligibleSec: Sec
+  current: Attack | null
+}
+export type Receipt = Readonly<{
+  runId: Id
+  orderId: Id
+  parcelId: Id
+  houseId: Id
+  pickedUpAt: Sec
+  deliveredAt: Sec
+  elapsedSec: Sec
+  basePoints: 100
+  speedPoints: number
+}>
+export type Accident = Readonly<{
+  accidentId: Id
+  at: Sec
+  obstacleIds: readonly Id[]
+  penalty: 30
+}>
+export type Theft = Readonly<{
+  theftId: Id
+  attackId: Id
+  runId: Id
+  orderId: Id
+  parcelId: Id
+  at: Sec
+  penalty: 250
+}>
+export type ReturnQuote = Readonly<{
+  routeVersion: number
+  fromSec: Sec
+  arrivalAt: Sec
+  durationSec: Sec
+  remainingLeg: FlightLeg
+  returnPathIds: readonly Id[]
+}>
+export type ReturnSkip = Readonly<{
+  commandId: Id
+  routeVersion: number
+  fromSec: Sec
+  toSec: Sec
+  skippedSec: Sec
+  reachedWarehouse: boolean
+}>
+export type Result = Readonly<{
+  runId: Id
+  rulesVersion: string
+  scenarioId: string
+  rental: Rental
+  reason: 'timeout' | 'retired'
+  delivered: number
+  basePoints: number
+  speedPoints: number
+  accidents: readonly Accident[]
+  accidentPenalty: number
+  thefts: readonly Theft[]
+  theftPenalty: number
+  quotaShortfall: number
+  quotaPenalty: number
+  evaluationTotal: number
+  finalScore: number
+  receipts: readonly Receipt[]
+  returnSkips: readonly ReturnSkip[]
+  skippedSec: Sec
+}>
+export type RunState = {
+  runId: Id | null
+  rulesVersion: string
+  scenarioId: string
+  phase: 'ready' | 'active' | 'paused' | 'finished'
+  now: Sec
+  rental: Rental
+  nextOrderIndex: number
+  offers: OfferSlots
+  orders: Record<Id, Order>
+  parcels: Record<Id, Parcel>
+  currentSortie: Sortie | null
+  route: RoutePlan
+  vehicle: Vehicle
+  collision: CollisionEpisode
+  attacks: AttackState
+  receipts: Receipt[]
+  accidents: Accident[]
+  thefts: Theft[]
+  returnSkips: ReturnSkip[]
+  processedCommandIds: Set<Id>
+  result: Result | null
+}
+export type Effect =
+  | { type: 'started'; runId: Id }
+  | { type: 'delivered'; receipt: Receipt }
+  | { type: 'accident'; accident: Accident }
+  | { type: 'attackWarning'; attack: Readonly<Attack> }
+  | { type: 'stolen'; theft: Theft }
+  | { type: 'cargoEmpty'; deliveredAll: boolean; stolenCount: number }
+  | { type: 'quotaReached'; runId: Id }
+  | { type: 'returnSkipped'; record: ReturnSkip }
+  | { type: 'finished'; result: Result }
+  | { type: 'notice'; messageKey: string; orderId?: Id }
+export type Transition = Readonly<{
+  state: RunState
+  effects: readonly Effect[]
+}>
+export type CommandBody =
+  | { type: 'acceptOffer'; payload: { slotIndex: SlotIndex; orderId: Id } }
+  | { type: 'receiveParcel'; payload: { orderId: Id; packageId: Id } }
+  | {
+      type: 'setRouteOrder'
+      payload: { houseIds: readonly Id[]; routeVersion: number }
+    }
+  | { type: 'confirmRoute'; payload: { routeVersion: number } }
+  | { type: 'setEvasion'; payload: Offset }
+  | {
+      type: 'skipReturn' | 'sightsee' | 'returnNormally'
+      payload: { routeVersion: number }
+    }
+  | {
+      type: 'summon' | 'backToWarehouse' | 'board'
+      payload: { routeVersion: number }
+    }
+  | { type: 'pause' | 'resume' | 'retire' }
+export type Command = Readonly<{ id: Id; runId: Id; at: Sec }> & CommandBody

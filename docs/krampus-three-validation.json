@@ -1,12 +1,7 @@
 {
-  "model": "public/models/krampus.glb",
-  "sha256": "30daee59d6d240a71e1d45db8007a37ca60d94c579d1543b755acc1d703354d0",
-  "fileBytes": 2229408,
-  "threeVersion": "0.187.0",
-  "environment": "Node.js; GLTFLoader and AnimationMixer; no WebGL rendering or iPhone measurement",
-  "skinnedMeshes": 16,
+  "skinnedMeshes": 12,
   "bones": 47,
-  "materialCount": 16,
+  "materialCount": 12,
   "clips": [
     {
       "name": "idle",
@@ -47,18 +42,19 @@
   ],
   "animatedBounds": {
     "min": [
-      -1.4971577071642481,
-      0.012485756604832636,
-      -0.9245157034931368
+      -1.2733636793541634,
+      -0.017509410291867072,
+      -0.7590031802786978
     ],
     "max": [
-      1.4804815406842569,
-      4.276103752108785,
-      1.6103056497350772
+      1.2967055405965375,
+      4.156891223434258,
+      1.495390240292589
     ]
   },
   "checks": {
     "loading": true,
+    "embeddedAtlasDecoded": true,
     "finiteGeometry": true,
     "clipsValid": true,
     "sampledBoneTransformsFinite": true,
@@ -66,6 +62,21 @@
     "socketsAnimate": true,
     "durationScaling": true,
     "pauseResume": true,
-    "mixerUncache": true
-  }
+    "mixerUncache": true,
+    "handGapRows": {
+      "R_back": 15,
+      "R_palm": 15,
+      "L_back": 15,
+      "L_palm": 15
+    },
+    "largestClawRootDistanceChangeMetres": {
+      "R": 0.0047242488808921825,
+      "L": 0.005209571516186867
+    }
+  },
+  "model": "public/models/krampus.glb",
+  "sha256": "5ef0a5181ba00277b931ec7373b8d4450c41e43bc4851342046b7060edde6ba2",
+  "fileBytes": 3819748,
+  "threeVersion": "0.187.0",
+  "environment": "Chromium with software WebGL"
 }

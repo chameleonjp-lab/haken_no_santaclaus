@@ -1,41 +1,24 @@
 {
   "file": "public/models/krampus.glb",
-  "sha256": "30daee59d6d240a71e1d45db8007a37ca60d94c579d1543b755acc1d703354d0",
-  "verified_on": "2026-12-01",
-  "independent_geometry_checks": {
-    "components": 533,
-    "closed_components": 529,
-    "negative_closed_components": 0,
-    "positive_closed_components": 529,
-    "degenerate_triangles": 0,
-    "face_normal_disagreements": 0,
-    "negative_details": []
-  },
-  "blender_import_success": true,
-  "blender_roundtrip": {
-    "authored_pose_samples": 122,
-    "bones_per_sample": 47,
-    "max_bone_position_error_metres": 2.2999979712456154e-06,
-    "max_bone_rotation_error_radians": 0.0,
-    "clips": [
-      "approach",
-      "idle",
-      "lunge",
-      "retreat",
-      "steal",
-      "telegraph"
+  "sha256": "5ef0a5181ba00277b931ec7373b8d4450c41e43bc4851342046b7060edde6ba2",
+  "blender": "4.3.2",
+  "authored_pose_samples": 122,
+  "bones_per_pose": 47,
+  "max_position_error_metres": 1.6571806400368028e-06,
+  "max_rotation_error_radians": 0,
+  "socket_parents_verified": true,
+  "right_fingertip_distances_to_grab_socket_metres": {
+    "open": [
+      0.26001312674557286,
+      0.2714487822617347,
+      0.2640379413211054,
+      0.27123147433579303
     ],
-    "other_clips_did_not_leak_into_pose": true
-  },
-  "socket_parents": {
-    "GrabSocket_L": {
-      "node": 14,
-      "parent": "Hand_L"
-    },
-    "GrabSocket_R": {
-      "node": 28,
-      "parent": "Hand_R"
-    }
-  },
-  "runtime_validation_scope": "No game implementation or physical iPhone performance test was performed."
+    "closed": [
+      0.13898291740884788,
+      0.07221931164749622,
+      0.1035721448567137,
+      0.18973758568490065
+    ]
+  }
 }

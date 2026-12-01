@@ -1,0 +1,891 @@
+import './ui/styles.css'
+import {
+  createReadyState,
+  startRun,
+  advanceTo,
+  applyCommand,
+  validateContent,
+  type CommandBody,
+  type Effect,
+  type ReindeerType,
+} from './domain/game'
+import { NightScene } from './view/scene'
+import { Bells } from './view/audio'
+import { records } from './integration/ranking'
+import { detect, names, translator, type Key, type Lang } from './i18n'
+import {
+  btn,
+  button,
+  close,
+  esc,
+  home,
+  homeArt,
+  manifest,
+  pickup,
+  rankRows,
+  result,
+  settings,
+  updateTimes,
+  work,
+} from './ui/markup'
+const select = <T extends HTMLElement>(q: string) =>
+  document.querySelector<T>(q)!
+const shell = select('#shell'),
+  surface = select('#surface'),
+  layer = select('#layer'),
+  art = select('#art'),
+  toast = select('#toast'),
+  canvas = select<HTMLCanvasElement>('#scene')
+const baseKeys = {
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  pause: 'Escape',
+  primary: 'Enter',
+  list: 'Tab',
+  accept1: 'Digit1',
+  accept2: 'Digit2',
+  accept3: 'Digit3',
+}
+const prefs = records.loadPrefs()
+prefs.keys = { ...baseKeys, ...prefs.keys }
+let lang = detect(prefs.lang, navigator.languages),
+  t = translator(lang),
+  kind: ReindeerType = 'medium',
+  name = '',
+  s = createReadyState()
+let scene: NightScene | undefined,
+  portraits: Record<string, string> = {},
+  readiness = 'loading',
+  panel = '',
+  chosen = '',
+  which = '',
+  binding = '',
+  retiring = false
+let page = 0,
+  nextPage: number | null = null,
+  rankData: { rank: number; score: number; displayName: string }[] = [],
+  rankStatus = 'loading',
+  request = 0
+let topRows: typeof rankData = [],
+  topStatus = 'loading',
+  topRequest = 0
+let signature = '',
+  panelSignature = '',
+  messageUntil = 0,
+  lastFrame = performance.now(),
+  lastClock = lastFrame,
+  seq = 0,
+  joy: number | null = null
+let joyX = 0,
+  joyY = 0,
+  lastTiming = 0,
+  contentReady = false,
+  lastActiveElement = ''
+const down = new Map<
+    number,
+    { identity: string; x: number; y: number; at: number }
+  >(),
+  keys = new Set<string>()
+// Commands received between flight frames are provisional until the next frame is visible.
+const pendingInputs: { wall: number; apply: () => void }[] = []
+let statusReadAt = -Infinity
+const bells = new Bells()
+bells.enabled = prefs.sound
+document.documentElement.lang = lang
+shell.tabIndex = -1
+function say(text: string) {
+  toast.textContent = text
+  messageUntil = performance.now() + 2500
+  toast.classList.add('visible')
+}
+function settingsSave() {
+  const r = records.savePrefs(prefs)
+  if (!r.ok) say(t('unsaved'))
+  bells.enabled = prefs.sound
+  scene?.quality(prefs.quality === 'low')
+}
+function clearInput() {
+  pendingInputs.length = 0
+  down.clear()
+  keys.clear()
+  joy = null
+  joyX = joyY = 0
+  if (s.vehicle.flight) s.vehicle.flight.input = { lateral: 0, vertical: 0 }
+}
+function command(c: CommandBody, clock = s.now) {
+  if (!s.runId) return
+  const tr = applyCommand(s, {
+    ...c,
+    runId: s.runId,
+    at: clock,
+    id: s.runId + '/' + ++seq,
+  })
+  effects(tr.effects)
+}
+function effects(list: readonly Effect[]) {
+  for (const e of list) {
+    bells.ring(e.type)
+    switch (e.type) {
+      case 'started':
+        records.onStart(e.runId, s.rental)
+        break
+      case 'notice':
+        say(t('wrong'))
+        break
+      case 'delivered':
+        say(
+          t('delivered') +
+            ' · ' +
+            e.receipt.houseId +
+            '　+' +
+            (100 + e.receipt.speedPoints),
+        )
+        break
+      case 'accident':
+        say(t('accident') + '　−30')
+        break
+      case 'stolen':
+        say(t('stolen') + '　−250')
+        break
+      case 'quotaReached':
+        say(t('quotaMet'))
+        break
+      case 'cargoEmpty':
+        say(
+          t('safe') +
+            ' · ' +
+            (e.deliveredAll
+              ? t('delivered')
+              : t('stolen') + ' ' + e.stolenCount),
+        )
+        clearInput()
+        break
+      case 'finished':
+        clearInput()
+        panel = ''
+        retiring = false
+        records.onResult(e.result, name)
+        void fetchTop()
+        break
+    }
+  }
+}
+async function fetchTop() {
+  const id = ++topRequest
+  topStatus = 'loading'
+  topRows = []
+  try {
+    await records.flush()
+    const r = await records.getRanking(0, 30)
+    if (id !== topRequest) return
+    topRows = r.rows
+    topStatus = 'loaded'
+  } catch {
+    if (id !== topRequest) return
+    topStatus = 'error'
+  }
+  paint(true)
+}
+async function fetchPage(offset: number) {
+  page = offset
+  const id = ++request
+  rankStatus = 'loading'
+  rankData = []
+  nextPage = null
+  paint(true)
+  try {
+    const r = await records.getRanking(offset, 500)
+    if (id !== request) return
+    rankData = r.rows
+    nextPage = r.nextOffset
+    rankStatus = 'loaded'
+  } catch {
+    if (id !== request) return
+    rankStatus = 'error'
+  }
+  paint(true)
+}
+function setPanel(p: string) {
+  if (p && joy !== null) {
+    joy = null
+    joyX = joyY = 0
+    evade()
+  }
+  if (p === 'rank' && location.hash !== '#ranking')
+    history.pushState({ santaRank: true }, '', '#ranking')
+  if (panel === 'rank' && p !== 'rank' && location.hash === '#ranking') {
+    if (history.state?.santaRank) history.back()
+    else history.replaceState(null, '', location.pathname + location.search)
+  }
+  panel = p
+  binding = ''
+  chosen = ''
+  which = ''
+  retiring = false
+  down.clear()
+  if (p === 'rank') void fetchPage(0)
+  paint(true)
+}
+function pause() {
+  if (s.phase !== 'active') return
+  clearInput()
+  command({ type: 'pause' })
+  bells.pause()
+  panel = 'pause'
+  retiring = false
+  paint(true)
+}
+function reset() {
+  s = createReadyState()
+  clearInput()
+  kind = 'medium'
+  panel = ''
+  toast.classList.remove('visible')
+  paint(true)
+  window.scrollTo(0, 0)
+}
+function modalBody() {
+  switch (panel) {
+    case 'lang':
+      return (
+        '<div class="languages">' +
+        Object.entries(names)
+          .map(([code, n]) =>
+            btn(
+              'language',
+              esc(n),
+              code === lang ? 'chosen' : '',
+              'lang="' + code + '" data-value="' + code + '"',
+            ),
+          )
+          .join('') +
+        '</div>'
+      )
+    case 'help':
+      return '<p class="how">' + esc(t('how')) + '</p>'
+    case 'settings':
+      return (
+        settings(t, prefs) +
+        (binding ? '<p role="status">⌨　' + esc(binding) + ' …</p>' : '')
+      )
+    case 'pickup':
+      return pickup(t, s, chosen, which)
+    case 'route':
+      return manifest(t, s)
+    case 'pause':
+      return retiring
+        ? '<p>' +
+            esc(t('retireConfirm')) +
+            '</p><div class="actions">' +
+            button('retireNow', 'retire', t, 'primary') +
+            button('cancelRetire', 'back', t) +
+            '</div>'
+        : '<div class="actions">' +
+            button(
+              'resume',
+              readiness === 'ready'
+                ? 'resume'
+                : readiness === 'error'
+                  ? 'retry'
+                  : 'loading',
+              t,
+              'primary',
+              '',
+              readiness === 'loading',
+            ) +
+            button('retire', 'retire', t) +
+            '</div>'
+    case 'rank':
+      return (
+        rankRows(t, rankData, rankStatus) +
+        '<div class="pages">' +
+        button('prev', 'prev', t, '', '', page === 0) +
+        button('next', 'next', t, '', '', nextPage === null) +
+        (rankStatus === 'error' ? button('retryRanks', 'retry', t) : '') +
+        '</div>'
+      )
+    default:
+      return ''
+  }
+}
+function statusStamp() {
+  return [
+    s.phase,
+    s.vehicle.phase,
+    s.vehicle.flight?.mode,
+    s.route.version,
+    s.route.confirmed,
+    s.nextOrderIndex,
+    s.receipts.length,
+    s.thefts.length,
+    s.accidents.length,
+    s.attacks.current?.attackId,
+    s.attacks.current?.phase,
+  ].join('|')
+}
+function paint(force = false) {
+  const stamp = statusStamp(),
+    homePage = s.phase === 'ready',
+    finished = s.phase === 'finished',
+    key = [stamp, lang, kind, readiness, topStatus].join('/')
+  if (force || signature !== key) {
+    signature = key
+    const mode = homePage ? 'home' : finished ? 'finished' : 'working'
+    shell.className = mode
+    if (homePage) {
+      art.innerHTML = homeArt(t)
+      surface.innerHTML = home(t, kind, name, portraits, readiness)
+    } else if (finished && s.result) {
+      art.replaceChildren()
+      surface.innerHTML =
+        result(t, s.result, rankRows(t, topRows, topStatus)) +
+        '<aside id="save-state"></aside>'
+    } else {
+      art.replaceChildren()
+      surface.innerHTML = work(t, s)
+      stickVisual()
+    }
+  }
+  const modKey = [
+    key,
+    panel,
+    chosen,
+    which,
+    binding,
+    retiring,
+    page,
+    rankStatus,
+  ].join('/')
+  if (force || panelSignature !== modKey) {
+    panelSignature = modKey
+    const scroll = layer.querySelector('.dialog-body')?.scrollTop ?? 0
+    const title =
+      panel === 'lang'
+        ? 'language'
+        : t(
+            (
+              {
+                settings: 'settings',
+                help: 'help',
+                route: 'route',
+                pickup: 'match',
+                pause: 'paused',
+                rank: 'ranking',
+              } as Record<string, Key>
+            )[panel] ?? 'close',
+          )
+    const active = !!layer.firstChild
+    if (!active && panel) {
+      const el = document.activeElement as HTMLElement | null
+      lastActiveElement = el?.dataset.act ?? ''
+    }
+    layer.innerHTML = panel
+      ? '<div class="shade"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><header><h2 id="dialog-title">' +
+        esc(title) +
+        '</h2>' +
+        (panel === 'pause' ? '' : close(t)) +
+        '</header><div class="dialog-body">' +
+        modalBody() +
+        '</div></section></div>'
+      : ''
+    shell.inert = !!panel
+    const body = layer.querySelector('.dialog-body')
+    if (body) body.scrollTop = scroll
+    if (panel && !active)
+      layer.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
+    if (!panel && active) {
+      ;(
+        surface.querySelector<HTMLElement>(
+          '[data-act="' + CSS.escape(lastActiveElement) + '"]',
+        ) ?? shell
+      ).focus({ preventScroll: true })
+    }
+  }
+  if (s.phase === 'active') updateTimes(t, s)
+  const wall = performance.now()
+  if (finished && (force || wall - statusReadAt > 750)) {
+    statusReadAt = wall
+    const pending = records.pending
+    const st = document.querySelector('#save-state')
+    if (st)
+      st.textContent = [
+        records.unsaved ? t('unsaved') : '',
+        pending ? t('pending') + ' (' + pending + ')' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+  }
+}
+function advanceClock(wall: number) {
+  const dt = Math.max(0, (wall - lastClock) / 1000)
+  lastClock = Math.max(wall, lastClock)
+  if (s.phase !== 'active') return
+  const expired = s.offers.some((o) => o && o.expiresAt <= s.now + dt)
+  effects(advanceTo(s, s.now + dt).effects)
+  if (expired && !panel && performance.now() >= messageUntil) say(t('claimed'))
+}
+function inputAt(wall: number, apply: () => void) {
+  const v = s.vehicle
+  if (
+    s.phase === 'active' &&
+    (v.flight?.mode === 'delivery' || v.phase === 'boarding')
+  ) {
+    pendingInputs.push({ wall, apply })
+    return
+  }
+  advanceClock(wall)
+  apply()
+}
+function presentClock(wall: number) {
+  const gap = (wall - lastFrame) / 1000
+  const v = s.vehicle
+  if (
+    s.phase === 'active' &&
+    gap > 0.25000001 &&
+    (v.flight?.mode === 'delivery' ||
+      (v.phase === 'boarding' &&
+        s.now + (wall - lastClock) / 1000 >= (v.completesAt ?? Infinity)))
+  ) {
+    pause()
+    lastClock = wall
+    return
+  }
+  while (pendingInputs.length && pendingInputs[0].wall <= wall) {
+    const input = pendingInputs.shift()!
+    advanceClock(input.wall)
+    if (s.phase === 'active') input.apply()
+  }
+  advanceClock(wall)
+}
+function frame(wall: number) {
+  const dt = Math.max(0, (wall - lastFrame) / 1000)
+  presentClock(wall)
+  lastFrame = wall
+  if (wall >= messageUntil && toast.classList.contains('visible'))
+    toast.classList.remove('visible')
+  const home = s.phase === 'ready',
+    show = home || s.phase === 'active'
+  if (scene && show && !document.hidden && (!home || wall - lastTiming > 42)) {
+    scene.draw(
+      s,
+      home ? kind : s.rental.reindeerType,
+      Math.min(dt, 0.25),
+      prefs.steady,
+      home,
+    )
+    lastTiming = wall
+  }
+  paint()
+  requestAnimationFrame(frame)
+}
+function guardedIdentity(el: HTMLElement) {
+  const a = el.dataset.act
+  const live = s.phase === 'active' || s.phase === 'paused'
+  const versioned = [
+    'summon',
+    'board',
+    'backToWarehouse',
+    'skipReturn',
+    'returnNormally',
+    'sightsee',
+    'up',
+    'down',
+    'confirm',
+    'receive',
+    'box',
+  ]
+  return [
+    a,
+    el.dataset.order,
+    el.dataset.value,
+    el.dataset.house,
+    el.dataset.key,
+    el.dataset.index,
+    panel,
+    live ? s.runId : '',
+    live ? s.phase : '',
+    versioned.includes(a ?? '') ? s.vehicle.phase + '@' + s.route.version : '',
+  ].join('|')
+}
+function act(el: HTMLElement) {
+  if (el instanceof HTMLButtonElement && el.disabled) return
+  const a = el.dataset.act!,
+    d = el.dataset,
+    rv = { routeVersion: s.route.version }
+  switch (a) {
+    case 'retry':
+      void loadScene()
+      break
+    case 'lang':
+    case 'help':
+    case 'settings':
+    case 'rank':
+    case 'pickup':
+    case 'route':
+      setPanel(a)
+      break
+    case 'language':
+      lang = d.value as Lang
+      prefs.lang = lang
+      t = translator(lang)
+      document.documentElement.lang = lang
+      settingsSave()
+      setPanel('')
+      break
+    case 'close':
+      setPanel('')
+      break
+    case 'bind':
+      binding = d.key!
+      break
+    case 'rental':
+      if (s.phase === 'ready') kind = d.value as ReindeerType
+      break
+    case 'start':
+      if (s.phase === 'ready' && scene && contentReady) {
+        bells.unlock()
+        lastFrame = lastClock = performance.now()
+        effects(
+          startRun(s, crypto.randomUUID(), kind, {
+            scene: true,
+            content: true,
+            input: true,
+          }).effects,
+        )
+        window.scrollTo(0, 0)
+        shell.focus({ preventScroll: true })
+      }
+      break
+    case 'accept':
+      command({
+        type: 'acceptOffer',
+        payload: { slotIndex: Number(d.index) as 0 | 1 | 2, orderId: d.order! },
+      })
+      break
+    case 'pickOrder':
+      which = d.order!
+      chosen = ''
+      break
+    case 'box':
+      which = d.order!
+      chosen = d.value!
+      break
+    case 'receive':
+      command({
+        type: 'receiveParcel',
+        payload: { orderId: d.order!, packageId: d.value! },
+      })
+      chosen = ''
+      if (!Object.values(s.orders).some((o) => o.phase === 'awaitingPickup'))
+        setPanel('')
+      break
+    case 'up':
+    case 'down': {
+      const ids = s.route.stops.map((h) => h.houseId),
+        i = ids.indexOf(d.house!),
+        j = i + (a === 'up' ? -1 : 1)
+      if (i >= 0 && j >= 0 && j < ids.length) {
+        ;[ids[i], ids[j]] = [ids[j], ids[i]]
+        command({ type: 'setRouteOrder', payload: { ...rv, houseIds: ids } })
+      }
+      break
+    }
+    case 'confirm':
+      command({ type: 'confirmRoute', payload: rv })
+      setPanel('')
+      break
+    case 'summon':
+    case 'board':
+    case 'backToWarehouse':
+    case 'skipReturn':
+    case 'sightsee':
+    case 'returnNormally':
+      command({ type: a, payload: rv })
+      if (a === 'skipReturn') lastClock = performance.now()
+      break
+    case 'pause':
+      pause()
+      break
+    case 'resume':
+      if (readiness !== 'ready') {
+        void loadScene()
+        break
+      }
+      command({ type: 'resume' })
+      bells.unlock()
+      lastClock = lastFrame = performance.now()
+      setPanel('')
+      break
+    case 'retire':
+      retiring = true
+      break
+    case 'cancelRetire':
+      retiring = false
+      break
+    case 'retireNow':
+      if (retiring) command({ type: 'retire' })
+      break
+    case 'again':
+    case 'home':
+      reset()
+      break
+    case 'next':
+      if (nextPage !== null) void fetchPage(nextPage)
+      break
+    case 'prev':
+      void fetchPage(Math.max(0, page - 500))
+      break
+    case 'retryRanks':
+      void fetchPage(page)
+      break
+  }
+  paint()
+  if (a === 'bind') paint(true)
+}
+function targetAt(e: PointerEvent) {
+  return (
+    document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null
+  )?.closest<HTMLElement>('[data-act]')
+}
+function evade() {
+  if (!s.vehicle.flight || s.phase !== 'active') return
+  const k = prefs.keys
+  const payload = {
+    lateral: joyX + Number(keys.has(k.right)) - Number(keys.has(k.left)),
+    vertical: joyY + Number(keys.has(k.up)) - Number(keys.has(k.down)),
+  }
+  inputAt(performance.now(), () => command({ type: 'setEvasion', payload }))
+  stickVisual()
+}
+function stickVisual() {
+  const nub = surface.querySelector<HTMLElement>('.stick i')
+  if (nub)
+    nub.style.transform = 'translate(' + joyX * 22 + 'px,' + -joyY * 22 + 'px)'
+}
+function moveStick(e: PointerEvent) {
+  const bounds = select('#stick')?.getBoundingClientRect()
+  if (!bounds) return
+  const x =
+      (e.clientX - bounds.left - bounds.width / 2) / (bounds.width * 0.35),
+    y = (bounds.top + bounds.height / 2 - e.clientY) / (bounds.height * 0.35),
+    n = Math.max(1, Math.hypot(x, y))
+  joyX = x / n
+  joyY = y / n
+  evade()
+}
+document.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return
+  const node = e.target as HTMLElement
+  if (node.closest('#stick') && joy === null && s.phase === 'active') {
+    joy = e.pointerId
+    e.preventDefault()
+    shell.setPointerCapture(e.pointerId)
+    moveStick(e)
+    return
+  }
+  const b = node.closest<HTMLElement>('[data-act]')
+  if (
+    b &&
+    !Array.from(down.values()).some((x) => x.identity === guardedIdentity(b))
+  )
+    down.set(e.pointerId, {
+      identity: guardedIdentity(b),
+      x: e.clientX,
+      y: e.clientY,
+      at: performance.now(),
+    })
+})
+document.addEventListener('pointermove', (e) => {
+  if (joy === e.pointerId) {
+    e.preventDefault()
+    moveStick(e)
+  }
+})
+function release(e: PointerEvent, ok: boolean) {
+  if (e.pointerId === joy) {
+    joy = null
+    joyX = joyY = 0
+    evade()
+    return
+  }
+  const p = down.get(e.pointerId)
+  down.delete(e.pointerId)
+  const b = ok ? targetAt(e) : null
+  if (
+    !p ||
+    !b ||
+    p.identity !== guardedIdentity(b) ||
+    Math.hypot(p.x - e.clientX, p.y - e.clientY) > 18 ||
+    performance.now() - p.at > 850
+  )
+    return
+  submitButton(b)
+}
+function submitButton(b: HTMLElement) {
+  const identity = guardedIdentity(b)
+  if (b.dataset.act === 'pause') {
+    pause()
+    return
+  }
+  inputAt(performance.now(), () => {
+    if (identity === guardedIdentity(b)) act(b)
+  })
+}
+document.addEventListener('pointerup', (e) => release(e, true))
+document.addEventListener('pointercancel', (e) => release(e, false))
+document.addEventListener('lostpointercapture', (e) => {
+  if (e.pointerId === joy) release(e, false)
+})
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')
+  if (!b) return
+  e.preventDefault()
+  if (e.detail === 0) submitButton(b)
+})
+document.addEventListener('input', (e) => {
+  const el = e.target as HTMLInputElement
+  if (el.id === 'name') name = el.value
+})
+document.addEventListener('change', (e) => {
+  const el = e.target as HTMLInputElement
+  switch (el.dataset.setting) {
+    case 'sound':
+      prefs.sound = el.checked
+      break
+    case 'low':
+      prefs.quality = el.checked ? 'low' : 'normal'
+      break
+    case 'steady':
+      prefs.steady = el.checked
+      break
+    default:
+      return
+  }
+  settingsSave()
+})
+document.addEventListener('keydown', (e) => {
+  if (binding) {
+    e.preventDefault()
+    if (
+      !e.repeat &&
+      !Object.entries(prefs.keys).some(
+        ([k, v]) => k !== binding && v === e.code,
+      )
+    ) {
+      prefs.keys[binding] = e.code
+      binding = ''
+      settingsSave()
+      paint(true)
+    }
+    return
+  }
+  if (
+    panel === 'pickup' &&
+    binding === '' &&
+    e.code === prefs.keys.primary &&
+    !e.repeat &&
+    chosen &&
+    (e.target === document.body ||
+      e.target === shell ||
+      (e.target instanceof HTMLButtonElement &&
+        ['box', 'receive'].includes(e.target.dataset.act ?? '')))
+  ) {
+    e.preventDefault()
+    const receive = layer.querySelector<HTMLElement>('[data-act="receive"]')
+    if (receive) submitButton(receive)
+    return
+  }
+  if (panel && e.code === 'Escape') {
+    e.preventDefault()
+    if (panel !== 'pause') setPanel('')
+    return
+  }
+  if (
+    e.target instanceof HTMLInputElement ||
+    e.target instanceof HTMLSelectElement ||
+    e.repeat
+  )
+    return
+  if (
+    s.phase !== 'active' ||
+    (e.target !== shell && e.target !== document.body)
+  )
+    return
+  const key = Object.entries(prefs.keys).find(([, v]) => v === e.code)?.[0]
+  if (!key) return
+  e.preventDefault()
+  if (key === 'pause') pause()
+  else if (['up', 'down', 'left', 'right'].includes(key)) {
+    keys.add(e.code)
+    evade()
+  } else if (key === 'list') setPanel('route')
+  else {
+    const selector = key.startsWith('accept')
+      ? '[data-act="accept"][data-index="' + (Number(key.slice(-1)) - 1) + '"]'
+      : key === 'primary'
+        ? '[data-act="pickup"],[data-act="summon"],[data-act="board"]'
+        : ''
+    if (selector) {
+      const b = surface.querySelector<HTMLElement>(selector)
+      if (b) submitButton(b)
+    }
+  }
+})
+document.addEventListener('keyup', (e) => {
+  if (keys.delete(e.code)) evade()
+})
+document.addEventListener('contextmenu', (e) => {
+  if ((e.target as HTMLElement).closest('.working,.rentals')) e.preventDefault()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause()
+})
+window.addEventListener('blur', () => {
+  if (s.phase === 'active') pause()
+})
+window.addEventListener('pagehide', () => pause())
+const orientation = matchMedia('(orientation: landscape)')
+orientation.addEventListener('change', () => pause())
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault()
+  pause()
+  readiness = 'error'
+  say(t('loadError'))
+})
+canvas.addEventListener('webglcontextrestored', () => void loadScene())
+async function loadScene() {
+  readiness = 'loading'
+  paint(true)
+  try {
+    scene?.dispose()
+    scene = undefined
+    const contentErrors = validateContent()
+    if (contentErrors.length)
+      throw new Error('Invalid town data: ' + contentErrors[0])
+    contentReady = true
+    const next = await NightScene.load(canvas)
+    scene = next
+    scene.quality(prefs.quality === 'low')
+    portraits = scene.portraits()
+    scene.draw(s, kind, 0, prefs.steady, s.phase === 'ready')
+    readiness = 'ready'
+  } catch (e) {
+    console.error('Santa scene:', e)
+    readiness = 'error'
+  }
+  paint(true)
+}
+window.addEventListener('popstate', () => {
+  if (
+    location.hash === '#ranking' &&
+    (s.phase === 'ready' || s.phase === 'finished')
+  )
+    setPanel('rank')
+  else if (panel === 'rank') setPanel('')
+})
+if (location.hash === '#ranking') setPanel('rank')
+paint(true)
+void loadScene()
+requestAnimationFrame(frame)
