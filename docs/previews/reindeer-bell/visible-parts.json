@@ -1,0 +1,31 @@
+{
+  "斜め前": {
+    "Antlers": 52.43,
+    "EarR": 72.45,
+    "EarL": 87.89,
+    "Tail": 51.9,
+    "SideBellL": 52.98,
+    "SideBellR": 58.47,
+    "ChestBell": 76.8
+  },
+  "左向き": {
+    "Antlers": 68.11,
+    "EarL": 79.86,
+    "Tail": 80.16,
+    "SideBellL": 65.09,
+    "ChestBell": 82.17
+  },
+  "背面": {
+    "Antlers": 67.32,
+    "EarL": 85.84,
+    "EarR": 81.11,
+    "Tail": 37.58
+  },
+  "右向き": {
+    "Antlers": 70.79,
+    "EarR": 73.14,
+    "Tail": 81.05,
+    "SideBellR": 60.87,
+    "ChestBell": 72.96
+  }
+}

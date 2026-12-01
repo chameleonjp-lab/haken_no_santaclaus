@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
+const here=path.dirname(fileURLToPath(import.meta.url)),work=process.argv[2],model=path.join(work,'model');
+const app=await build({entryPoints:[path.join(here,'viewer.mjs')],bundle:true,minify:true,write:false,format:'esm',target:'es2022'});
+const license=fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.resolve('three'))),'../LICENSE'),'utf8');
+const image=fs.readFileSync(path.join(model,'coat.jpg')).toString('base64');
+const data={texture:image,cameras:JSON.parse(fs.readFileSync(path.join(model,'cameras.json'),'utf8'))};
+for(const name of ['position','normal','uv','index'])data[name]=fs.readFileSync(path.join(model,name+'.bin')).toString('base64');
+const buttons=['斜め前','左向き','後ろ','右向き'].map((t,i)=>`<button data-view="${i}">${t}</button>`).join('');
+const html=`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>トナカイの立体モデル</title><style>*{box-sizing:border-box}html,body{margin:0;height:100%;background:#aab6ce;color:#263343;font:16px system-ui,sans-serif}main{height:100%;height:100dvh;display:grid;grid-template-rows:1fr auto}canvas{width:100%;height:100%;min-height:0;touch-action:none}nav{padding:10px 12px max(12px,env(safe-area-inset-bottom));display:flex;justify-content:center;flex-wrap:wrap;gap:6px}button{font:inherit;padding:9px 12px;color:#183043;background:#f4f6f8;border:1px solid #708297;border-radius:7px}button[aria-pressed=true]{color:white;background:#40536c}</style><main><canvas aria-label="ドラッグで回転できるトナカイ"></canvas><nav aria-label="表示の切り替え">${buttons}<button id="mesh" aria-pressed="false">メッシュ</button></nav></main><script type="text/plain" id="three-license">${license}</script><script id="asset" type="application/json">${JSON.stringify(data)}</script><script type="module">${app.outputFiles[0].text.replaceAll('</script','<\\/script')}</script></html>`;
+fs.writeFileSync(path.join(work,'reindeer-bell.html'),html);
