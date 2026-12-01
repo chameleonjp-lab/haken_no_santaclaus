@@ -16,7 +16,23 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
   const langs = await act(p, 'language').evaluateAll((nodes) =>
     nodes.map((n) => n.getAttribute('data-value')!),
   )
-  expect(langs).toHaveLength(15)
+  expect([...langs].sort()).toEqual([
+    'de',
+    'en',
+    'es',
+    'fr',
+    'id',
+    'it',
+    'ja',
+    'ko',
+    'pt-BR',
+    'ru',
+    'th',
+    'tr',
+    'vi',
+    'zh-Hans',
+    'zh-Hant',
+  ])
   for (const lang of langs) {
     await p
       .locator('[data-act="language"][data-value="' + lang + '"]')
@@ -48,6 +64,16 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
       expect(box!.height).toBeGreaterThanOrEqual(44)
       expect(box!.x).toBeGreaterThanOrEqual(0)
       expect(box!.x + box!.width).toBeLessThanOrEqual(size.width + 1)
+      expect(box!.y).toBeGreaterThanOrEqual(0)
+      expect(box!.y + box!.height).toBeLessThanOrEqual(size.height + 1)
+      const center = { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }
+      expect(
+        await node.evaluate(
+          (button, { x, y }) =>
+            button.contains(document.elementFromPoint(x, y)),
+          center,
+        ),
+      ).toBe(true)
     }
     await tap(p, 'pause')
     await tap(p, 'retire')

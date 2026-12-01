@@ -1,5 +1,5 @@
 import type { Object3D, Scene } from 'three'
-import { act, expect, tap, test } from './fixture'
+import { act, expect, openGame, tap, test } from './fixture'
 
 declare global {
   interface Window {
@@ -10,7 +10,7 @@ declare global {
 }
 
 test('選んだトナカイと派遣サンタを描き、受取と配達を荷台に反映する', async ({
-  game,
+  appPage: game,
 }) => {
   await game.addInitScript(() => {
     const events = new EventTarget()
@@ -42,32 +42,38 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
     if (request.url().endsWith('.glb'))
       loads.push(request.url().split('/').pop()!)
   })
-  await game.reload()
+  await openGame(game)
   const parts = () => game.evaluate(() => window.renderedSantaParts())
-  await expect(act(game, 'start')).toBeEnabled({ timeout: 20000 })
   await expect.poll(parts).toContain('DeliverySleigh')
   expect(await parts()).toEqual(
     expect.arrayContaining(['ReindeerBellMesh', 'DeliveryCourier']),
   )
   expect(loads).not.toContain('reindeer-teal-harness.glb')
-  expect(
-    await act(game, 'rental')
-      .locator('img')
-      .evaluateAll((images) =>
+  expect(loads).not.toContain('broad-antler-reindeer.glb')
+  const portraits = act(game, 'rental').locator('img')
+  await expect(portraits).toHaveCount(3)
+  await expect
+    .poll(() =>
+      portraits.evaluateAll((images) =>
         images.every((img) => (img as HTMLImageElement).naturalWidth > 0),
       ),
-  ).toBe(true)
-  for (const [kind, name, joint] of [
+    )
+    .toBe(true)
+  const rentals = [
     ['small', 'HarnessedReindeer', 'ForeShoulderL'],
     ['large', 'BroadAntlerReindeer', 'ForeShoulder_L'],
     ['medium', 'ReindeerBellMesh', 'ShoulderL'],
-  ]) {
+  ]
+  const deerNames = rentals.map(([, name]) => name)
+  for (const [kind, name, joint] of rentals) {
     await game
       .locator('[data-act="rental"][data-value="' + kind + '"]')
       .tap({ force: true })
     await expect(act(game, 'start')).toBeEnabled({ timeout: 20000 })
     await game.clock.fastForward(100)
-    expect(await parts()).toContain(name)
+    expect((await parts()).filter((part) => deerNames.includes(part))).toEqual([
+      name,
+    ])
     const angle = () => game.evaluate((n) => window.visibleJoint(n), joint)
     const before = await angle()
     expect(before).toHaveLength(4)
