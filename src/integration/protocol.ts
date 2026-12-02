@@ -1,8 +1,11 @@
 import type { ReindeerType, Result } from '../domain/types'
 
+import { RULES_VERSION, SCENARIO_ID } from '../domain/rules'
+
+export { RULES_VERSION, SCENARIO_ID }
 export const GAME_ID = 'haken_no_santaclaus'
-export const RULES_VERSION = 'santa-autopilot-v1'
-export const SCENARIO_ID = 'christmas-flight-v1'
+export const LEGACY_RULES = 'santa-autopilot-v1'
+export const LEGACY_SCENARIO = 'christmas-flight-v1'
 const project = 'https://mlpnjgezrnhdxsxolyzj.supabase.co'
 const publishableKey = 'sb_publishable_drzcy0v97knU6FgjqSgBHw_0A9XPdFM'
 const officialOrigin = 'https://chameleonjp-lab.github.io'
@@ -12,7 +15,7 @@ export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]
 export const isRental = (value: unknown): value is ReindeerType =>
   value === 'large' || value === 'medium' || value === 'small'
 
-export type StartEntry = { kind: 'start'; runId: string; rental: ReindeerType }
+export type StartEntry = { kind: 'start'; runId: string; rental: ReindeerType; rulesVersion?: string; scenarioId?: string }
 export type ResultEntry = { kind: 'result'; runId: string; result: Result; name: string; participantId: string }
 export type Entry = StartEntry | ResultEntry
 export type RankingRow = { rank: number; displayName: string; score: number; reindeerType: ReindeerType }
@@ -43,7 +46,11 @@ export function createProductionRemote(location: Pick<Location, 'origin' | 'path
   }
   return {
     async submit(entry) {
-      const body = { p_run_id: entry.runId }
+      const body = {
+        p_run_id: entry.runId,
+        p_rules_version: entry.kind === 'start' ? entry.rulesVersion ?? LEGACY_RULES : entry.result.rulesVersion,
+        p_scenario_id: entry.kind === 'start' ? entry.scenarioId ?? LEGACY_SCENARIO : entry.result.scenarioId,
+      }
       const accepted = entry.kind === 'start'
         ? await rpc('santa_record_start_v1', { ...body, p_reindeer_type: entry.rental })
         : await rpc('santa_submit_result_v1', {

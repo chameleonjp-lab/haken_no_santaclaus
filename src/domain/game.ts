@@ -7,6 +7,7 @@ export {
   makePickupChoices,
   quoteReturn,
   liveScore,
+  hasOrderSpace,
 } from './simulation'
 export {
   HOUSES,

@@ -1,4 +1,4 @@
-import { act, expect, tap, test } from './fixture'
+import { traceStops, act, expect, tap, test } from './fixture'
 
 test('T21 T23 T24 T28 languages, stored choices, private share and mobile controls', async ({
   game: p,
@@ -135,12 +135,14 @@ test('T21 T31 six accepted parcels, scrollable stops and route ordering', async 
   await tap(p, 'route')
   const stops = p.locator('.stops li')
   expect(await stops.count()).toBeGreaterThanOrEqual(2)
-  const house = await act(p, 'down').first().getAttribute('data-house')
-  await act(p, 'down').first().tap({ force: true })
-  await expect(act(p, 'up').nth(1)).toHaveAttribute('data-house', house!)
-  await act(p, 'up').nth(1).tap({ force: true })
-  await expect(act(p, 'down').first()).toHaveAttribute('data-house', house!)
-  const last = act(p, 'up').last()
+  await expect(act(p, 'confirm')).toBeDisabled()
+  await traceStops(p, true)
+  const end = act(p, 'traceHouse').last()
+  await expect(end).toHaveAttribute('aria-pressed', 'true')
+  await tap(p, 'clearTrace')
+  await expect(act(p, 'confirm')).toBeDisabled()
+  await traceStops(p)
+  const last = act(p, 'traceHouse').last()
   await last.scrollIntoViewIfNeeded()
   const bounds = (await last.boundingBox())!
   expect(bounds.width).toBeGreaterThanOrEqual(44)

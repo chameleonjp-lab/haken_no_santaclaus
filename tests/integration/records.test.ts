@@ -146,3 +146,41 @@ test('ranking waits for a pending submission, paginates ties, and makes read err
   assert.equal(next.nextOffset, null)
   await assert.rejects(() => records.getRanking(501, 30), /offline/)
 })
+
+test('旧版の未送信の開始と結果を旧版のまま送る', async () => {
+  const { createProductionRemote, LEGACY_RULES, LEGACY_SCENARIO } = await import('../../src/integration/protocol')
+  const store = makeStorage()
+  const legacy = { ...result(start, 0, LEGACY_SCENARIO), rulesVersion: LEGACY_RULES }
+  store.setItem(prefix + 'outbox/start/' + start, JSON.stringify({ kind: 'start', runId: start, rental: 'large' }))
+  store.setItem(prefix + 'outbox/result/' + start, JSON.stringify({
+    kind: 'result', runId: start, name: 'Santa', participantId: participant, result: legacy,
+  }))
+  const secondRules = { rulesVersion: 'santa-autopilot-v2', scenarioId: 'christmas-flight-v2' }
+  store.setItem(prefix + 'outbox/start/' + later, JSON.stringify({
+    kind: 'start', runId: later, rental: 'large', ...secondRules,
+  }))
+  store.setItem(prefix + 'outbox/result/' + later, JSON.stringify({
+    kind: 'result', runId: later, name: 'Santa', participantId: participant,
+    result: { ...result(later), ...secondRules },
+  }))
+  const realFetch = globalThis.fetch
+  const sent: Record<string, unknown>[] = []
+  try {
+    globalThis.fetch = async (_url, init) => {
+      sent.push(JSON.parse(String(init?.body)))
+      return new Response('true')
+    }
+    const remote = createProductionRemote({ origin: 'https://chameleonjp-lab.github.io', pathname: '/haken_no_santaclaus/' })
+    const records = createRecords({ storage: () => store, remote })
+    await records.flush()
+    assert.equal(records.pending, 0)
+    assert.equal(sent.length, 4)
+    for (const body of sent) {
+      const v2 = body.p_run_id === later
+      assert.equal(body.p_rules_version, v2 ? secondRules.rulesVersion : LEGACY_RULES)
+      assert.equal(body.p_scenario_id, v2 ? secondRules.scenarioId : LEGACY_SCENARIO)
+    }
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})

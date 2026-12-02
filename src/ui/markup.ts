@@ -1,5 +1,9 @@
+import { onAttackCourse } from '../domain/simulation'
+import { DEPOT, HOUSE_BY_ID } from '../content/town'
+import { routeMap, updateFlightMap } from './route-map'
+import type { RoutePoint } from '../domain/types'
 import {
-  HOUSES,
+  hasOrderSpace,
   RENTALS,
   makePickupChoices,
   liveScore,
@@ -76,12 +80,7 @@ export const button = (
 ) => btn(a, esc(t(k)), css, data, disabled)
 export const close = (t: Tr) =>
   btn('close', '×', 'icon', 'aria-label="' + esc(t('close')) + '"')
-export const district = (id: string, t: Tr) => {
-  const d = HOUSES.find((h) => h.id === id)?.district
-  return t(d === 'clock' ? 'tower' : d === 'canal' ? 'canal' : 'station')
-}
-const readOrder = (id: string, t: Tr) =>
-  esc(district(id, t)) + ' · ' + esc(t('house')) + ' ' + esc(id)
+const readOrder = (id: string, t: Tr) => esc(t('house')) + ' ' + esc(id)
 function clock(sec: number) {
   const m = Math.min(1440, 1260 + Math.floor(sec / 2))
   return (
@@ -257,7 +256,7 @@ export function result(t: Tr, r: Result, ranks: string) {
           esc(t('stolen')) +
           ' · #' +
           esc(Number(x.orderId.split(':').at(-1)) + 1) +
-          '　−250</li>',
+          '　−' + x.penalty + '</li>',
       )
       .join('') +
     '</ol></section>'
@@ -269,7 +268,7 @@ export function work(t: Tr, s: RunState) {
     orders = Object.values(s.orders),
     w = orders.filter((o) => o.phase === 'awaitingPickup'),
     cargo = orders.filter((o) => o.phase === 'carrying'),
-    full = w.length + cargo.length >= s.rental.capacity
+    full = !hasOrderSpace(s)
   const offers = s.offers
     .map((o, i) =>
       o
@@ -286,9 +285,10 @@ export function work(t: Tr, s: RunState) {
               ' ' +
               esc(t(o.gift)) +
               '</b><span>' +
-              esc(district(o.houseId, t)) +
+              esc(t('house')) +
               ' ' +
-              o.houseId +
+              o.houseId + ' · ' + esc(t('fromDepot')) + ' ' +
+              Math.ceil(Math.hypot(HOUSE_BY_ID.get(o.houseId)!.x - DEPOT.x, HOUSE_BY_ID.get(o.houseId)!.z - DEPOT.z) / s.rental.forwardSpeed) + 's' +
               '</span><strong>' +
               esc(t(full ? 'capacityFull' : 'accept')) +
               '</strong>',
@@ -302,6 +302,7 @@ export function work(t: Tr, s: RunState) {
   let action = ''
   if (v.phase === 'warehouse')
     action =
+      (!orders.length ? '<b class="first-order">' + esc(t('firstOrder')) + '</b>' : '') +
       (w.length ? button('pickup', 'match', t, 'primary') : '') +
       (cargo.length
         ? s.route.confirmed
@@ -348,14 +349,17 @@ export function work(t: Tr, s: RunState) {
     '</div>' +
     (warn && warn.phase !== 'retreat'
       ? '<aside class="warning" role="status">⚠ ' +
-        esc(t('warning')) +
+        esc(t('approach')) +
         ' · ' +
-        esc(t(warn.direction === 'back' ? 'backDir' : warn.direction)) +
+        esc(t(warn.direction)) +
         ' <span data-strike="' +
         warn.strikeAt +
-        '"></span></aside>'
+        '"></span><b data-danger></b></aside>'
       : '') +
-    '<div class="work-bottom"><div class="cargo"><span>' +
+    '<div class="work-bottom">' +
+    (f?.mode === 'delivery' ? '<aside class="flight-nav">' + routeMap(s, s.route.trace, false, true) +
+      guide(t) + '</aside>' : '') +
+    '<div class="cargo"><span>' +
     esc(
       t(
         f
@@ -377,11 +381,11 @@ export function work(t: Tr, s: RunState) {
     w.length +
     ' / ' +
     s.rental.capacity +
-    '</b></div><div class="controls">' +
+    '</b><small data-claimed role="status"></small></div><div class="controls">' +
     (f?.mode === 'delivery'
       ? '<div class="stick" id="stick" role="group" aria-label="' +
         esc(t('evade')) +
-        '"><span>↑</span><i></i><strong>←　 →</strong><span>↓</span></div>'
+        '"><span>↑</span><i></i><strong>←　 →</strong><span>↓</span></div><small class="drive-help">' + esc(t('driveHint')) + '</small>'
       : '') +
     '<div class="work-actions">' +
     action +
@@ -403,11 +407,16 @@ export function updateTimes(t: Tr, s: RunState) {
   if (a)
     a.textContent =
       Math.max(0, Number(a.dataset.strike) - s.now).toFixed(1) + 's'
-  const here = document.querySelector<HTMLElement>('.map .here')
-  if (here) {
-    here.style.left = ((s.vehicle.position.x + 244) / 488) * 100 + '%'
-    here.style.top = ((s.vehicle.position.z + 244) / 488) * 100 + '%'
+  const danger = document.querySelector<HTMLElement>('[data-danger]')
+  if (danger && s.attacks.current && s.vehicle.flight) {
+    const inside = onAttackCourse(s, s.attacks.current)
+    const label = (inside ? '⚠ ' : '✓ ') + t(inside ? 'inside' : 'outside')
+    if (danger.textContent !== label) {
+      danger.textContent = label
+      danger.parentElement!.classList.toggle('outside', !inside)
+    }
   }
+  updateFlightMap(s)
   const q = document.querySelector('[data-quote]')
   if (q) {
     const quote = quoteReturn(s)
@@ -439,90 +448,30 @@ export function updateTimes(t: Tr, s: RunState) {
           t('seconds')),
     )
 }
-export function manifest(t: Tr, s: RunState) {
-  const edit = s.vehicle.phase === 'warehouse',
-    all = Object.values(s.orders)
-  const plot = (id: string, x: number, z: number, cls: string) =>
-    '<span class="dot ' +
-    cls +
-    '" style="left:' +
-    ((x + 244) / 488) * 100 +
-    '%;top:' +
-    ((z + 244) / 488) * 100 +
-    '%">' +
-    esc(id) +
-    '</span>'
-  const map =
-    '<div class="map">' +
-    HOUSES.map((h) =>
-      plot(
-        h.id,
-        h.x,
-        h.z,
-        s.route.stops.some((x) => x.houseId === h.id) ? 'target' : '',
-      ),
-    ).join('') +
-    plot('⌂', 0, 18, 'depot') +
-    plot('✦', s.vehicle.position.x, s.vehicle.position.z, 'here') +
-    '</div>'
+function guide(t: Tr) {
+  return '<div data-guide><small>' + esc(t('nextPoint')) + '</small><b><i>↑</i> <output></output></b>' +
+    '<span>' + esc(t('altitude')) + ' <strong data-altitude></strong></span></div>'
+}
+export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[]) {
+  const edit = s.vehicle.phase === 'warehouse' && s.route.stops.length > 0
+  const points = edit ? draft : s.route.trace
+  const all = Object.values(s.orders)
   return (
-    map +
-    '<ol class="stops">' +
-    s.route.stops
-      .map(
-        (stop, i) =>
-          '<li><span class="stopnum">' +
-          (i + 1) +
-          '</span><div><b>' +
-          readOrder(stop.houseId, t) +
-          '</b><small>' +
-          stop.orderIds
-            .map((id) => {
-              const o = s.orders[id]
-              return (
-                icons[o.gift] +
-                ' ' +
-                esc(t(o.gift)) +
-                ' #' +
-                (o.n + 1) +
-                ' · <span data-age="' +
-                o.pickedUpAt +
-                '"></span>'
-              )
-            })
-            .join('<br>') +
-          '</small></div>' +
-          (edit
-            ? btn(
-                'up',
-                '↑',
-                'icon',
-                'data-house="' +
-                  stop.houseId +
-                  '" aria-label="' +
-                  esc(t('moveUp')) +
-                  '"',
-                i === 0,
-              ) +
-              btn(
-                'down',
-                '↓',
-                'icon',
-                'data-house="' +
-                  stop.houseId +
-                  '" aria-label="' +
-                  esc(t('moveDown')) +
-                  '"',
-                i === s.route.stops.length - 1,
-              )
-            : '') +
-          '</li>',
-      )
-      .join('') +
-    '</ol>' +
-    (edit && s.route.stops.length
-      ? button('confirm', 'confirm', t, 'primary')
-      : '') +
+    '<div class="map-slot"><div class="map">' + routeMap(s, points, edit) + '</div></div>' +
+    (edit ? '<div class="trace-actions">' + button('clearTrace','redraw',t) +
+      button('confirm','confirm',t,'primary','',true) + '</div>' : '') +
+    '<div class="manifest-details">' +
+    (edit ? '<p class="trace-hint">' + esc(t('traceHint')) + '</p>' : '') +
+    (s.vehicle.flight?.mode === 'delivery' ? guide(t) : '') +
+    '<ol class="stops">' + s.route.stops.map(stop =>
+      '<li>' + (edit ? btn('traceHouse', esc(stop.houseId), 'house-chip',
+        'data-house="' + esc(stop.houseId) + '"') : '<b>' + esc(stop.houseId) + '</b>') +
+      '<div>' + stop.orderIds.map(id => {
+        const o = s.orders[id]
+        return icons[o.gift] + ' ' + esc(t(o.gift)) + ' #' + (o.n+1) +
+          ' · <span data-age="' + o.pickedUpAt + '"></span>'
+      }).join('<br>') + '</div></li>'
+    ).join('') + '</ol>' +
     '<h3>' +
     esc(t('waiting')) +
     '</h3>' +
@@ -540,7 +489,7 @@ export function manifest(t: Tr, s: RunState) {
           esc(t(o.gift)) +
           '</p>',
       )
-      .join('')
+      .join('') + '</div>'
   )
 }
 export function pickup(t: Tr, s: RunState, chosen: string, which: string) {
@@ -549,6 +498,8 @@ export function pickup(t: Tr, s: RunState, chosen: string, which: string) {
     ),
     o = waiting.find((x) => x.orderId === which) ?? waiting[0]
   if (!o) return ''
+  const candidates = makePickupChoices(o)
+  const selected = chosen || candidates[0].packageId
   const label = (id: string, gift: keyof typeof icons) =>
     readOrder(id, t) + ' · ' + icons[gift] + ' ' + esc(t(gift))
   return (
@@ -568,16 +519,16 @@ export function pickup(t: Tr, s: RunState, chosen: string, which: string) {
     '</b>　' +
     label(o.houseId, o.gift) +
     '</p><div class="boxes">' +
-    makePickupChoices(o)
+    candidates
       .map((p) =>
         btn(
           'box',
           '🎁　#' +
-            (p.orderId === o.orderId ? o.n + 1 : 'S' + (o.n + 1)) +
+            (p.orderId === o.orderId ? o.n + 1 : o.n + 2) +
             '　' +
             label(p.houseId, p.gift),
-          p.packageId === chosen ? 'chosen' : '',
-          'data-value="' +
+          p.packageId === selected ? 'chosen' : '',
+          'aria-pressed="' + (p.packageId === selected) + '" data-value="' +
             esc(p.packageId) +
             '" data-order="' +
             esc(o.orderId) +
@@ -591,8 +542,7 @@ export function pickup(t: Tr, s: RunState, chosen: string, which: string) {
       'receive',
       t,
       'primary',
-      'data-order="' + esc(o.orderId) + '" data-value="' + esc(chosen) + '"',
-      !chosen,
+      'data-order="' + esc(o.orderId) + '" data-value="' + esc(selected) + '"',
     )
   )
 }

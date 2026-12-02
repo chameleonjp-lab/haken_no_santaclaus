@@ -28,3 +28,24 @@ export const test = base.extend<{ appPage: Page; game: Page }>({
   },
 })
 export { expect }
+
+// Use the actual route drawing surface, including its viewport transform in landscape.
+export async function traceStops(page: Page, reverse = false) {
+  const board = page.locator('[data-trace-board]')
+  await board.scrollIntoViewIfNeeded()
+  const points = await board.evaluate((el: SVGSVGElement, backwards) => {
+    const matrix = el.getScreenCTM()!
+    const stops = [...el.querySelectorAll<SVGCircleElement>('[data-map-house] circle')]
+      .map(c => new DOMPoint(c.cx.baseVal.value, c.cy.baseVal.value))
+    if (backwards) stops.reverse()
+    return [new DOMPoint(0, 18), ...stops].map(p => {
+      const pos = p.matrixTransform(matrix)
+      return { x: pos.x, y: pos.y }
+    })
+  }, reverse)
+  await page.mouse.move(points[0].x, points[0].y)
+  await page.mouse.down()
+  for (const p of points.slice(1)) await page.mouse.move(p.x, p.y)
+  await page.mouse.up()
+  await expect(act(page, 'confirm')).toBeEnabled()
+}

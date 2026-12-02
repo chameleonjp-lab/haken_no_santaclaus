@@ -52,7 +52,9 @@ export type Sortie = Readonly<{
   parcelIds: readonly Id[]
 }>
 export type RouteStop = Readonly<{ houseId: Id; orderIds: readonly Id[] }>
+export type RoutePoint = Readonly<{ x: number; z: number; houseId?: Id }>
 export type RoutePlan = {
+  trace: RoutePoint[]
   version: number
   stops: RouteStop[]
   confirmed: boolean
@@ -73,29 +75,15 @@ export type FlightPath = Readonly<{
 }>
 export type PathPose = Readonly<{ position: Vec3; forward: Vec3; right: Vec3 }>
 export type FlightLeg = Readonly<{ pathId: Id; targetHouseId: Id | null }>
-export type Centering = Readonly<{
-  startedAt: Sec
-  endsAt: Sec
-  from: Offset
-  reason: 'terminal' | 'empty' | 'accident'
-}>
-export type Turning = Readonly<{
-  startedAt: Sec
-  endsAt: Sec
-  fromForward: Vec3
-  toForward: Vec3
-  nextLeg: FlightLeg
-}>
 export type FlightMode = 'delivery' | 'safeReturn' | 'sightseeing'
 export type Flight = {
   mode: FlightMode
-  pendingMode: 'safeReturn' | 'sightseeing' | null
   leg: FlightLeg
   distance: number
   offset: Offset
   input: Offset
-  centering: Centering | null
-  turning: Turning | null
+  waypointIndex: number
+  safeWaypoints: Vec3[]
   sightseeingNextNode: number
 }
 export type Vehicle = {
@@ -117,21 +105,22 @@ export type CollisionEpisode = {
   recoveringUntil: Sec | null
   touchingIds: readonly Id[]
 }
-export type AttackDirection = 'left' | 'right' | 'front' | 'back' | 'above'
 export type Attack = {
   attackId: Id
   n: number
-  direction: AttackDirection
+  direction: 'front'
   phase: 'telegraph' | 'lunge' | 'retreat'
   targetOrderId: Id
   targetParcelId: Id
-  dangerCenter: Offset
+  impact: Vec3
+  fromForward: Vec3
   warnedAt: Sec
   strikeAt: Sec
   endsAt: Sec
   theftAttempted: boolean
 }
 export type AttackState = {
+  sortieCount: number
   nextIndex: number
   eligibleSec: Sec
   current: Attack | null
@@ -160,7 +149,7 @@ export type Theft = Readonly<{
   orderId: Id
   parcelId: Id
   at: Sec
-  penalty: 250
+  penalty: 90 | 250
 }>
 export type ReturnQuote = Readonly<{
   routeVersion: number
@@ -207,6 +196,7 @@ export type RunState = {
   now: Sec
   rental: Rental
   nextOrderIndex: number
+  nextHouseIndex: number
   offers: OfferSlots
   orders: Record<Id, Order>
   parcels: Record<Id, Parcel>
@@ -246,8 +236,8 @@ export type CommandBody =
   | { type: 'acceptOffer'; payload: { slotIndex: SlotIndex; orderId: Id } }
   | { type: 'receiveParcel'; payload: { orderId: Id; packageId: Id } }
   | {
-      type: 'setRouteOrder'
-      payload: { houseIds: readonly Id[]; routeVersion: number }
+      type: 'setTrace'
+      payload: { points: readonly RoutePoint[]; routeVersion: number }
     }
   | { type: 'confirmRoute'; payload: { routeVersion: number } }
   | { type: 'setEvasion'; payload: Offset }
