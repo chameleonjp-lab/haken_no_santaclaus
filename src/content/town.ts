@@ -12,44 +12,24 @@ export const RENTALS: Record<ReindeerType, Rental> = {
   small: { reindeerType: 'small', capacity: 2, forwardSpeed: 18 },
 }
 const point = (x: number, z: number): Vec3 => ({ x, y: 12, z })
-export const HOUSES = [
-  [-75, -75],
-  [0, -135],
-  [60, -45],
-  [105, -105],
-  [-195, 90],
-  [-120, 135],
-  [-45, 180],
-  [60, 165],
-  [180, -180],
-  [195, -30],
-  [180, 105],
-  [135, 195],
-].map(([x, z], i) => ({
-  ...point(x, z),
-  id: String(i + 1).padStart(2, '0'),
-  district: ['station', 'canal', 'clock'][Math.floor(i / 4)]!,
+// Four columns on each side of the central avenue; addresses are local to a block.
+export const TOWN_LIMIT = 240
+export const BLOCKS = Array.from('ABCDEFGH', (id, i) => ({
+  id, x: -162 + 108 * (i % 4), z: i < 4 ? -76 : 76,
 }))
+export const HOUSES = BLOCKS.flatMap(block =>
+  Array.from({ length: 25 }, (_, i) => ({
+    ...point(block.x + ((i % 5) - 2) * 19, block.z + (Math.floor(i / 5) - 2) * 19),
+    id: block.id + String(i + 1).padStart(2, '0'),
+    block: block.id,
+  })),
+)
+export const HOUSE_BY_ID = new Map(HOUSES.map(h => [h.id, h]))
 export const OBSTACLES = [
-  [-30, -60],
-  [90, 60],
-  [-135, 45],
-  [150, -120],
+  [-108, -78], [108, 78], [0, -93], [-108, 107],
 ].map(([x, z], i) => ({ id: 'O0' + (i + 1), x, z }))
-export const ORDER_HOUSES = [
-  '03',
-  '01',
-  '02',
-  '04',
-  '05',
-  '06',
-  '07',
-  '08',
-  '09',
-  '10',
-  '11',
-  '12',
-]
+// 79 is coprime to 200. F08 gives the first shift a nearby delivery.
+export const ORDER_HOUSES = HOUSES.map((_, i) => HOUSES[(132 + 79 * i) % HOUSES.length].id)
 export const GIFTS: Gift[] = [
   'bear',
   'train',
@@ -240,8 +220,13 @@ export function validateContent() {
     }
   }
   if (
-    ORDER_HOUSES.length !== 12 ||
-    new Set(ORDER_HOUSES).size !== 12 ||
+    BLOCKS.length !== 8 ||
+    BLOCKS.some(b => HOUSES.filter(h => h.block === b.id).length !== 25) ||
+    HOUSE_BY_ID.size !== 200 ||
+    new Set(HOUSES.map(h => h.x + '/' + h.z)).size !== 200 ||
+    HOUSES.some(h => Math.max(Math.abs(h.x), Math.abs(h.z)) > TOWN_LIMIT - 6) ||
+    ORDER_HOUSES.length !== 200 ||
+    new Set(ORDER_HOUSES).size !== 200 ||
     GIFTS.length !== 12 ||
     ORDER_HOUSES.some((id) => !HOUSES.some((h) => h.id === id))
   ) {
@@ -251,35 +236,35 @@ export function validateContent() {
       message: 'Invalid order sequence',
     })
   }
-  for (const a of Object.keys(nodes))
-    for (const b of Object.keys(nodes)) {
-      if (a === b) continue
-      const p = getPath(a, b)
-      const check = (field: string, message: string) =>
-        errors!.push({ id: p.pathId, field, message })
-      if (
-        !Number.isFinite(p.length) ||
-        p.length <= 18 ||
-        dist(samplePath(p, 0).position, nodes[a]) > 1e-7 ||
-        dist(samplePath(p, p.length).position, nodes[b]) > 1e-7
-      )
-        check('endpoints', 'Invalid terminal approach')
-      for (let i = 1; i < p.curves.length; i++) {
-        const left = p.curves[i - 1],
-          right = p.curves[i]
-        if (dist(left.p3, right.p0) > 1e-8) check('join', 'Discontinuous path')
+  // Only the sightseeing loop follows fixed paths. Delivery is steered in world space.
+  for (const [i, a] of LOOP.entries()) {
+    const b = LOOP[(i + 1) % LOOP.length]
+    const p = getPath(a, b)
+    const check = (field: string, message: string) =>
+      errors!.push({ id: p.pathId, field, message })
+    if (
+      !Number.isFinite(p.length) ||
+      p.length <= 18 ||
+      dist(samplePath(p, 0).position, nodes[a]) > 1e-7 ||
+      dist(samplePath(p, p.length).position, nodes[b]) > 1e-7
+    )
+      check('endpoints', 'Invalid terminal approach')
+    for (let i = 1; i < p.curves.length; i++) {
+      const left = p.curves[i - 1],
+        right = p.curves[i]
+      if (dist(left.p3, right.p0) > 1e-8) check('join', 'Discontinuous path')
+    }
+    for (let d = 0; d <= p.length; d += 0.5) {
+      const { position: pos } = samplePath(p, d)
+      if (Math.max(Math.abs(pos.x), Math.abs(pos.z)) + 4 + 1.25 > 240) {
+        check('town', 'Evasion leaves town')
+        break
       }
-      for (let d = 0; d <= p.length; d += 0.5) {
-        const { position: pos } = samplePath(p, d)
-        if (Math.max(Math.abs(pos.x), Math.abs(pos.z)) + 4 + 1.25 > 240) {
-          check('town', 'Evasion leaves town')
-          break
-        }
-        if (OBSTACLES.some((o) => clearance(pos, o) < 2)) {
-          check('clearance', 'Unsafe centerline')
-          break
-        }
+      if (OBSTACLES.some((o) => clearance(pos, o) < 2)) {
+        check('clearance', 'Unsafe centerline')
+        break
       }
     }
+  }
   return errors
 }

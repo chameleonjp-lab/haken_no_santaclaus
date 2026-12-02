@@ -1,3 +1,17 @@
+import type { Effect } from '../domain/types'
+
+type Cue = { notes: number[]; wave: OscillatorType; bell?: boolean }
+const cues: Partial<Record<Effect['type'], Cue>> = {
+  started: { notes: [392, 523], wave: 'triangle' },
+  notice: { notes: [294, 262], wave: 'triangle' },
+  attackWarning: { notes: [349, 330], wave: 'triangle' },
+  delivered: { notes: [659, 988], wave: 'sine', bell: true },
+  accident: { notes: [220, 156], wave: 'triangle' },
+  stolen: { notes: [330, 220, 147], wave: 'triangle' },
+  quotaReached: { notes: [523, 659, 784, 1047], wave: 'triangle', bell: true },
+  finished: { notes: [784, 659, 523], wave: 'sine' },
+}
+
 export class Bells {
   private ctx?: AudioContext
   enabled = true
@@ -13,35 +27,25 @@ export class Bells {
   pause() {
     void this.ctx?.suspend().catch(() => {})
   }
-  ring(event: string) {
-    if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return
-    const tones =
-      event === 'delivered'
-        ? [659, 831, 988]
-        : event === 'attackWarning'
-          ? [349, 330]
-          : event === 'stolen' || event === 'accident'
-            ? [220, 156]
-            : event === 'quotaReached' || event === 'finished'
-              ? [523, 659, 784, 1047]
-              : [784]
-    tones.forEach((hz, i) => {
-      const c = this.ctx!,
-        o = c.createOscillator(),
-        a = c.createGain(),
-        t = c.currentTime + i * 0.115
-      o.type = 'sine'
-      o.frequency.value = hz
-      a.gain.setValueAtTime(0.0001, t)
-      a.gain.exponentialRampToValueAtTime(0.085, t + 0.012)
-      a.gain.exponentialRampToValueAtTime(0.0001, t + 0.49)
-      o.connect(a).connect(c.destination)
-      o.start(t)
-      o.stop(t + 0.52)
-      o.onended = () => {
-        o.disconnect()
-        a.disconnect()
-      }
+  ring(event: Effect['type']) {
+    const ctx = this.ctx, cue = cues[event]
+    if (!this.enabled || !ctx || ctx.state !== 'running' || !cue) return
+    const tone = (hz: number, at: number, end: number, volume: number, wave: OscillatorType) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain()
+      osc.type = wave
+      osc.frequency.value = hz
+      gain.gain.setValueAtTime(0.0001, at)
+      gain.gain.exponentialRampToValueAtTime(volume, at + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.0001, end)
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(at)
+      osc.stop(end)
+      osc.onended = () => { osc.disconnect(); gain.disconnect() }
+    }
+    cue.notes.forEach((hz, i) => {
+      const at = ctx.currentTime + i * 0.115
+      tone(hz, at, at + 0.49, 0.065, cue.wave)
+      if (cue.bell) tone(hz * 2.71, at, at + 0.19, 0.022, 'sine')
     })
   }
 }

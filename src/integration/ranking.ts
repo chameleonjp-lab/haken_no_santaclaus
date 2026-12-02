@@ -1,7 +1,7 @@
 import type { ReindeerType, Rental, Result } from '../domain/types'
 import { createLocal, DEFAULT_PREFS, normalizePrefs, object, prefix, recordBucket, validResult, validStoredResult } from './local'
 import type { Prefs, StorageAccess, StoredResult } from './local'
-import { createProductionRemote, isRental, normalizeName, RULES_VERSION, SCENARIO_ID, uuidPattern } from './protocol'
+import { createProductionRemote, LEGACY_RULES, LEGACY_SCENARIO, isRental, normalizeName, RULES_VERSION, SCENARIO_ID, uuidPattern } from './protocol'
 import type { Entry, RankingPage, Remote } from './protocol'
 
 export { DEFAULT_PREFS, RULES_VERSION, SCENARIO_ID }
@@ -15,12 +15,20 @@ const lastKey = 'last'
 const localParticipant = 'participant'
 const currentResult = (result: Result) => result.rulesVersion === RULES_VERSION && result.scenarioId === SCENARIO_ID
 
+function supportedPair(rules: unknown, scenario: unknown) {
+  return (rules === RULES_VERSION && scenario === SCENARIO_ID) ||
+    (rules === LEGACY_RULES && scenario === LEGACY_SCENARIO) ||
+    (rules === 'santa-autopilot-v2' && scenario === 'christmas-flight-v2')
+}
 function validEntry(value: unknown): value is Entry {
   if (!object(value) || !validUuid(value.runId)) return false
-  if (value.kind === 'start') return isRental(value.rental)
+  if (value.kind === 'start') return isRental(value.rental) && (
+    (value.rulesVersion === undefined && value.scenarioId === undefined) ||
+    supportedPair(value.rulesVersion, value.scenarioId)
+  )
   return value.kind === 'result' && validUuid(value.participantId)
     && typeof value.name === 'string' && !!normalizeName(value.name)
-    && validResult(value.result) && currentResult(value.result) && value.runId === value.result.runId
+    && validResult(value.result) && supportedPair(value.result.rulesVersion, value.result.scenarioId) && value.runId === value.result.runId
 }
 
 const resultOrder = (a: StoredResult, b: StoredResult) =>
@@ -115,7 +123,7 @@ export function createRecords({
     savePrefs: (prefs: Prefs) => local.write('prefs', normalizePrefs(prefs)),
     onStart(runId: string, rental: Rental | ReindeerType) {
       const type = typeof rental === 'string' ? rental : rental.reindeerType
-      if (validUuid(runId) && isRental(type)) enqueue({ kind: 'start', runId, rental: type })
+      if (validUuid(runId) && isRental(type)) enqueue({ kind: 'start', runId, rental: type, rulesVersion: RULES_VERSION, scenarioId: SCENARIO_ID })
     },
     onResult(result: Result, name = '') {
       if (!validResult(result)) return

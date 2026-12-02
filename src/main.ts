@@ -1,11 +1,15 @@
 import { HomeClock, MotionCues } from './view/motion-state'
 import './ui/styles.css'
+import { HOUSE_BY_ID } from './content/town'
+import type { RoutePoint } from './domain/types'
+import { addTracePoint, boardPoint, markVisits, startTrace } from './ui/route-map'
 import {
   createReadyState,
   startRun,
   advanceTo,
   applyCommand,
   validateContent,
+  hasOrderSpace,
   type CommandBody,
   type Effect,
   type ReindeerType,
@@ -80,6 +84,13 @@ let signature = '',
   lastClock = lastFrame,
   seq = 0,
   joy: number | null = null
+let draft: RoutePoint[] = startTrace()
+let draftRun: string | null = null
+let draftVersion = -1
+let resumeRouteEditor = false
+let tracePointer: number | null = null
+let strokeStart = 0
+let joyOriginX = 0, joyOriginY = 0
 let joyX = 0,
   joyY = 0,
   lastTiming = 0,
@@ -94,11 +105,14 @@ const down = new Map<
 // Commands received between flight frames are provisional until the next frame is visible.
 const pendingInputs: { wall: number; apply: () => void }[] = []
 let statusReadAt = -Infinity
+let claimedUntil = 0
+let pausedForGap = false
 const bells = new Bells()
 bells.enabled = prefs.sound
 document.documentElement.lang = lang
 shell.tabIndex = -1
-function say(text: string) {
+function say(text: string, event = '') {
+  toast.dataset.event = event
   toast.textContent = text
   messageUntil = performance.now() + 2500
   toast.classList.add('visible')
@@ -109,8 +123,17 @@ function settingsSave() {
   bells.enabled = prefs.sound
   scene?.quality(prefs.quality === 'low')
 }
+function cancelStroke() {
+  if (tracePointer === null) return
+  const id = tracePointer
+  tracePointer = null
+  draft.length = strokeStart
+  if (layer.hasPointerCapture(id)) layer.releasePointerCapture(id)
+  refreshTrace()
+}
 function clearInput() {
   pendingInputs.length = 0
+  cancelStroke()
   down.clear()
   keys.clear()
   joy = null
@@ -141,8 +164,12 @@ function command(c: CommandBody, clock = s.now) {
   effects(tr.effects)
 }
 function effects(list: readonly Effect[]) {
+  if (!list.length) return
+  const messages: string[] = []
+  const emphasis = ['quotaReached', 'stolen', 'delivered', 'accident'] as const
+  const event = emphasis.find(type => list.some(e => e.type === type))
   for (const e of list) {
-    bells.ring(e.type)
+    if (!event) bells.ring(e.type)
     switch (e.type) {
       case 'started':
         motionInput.reset()
@@ -166,25 +193,25 @@ function effects(list: readonly Effect[]) {
                 s.rental.reindeerType,
               ) ?? 0),
         })
-        say(
-          t('delivered') +
+        messages.push(
+          '✦ ' + t('delivered') +
             ' · ' +
             e.receipt.houseId +
             '　+' +
-            (100 + e.receipt.speedPoints),
+            (e.receipt.basePoints + e.receipt.speedPoints),
         )
         break
       case 'accident':
-        say(t('accident') + '　−30')
+        messages.push(t('accident') + '　−30')
         break
       case 'stolen':
-        say(t('stolen') + '　−250')
+        messages.push('⚠ ' + t('stolen') + '　−' + e.theft.penalty)
         break
       case 'quotaReached':
-        say(t('quotaMet'))
+        messages.unshift('★ ' + t('quotaMet') + ' · 8/8')
         break
       case 'cargoEmpty':
-        say(
+        messages.push(
           t('safe') +
             ' · ' +
             (e.deliveredAll
@@ -202,6 +229,8 @@ function effects(list: readonly Effect[]) {
         break
     }
   }
+  if (event) bells.ring(event)
+  if (messages.length) say(messages.join('\n'), event)
 }
 async function fetchTop() {
   const id = ++topRequest
@@ -239,7 +268,14 @@ async function fetchPage(offset: number) {
   paint(true)
 }
 function setPanel(p: string) {
-  if (p && joy !== null) {
+  cancelStroke()
+  if (p === 'route' && (draftRun !== s.runId || draftVersion !== s.route.version)) {
+    draftRun = s.runId
+    draftVersion = s.route.version
+    draft = s.route.trace.length ? s.route.trace.map(pt => ({ ...pt })) : startTrace()
+  }
+  if (p && (joy !== null || keys.size)) {
+    keys.clear()
     joy = null
     joyX = joyY = 0
     evade()
@@ -259,9 +295,11 @@ function setPanel(p: string) {
   if (p === 'rank') void fetchPage(0)
   paint(true)
 }
-function pause() {
+function pause(gap = false) {
   if (s.phase !== 'active') return
+  resumeRouteEditor = panel === 'route' && s.vehicle.phase === 'warehouse' && s.route.stops.length > 0
   clearInput()
+  pausedForGap = gap
   command({ type: 'pause' })
   bells.pause()
   panel = 'pause'
@@ -270,6 +308,7 @@ function pause() {
 }
 function reset() {
   s = createReadyState()
+  claimedUntil = 0
   clearInput()
   selectRental('medium')
   panel = ''
@@ -295,7 +334,7 @@ function modalBody() {
         '</div>'
       )
     case 'help':
-      return '<p class="how">' + esc(t('how')) + '</p>'
+      return '<p class="how">' + esc(t('how')) + '</p><p>' + esc(t('dodgeTip')) + '</p>'
     case 'settings':
       return (
         settings(t, prefs) +
@@ -304,7 +343,7 @@ function modalBody() {
     case 'pickup':
       return pickup(t, s, chosen, which)
     case 'route':
-      return manifest(t, s)
+      return manifest(t, s, draft)
     case 'pause':
       return retiring
         ? '<p>' +
@@ -313,7 +352,10 @@ function modalBody() {
             button('retireNow', 'retire', t, 'primary') +
             button('cancelRetire', 'back', t) +
             '</div>'
-        : '<div class="actions">' +
+        : (pausedForGap ? '<p role="status">' + esc(t('frameGap')) + '</p>' +
+            '<label class="setting">' + esc(t('quality')) + ' · ' + esc(t('low')) +
+            '<input type="checkbox" data-setting="low" ' + (prefs.quality === 'low' ? 'checked' : '') + '></label>' : '') +
+          '<div class="actions">' +
             button(
               'resume',
               readiness === 'ready'
@@ -409,6 +451,7 @@ function paint(force = false) {
     panelSignature = modKey
     const samePanel = Boolean(panel) && renderedPanel === panel
     const selected = samePanel ? controlSelector(document.activeElement) : ''
+    const detailsScroll = samePanel ? layer.querySelector('.manifest-details')?.scrollTop ?? 0 : 0
     const scroll = samePanel
       ? layer.querySelector('.dialog-body')?.scrollTop ?? 0
       : 0
@@ -428,7 +471,7 @@ function paint(force = false) {
             )[panel] ?? 'close',
           )
     layer.innerHTML = panel
-      ? '<div class="shade"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><header><h2 id="dialog-title">' +
+      ? '<div class="shade"><section class="dialog" data-panel="' + panel + '" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><header><h2 id="dialog-title">' +
         esc(title) +
         '</h2>' +
         (panel === 'pause' ? '' : close(t)) +
@@ -436,12 +479,16 @@ function paint(force = false) {
         modalBody() +
         '</div></section></div>'
       : ''
+    if (panel === 'route') refreshTrace()
     shell.inert = !!panel
     const body = layer.querySelector('.dialog-body')
     if (body) body.scrollTop = scroll
+    const details = layer.querySelector('.manifest-details')
+    if (details) details.scrollTop = detailsScroll
     if (panel) {
       const target =
         (selected && layer.querySelector<HTMLElement>(selected + ':enabled')) ||
+        (panel === 'pickup' && layer.querySelector<HTMLElement>('[data-act="receive"]')) ||
         layer.querySelector<HTMLElement>('button:enabled')
       target?.focus({ preventScroll: true })
     } else if (renderedPanel) {
@@ -451,7 +498,15 @@ function paint(force = false) {
     }
     renderedPanel = panel
   }
-  if (s.phase === 'active') updateTimes(t, s)
+  if (s.phase === 'active') {
+    updateTimes(t, s)
+    const note = surface.querySelector<HTMLElement>('[data-claimed]')
+    if (note) {
+      const show = !panel && performance.now() < claimedUntil && hasOrderSpace(s)
+      const message = show ? t('claimed') : ''
+      if (message !== note.textContent) note.textContent = message
+    }
+  }
   const wall = performance.now()
   if (finished && (force || wall - statusReadAt > 750)) {
     statusReadAt = wall
@@ -470,9 +525,9 @@ function advanceClock(wall: number) {
   const dt = Math.max(0, (wall - lastClock) / 1000)
   lastClock = Math.max(wall, lastClock)
   if (s.phase !== 'active') return
-  const expired = s.offers.some((o) => o && o.expiresAt <= s.now + dt)
+  const expired = !panel && hasOrderSpace(s) && s.offers.some((o) => o && o.expiresAt <= s.now + dt)
   effects(advanceTo(s, s.now + dt).effects)
-  if (expired && !panel && performance.now() >= messageUntil) say(t('claimed'))
+  if (expired && hasOrderSpace(s)) claimedUntil = wall + 2500
 }
 function inputAt(wall: number, apply: () => void) {
   const v = s.vehicle
@@ -496,7 +551,7 @@ function presentClock(wall: number) {
       (v.phase === 'boarding' &&
         s.now + (wall - lastClock) / 1000 >= (v.completesAt ?? Infinity)))
   ) {
-    pause()
+    pause(true)
     lastClock = wall
     return
   }
@@ -548,8 +603,8 @@ function guardedIdentity(el: HTMLElement) {
     'skipReturn',
     'returnNormally',
     'sightsee',
-    'up',
-    'down',
+    'traceHouse',
+    'clearTrace',
     'confirm',
     'receive',
     'box',
@@ -646,20 +701,24 @@ function act(el: HTMLElement) {
       if (!Object.values(s.orders).some((o) => o.phase === 'awaitingPickup'))
         setPanel('')
       break
-    case 'up':
-    case 'down': {
-      const ids = s.route.stops.map((h) => h.houseId),
-        i = ids.indexOf(d.house!),
-        j = i + (a === 'up' ? -1 : 1)
-      if (i >= 0 && j >= 0 && j < ids.length) {
-        ;[ids[i], ids[j]] = [ids[j], ids[i]]
-        command({ type: 'setRouteOrder', payload: { ...rv, houseIds: ids } })
-      }
+    case 'traceHouse': {
+      cancelStroke()
+      const house = HOUSE_BY_ID.get(d.house!)
+      if (house) extendTrace(house)
       break
     }
+    case 'clearTrace':
+      cancelStroke()
+      draft = startTrace()
+      refreshTrace()
+      break
     case 'confirm':
-      command({ type: 'confirmRoute', payload: rv })
-      setPanel('')
+      cancelStroke()
+      command({ type: 'setTrace', payload: { ...rv, points: draft.map(p => ({ ...p })) } })
+      if (s.route.version !== rv.routeVersion) {
+        command({ type: 'confirmRoute', payload: { routeVersion: s.route.version } })
+        if (s.route.confirmed) setPanel('')
+      }
       break
     case 'summon':
     case 'board':
@@ -681,7 +740,8 @@ function act(el: HTMLElement) {
       command({ type: 'resume' })
       bells.unlock()
       lastClock = lastFrame = performance.now()
-      setPanel('')
+      setPanel(resumeRouteEditor ? 'route' : '')
+      resumeRouteEditor = false
       break
     case 'retire':
       retiring = true
@@ -724,18 +784,40 @@ function evade() {
   inputAt(performance.now(), () => command({ type: 'setEvasion', payload }))
   stickVisual()
 }
+function refreshTrace() {
+  const board = layer.querySelector<SVGSVGElement>('.route-map')
+  if (!board) return
+  const edit = board.hasAttribute('data-trace-board')
+  const points = edit ? draft : s.route.trace
+  board.querySelector('.planned-line')!.setAttribute('points', points.map(p => p.x + ',' + p.z).join(' '))
+  markVisits(board, points)
+  if (!edit) return
+  const visited = new Set(points.flatMap(p => p.houseId ? [p.houseId] : []))
+  layer.querySelector<HTMLButtonElement>('[data-act="confirm"]')!.disabled =
+    !s.route.stops.every(stop => visited.has(stop.houseId))
+  for (const chip of layer.querySelectorAll<HTMLElement>('[data-act="traceHouse"]'))
+    chip.setAttribute('aria-pressed', String(visited.has(chip.dataset.house!)))
+}
+function extendTrace(point: RoutePoint) {
+  addTracePoint(draft, point, s.route.stops.map(stop => stop.houseId))
+  refreshTrace()
+}
+function traceAt(e: PointerEvent) {
+  const board = layer.querySelector<SVGSVGElement>('[data-trace-board]')
+  const point = board && boardPoint(board, e.clientX, e.clientY)
+  if (point) extendTrace(point)
+}
 function stickVisual() {
-  const nub = surface.querySelector<HTMLElement>('.stick i')
-  if (nub)
-    nub.style.transform = 'translate(' + joyX * 22 + 'px,' + -joyY * 22 + 'px)'
+  const pad = surface.querySelector<HTMLElement>('#stick')
+  if (!pad) return
+  pad.classList.toggle('grabbed', joy !== null)
+  pad.style.left = joyOriginX + 'px'
+  pad.style.top = joyOriginY + 'px'
+  pad.querySelector('i')!.style.transform = 'translate(' + joyX * 22 + 'px,' + -joyY * 22 + 'px)'
 }
 function moveStick(e: PointerEvent) {
-  const bounds = select('#stick')?.getBoundingClientRect()
-  if (!bounds) return
-  const x =
-      (e.clientX - bounds.left - bounds.width / 2) / (bounds.width * 0.35),
-    y = (bounds.top + bounds.height / 2 - e.clientY) / (bounds.height * 0.35),
-    n = Math.max(1, Math.hypot(x, y))
+  const x = (e.clientX - joyOriginX) / 40, y = (joyOriginY - e.clientY) / 40
+  const n = Math.max(1, Math.hypot(x, y))
   joyX = x / n
   joyY = y / n
   evade()
@@ -743,14 +825,31 @@ function moveStick(e: PointerEvent) {
 document.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return
   const node = e.target as HTMLElement
-  if (node.closest('#stick') && joy === null && s.phase === 'active') {
-    joy = e.pointerId
+  if (node.closest('[data-trace-board]') && tracePointer === null) {
+    tracePointer = e.pointerId
+    strokeStart = draft.length
     e.preventDefault()
+    layer.setPointerCapture(e.pointerId)
+    traceAt(e)
+    return
+  }
+  if (!panel && joy === null && s.phase === 'active' && s.vehicle.flight?.mode === 'delivery' &&
+      shell.contains(node) && !node.closest('button,a,input,select,label,[data-act]')) {
+    joy = e.pointerId
+    joyOriginX = e.clientX
+    joyOriginY = e.clientY
+    e.preventDefault()
+    shell.focus({ preventScroll: true })
     shell.setPointerCapture(e.pointerId)
     moveStick(e)
     return
   }
   const b = node.closest<HTMLElement>('[data-act]')
+  if (b?.dataset.act === 'pickup' && e.pointerType === 'touch') {
+    // The synthesized mouse press would land on the newly opened dialog.
+    e.preventDefault()
+    b.focus({ preventScroll: true })
+  }
   if (
     b &&
     !Array.from(down.values()).some((x) => x.identity === guardedIdentity(b))
@@ -763,12 +862,22 @@ document.addEventListener('pointerdown', (e) => {
     })
 })
 document.addEventListener('pointermove', (e) => {
-  if (joy === e.pointerId) {
+  if (tracePointer === e.pointerId) {
+    e.preventDefault()
+    traceAt(e)
+  } else if (joy === e.pointerId) {
     e.preventDefault()
     moveStick(e)
   }
 })
 function release(e: PointerEvent, ok: boolean) {
+  if (tracePointer === e.pointerId) {
+    if (ok) {
+      traceAt(e)
+      tracePointer = null
+    } else cancelStroke()
+    return
+  }
   if (e.pointerId === joy) {
     joy = null
     joyX = joyY = 0
@@ -801,7 +910,7 @@ function submitButton(b: HTMLElement) {
 document.addEventListener('pointerup', (e) => release(e, true))
 document.addEventListener('pointercancel', (e) => release(e, false))
 document.addEventListener('lostpointercapture', (e) => {
-  if (e.pointerId === joy) release(e, false)
+  if (e.pointerId === joy || e.pointerId === tracePointer) release(e, false)
 })
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')
@@ -846,16 +955,20 @@ document.addEventListener('keydown', (e) => {
     }
     return
   }
+  if (panel === 'pickup' && e.repeat && (e.code === prefs.keys.primary || e.key === 'Enter')) {
+    e.preventDefault()
+    return
+  }
   if (
     panel === 'pickup' &&
     binding === '' &&
     e.code === prefs.keys.primary &&
     !e.repeat &&
-    chosen &&
     (e.target === document.body ||
       e.target === shell ||
       (e.target instanceof HTMLButtonElement &&
-        ['box', 'receive'].includes(e.target.dataset.act ?? '')))
+        (e.target.dataset.act === 'receive' ||
+          (e.target.dataset.act === 'box' && e.target.getAttribute('aria-pressed') === 'true'))))
   ) {
     e.preventDefault()
     const receive = layer.querySelector<HTMLElement>('[data-act="receive"]')
@@ -867,23 +980,18 @@ document.addEventListener('keydown', (e) => {
     if (panel !== 'pause') setPanel('')
     return
   }
-  if (
-    e.target instanceof HTMLInputElement ||
-    e.target instanceof HTMLSelectElement ||
-    e.repeat
-  )
-    return
-  if (
-    panel ||
-    s.phase !== 'active' ||
-    (e.target !== shell && e.target !== document.body)
-  )
-    return
-  const key = Object.entries(prefs.keys).find(([, v]) => v === e.code)?.[0]
+  if (panel || s.phase !== 'active') return
+  const key = Object.entries(prefs.keys).find(([, value]) => value === e.code)?.[0]
   if (!key) return
+  const steering = ['up', 'down', 'left', 'right'].includes(key)
+  const flightButton = steering && s.vehicle.flight?.mode === 'delivery' &&
+    e.target instanceof HTMLButtonElement && surface.contains(e.target) &&
+    !['Enter', ' ', 'Tab'].includes(e.key)
+  if (e.target !== shell && e.target !== document.body && !flightButton) return
   e.preventDefault()
+  if (e.repeat) return
   if (key === 'pause') pause()
-  else if (['up', 'down', 'left', 'right'].includes(key)) {
+  else if (steering) {
     keys.add(e.code)
     evade()
   } else if (key === 'list') setPanel('route')

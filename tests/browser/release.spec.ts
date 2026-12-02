@@ -1,4 +1,4 @@
-import { act, expect, openGame, tap, test } from './fixture'
+import { traceStops, act, expect, openGame, tap, test } from './fixture'
 
 test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require resume', async ({
   appPage: p,
@@ -46,16 +46,20 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await act(p, 'box').filter({ hasText: target }).tap({ force: true })
   await tap(p, 'receive')
   await tap(p, 'route')
+  await traceStops(p)
   await tap(p, 'confirm')
   await tap(p, 'summon')
   await p.clock.fastForward(1100)
   await tap(p, 'board')
   await p.clock.fastForward(900)
   await p.clock.fastForward(200)
-  await expect(p.locator('#stick')).toBeVisible()
+  await expect(p.locator('.flight-nav')).toBeVisible()
+  await expect(p.locator('#stick')).toBeHidden()
   await p.clock.fastForward(250)
   await expect(act(p, 'resume')).toHaveCount(0)
   await p.clock.fastForward(251)
+  await expect(p.getByRole('dialog')).toContainText('画面の更新が途切れた')
+  await expect(p.locator('[data-setting="low"]')).toBeVisible()
   await expect(act(p, 'resume')).toBeVisible()
   await tap(p, 'resume')
   // The warehouse and boarding steps used 2.20s and the last healthy flight
@@ -72,12 +76,13 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await p.locator('#shell').focus()
   await p.keyboard.press('2')
   await p.keyboard.down('ArrowLeft')
-  const stickBox = (await p.locator('#stick').boundingBox())!
-  await p.mouse.move(
-    stickBox.x + stickBox.width * 0.8,
-    stickBox.y + stickBox.height * 0.5,
-  )
+  const origin = { x: 100, y: 330 }
+  await p.mouse.move(origin.x, origin.y)
   await p.mouse.down()
+  await expect(p.locator('#stick')).toBeVisible()
+  const pad = (await p.locator('#stick').boundingBox())!
+  expect(Math.abs(pad.x + pad.width / 2 - origin.x)).toBeLessThan(1)
+  await p.mouse.move(origin.x + 25, origin.y)
   await expect(p.locator('.cargo b')).toHaveText(lastCargo)
   await p.evaluate(() => window.dispatchEvent(new Event('release-test-frame')))
   await p.clock.fastForward(201)
@@ -106,14 +111,13 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await expect(p.locator('[data-clock]')).not.toHaveText(lastClock)
   if (browserName === 'chromium') {
     const touch = await context.newCDPSession(p)
-    const stick = (await p.locator('#stick').boundingBox())!
     const offer = act(p, 'accept').first(),
       box = (await offer.boundingBox())!
     const previous = await offer.getAttribute('data-order')
     const first = {
       id: 1,
-      x: stick.x + stick.width * 0.7,
-      y: stick.y + stick.height * 0.5,
+      x: origin.x + 20,
+      y: origin.y + 40,
     }
     const second = {
       id: 2,

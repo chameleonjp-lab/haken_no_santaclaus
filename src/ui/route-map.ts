@@ -1,0 +1,96 @@
+import { BLOCKS, DEPOT, HOUSES, HOUSE_BY_ID, OBSTACLES, TOWN_LIMIT } from '../content/town'
+import type { RoutePoint, RunState } from '../domain/types'
+
+const blockArt = BLOCKS.map(b =>
+  `<rect class="city-block" x="${b.x-46}" y="${b.z-47}" width="92" height="94" rx="6"/><text class="block-id" x="${b.x}" y="${b.z-53}">${b.id}</text>`
+).join('')
+const houses = HOUSES.map(h => `<rect class="city-roof" x="${h.x-3.5}" y="${h.z-3.5}" width="7" height="7" rx="1.5"/>`).join('')
+const towers = OBSTACLES.map(o => `<rect class="city-tower" x="${o.x-6}" y="${o.z-6}" width="12" height="12"/>`).join('')
+
+export const startTrace = (): RoutePoint[] => [{ x: DEPOT.x, z: DEPOT.z }]
+const path = (points: readonly RoutePoint[]) => points.map(p => p.x + ',' + p.z).join(' ')
+const distance = (a: RoutePoint, b: RoutePoint) => Math.hypot(a.x-b.x, a.z-b.z)
+
+export function routeMap(s: RunState, points: readonly RoutePoint[], edit: boolean, mini = false) {
+  const from = s.vehicle.position
+  const marks = s.route.stops.map(stop => {
+    const h = HOUSE_BY_ID.get(stop.houseId)!
+    const visit = points.filter(p => p.houseId).findIndex(p => p.houseId === h.id) + 1
+    const label = mini ? '' : `<text x="${h.x}" y="${h.z-12}">${h.id}</text>`
+    return `<g class="map-stop ${visit ? 'traced' : ''}" data-map-house="${h.id}"><circle cx="${h.x}" cy="${h.z}" r="8"/><text class="visit" x="${h.x}" y="${h.z+4}">${visit || '•'}</text>${label}</g>`
+  }).join('')
+  // Keep all planned points in view, including a long detour toward the town edge.
+  const view = edit || mini ? '-240 -240 480 480' : '-242 -242 484 484'
+  return `<svg class="route-map ${mini ? 'mini' : ''}" viewBox="${view}" ${edit ? 'data-trace-board' : ''} aria-hidden="true">
+    <defs><marker id="arrow-${mini ? 'mini' : 'full'}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path fill="#a13c26" d="M0 0L10 5L0 10z"/></marker></defs>
+    ${blockArt}${houses}${towers}<polyline class="planned-line" points="${path(points)}"/>
+    ${marks}<path class="map-depot" d="M-7 18l7-6 7 6v7h-14z"/>
+    <line class="guide-line" marker-end="url(#arrow-${mini ? 'mini' : 'full'})"/><path class="map-pilot" d="M0 -7 L5 6 0 3 -5 6Z" transform="translate(${from.x} ${from.z})"/></svg>`
+}
+
+export function markVisits(board: SVGSVGElement, points: readonly RoutePoint[]) {
+  const stops = points.flatMap(p => p.houseId ? [p.houseId] : [])
+  for (const g of board.querySelectorAll<SVGGElement>('[data-map-house]')) {
+    const i = stops.indexOf(g.dataset.mapHouse!)
+    g.classList.toggle('traced', i !== -1)
+    g.querySelector('.visit')!.textContent = i === -1 ? '•' : String(i + 1)
+  }
+}
+
+// Snap only to outstanding deliveries. Also detect a target crossed between touch samples.
+export function addTracePoint(points: RoutePoint[], point: RoutePoint, ids: readonly string[]) {
+  if (points.length >= 512 || ids.every(id => points.some(p => p.houseId === id))) return
+  const start = points.at(-1)!
+  const end = { x: Math.max(-TOWN_LIMIT, Math.min(TOWN_LIMIT, Math.round(point.x))),
+    z: Math.max(-TOWN_LIMIT, Math.min(TOWN_LIMIT, Math.round(point.z))) }
+  const dx = end.x-start.x, dz = end.z-start.z, len2 = dx*dx+dz*dz
+  if (!len2) return
+  const hits = ids.filter(id => !points.some(p => p.houseId === id)).map(id => {
+    const h = HOUSE_BY_ID.get(id)!
+    const t = Math.max(0, Math.min(1, ((h.x-start.x)*dx+(h.z-start.z)*dz)/len2))
+    return { h, t, gap: Math.hypot(h.x-start.x-t*dx, h.z-start.z-t*dz) }
+  }).filter(hit => hit.gap <= 8).sort((a,b) => a.t-b.t)
+  for (const { h } of hits) {
+    if (points.length < 512) points.push({ x: h.x, z: h.z, houseId: h.id })
+  }
+  if (points.length < 512 && distance(points.at(-1)!, end) >= 7 &&
+      !ids.every(id => points.some(p => p.houseId === id))) points.push(end)
+}
+
+export function boardPoint(board: SVGSVGElement, clientX: number, clientY: number) {
+  const matrix = board.getScreenCTM()
+  if (!matrix) return
+  const p = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse())
+  return { x: p.x, z: p.y }
+}
+
+export function updateFlightMap(s: RunState) {
+  const f = s.vehicle.flight
+  if (!f) return
+  const pos = s.vehicle.position, forward = s.vehicle.forward
+  const next = f.mode === 'delivery' ? s.route.trace[f.waypointIndex] ??
+    HOUSE_BY_ID.get(s.route.stops[0]?.houseId) : undefined
+  for (const map of document.querySelectorAll<SVGSVGElement>('.route-map')) {
+    map.querySelector('.map-pilot')!.setAttribute('transform',
+      `translate(${pos.x} ${pos.z}) rotate(${Math.atan2(forward.x,-forward.z)*180/Math.PI})`)
+    const guide = map.querySelector<SVGLineElement>('.guide-line')!
+    if (next) {
+      if (map.classList.contains('mini')) {
+        const span = Math.min(2*TOWN_LIMIT, Math.max(100, distance(pos, next)*1.35))
+        const origin = (a: number, b: number) =>
+          Math.max(-TOWN_LIMIT, Math.min(TOWN_LIMIT-span, (a+b-span)/2))
+        map.setAttribute('viewBox', [origin(pos.x,next.x), origin(pos.z,next.z), span, span].join(' '))
+      }
+      guide.setAttribute('x1',String(pos.x)); guide.setAttribute('y1',String(pos.z))
+      guide.setAttribute('x2',String(next.x)); guide.setAttribute('y2',String(next.z))
+    }
+  }
+  if (!next) return
+  const dx = next.x-pos.x, dz = next.z-pos.z
+  const angle = Math.atan2(dx*(-forward.z)+dz*forward.x, dx*forward.x+dz*forward.z)
+  for (const readout of document.querySelectorAll<HTMLElement>('[data-guide]')) {
+    readout.querySelector<HTMLElement>('i')!.style.transform = `rotate(${angle}rad)`
+    readout.querySelector('output')!.textContent = Math.round(Math.hypot(dx,dz)) + ' m'
+    readout.querySelector('[data-altitude]')!.textContent = pos.y.toFixed(1) + ' m'
+  }
+}

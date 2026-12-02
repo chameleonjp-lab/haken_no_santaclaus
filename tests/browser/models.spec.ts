@@ -1,5 +1,5 @@
 import type { Object3D, Scene } from 'three'
-import { act, expect, openGame, tap, test } from './fixture'
+import { traceStops, act, expect, openGame, tap, test } from './fixture'
 
 declare global {
   interface Window {
@@ -129,6 +129,7 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   await game.clock.fastForward(200)
   expect(await grasp()).not.toEqual(closed)
   await tap(game, 'route')
+  await traceStops(game)
   await tap(game, 'confirm')
   await tap(game, 'summon')
   await game.clock.fastForward(1100)

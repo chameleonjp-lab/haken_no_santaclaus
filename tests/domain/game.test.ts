@@ -1,45 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  createReadyState,
-  startRun,
-  applyCommand,
-  advanceTo,
-  makePickupChoices,
-  getPath,
-  samplePath,
-  validateContent,
-  quoteReturn,
-  liveScore,
+  createReadyState, startRun, applyCommand, advanceTo, makePickupChoices, validateContent,
+  quoteReturn, liveScore, type CommandBody, type RunState, type ReindeerType, type RoutePoint,
 } from '../../src/domain/game'
+import { clearance, DEPOT, GIFTS, HOUSES, HOUSE_BY_ID, OBSTACLES, ORDER_HOUSES } from '../../src/content/town'
 import { roofEntry, sweepContacts } from '../../src/domain/geometry'
-import type { CommandBody, RunState, ReindeerType } from '../../src/domain/game'
-let sequence = 0
+import { onAttackCourse } from '../../src/domain/simulation'
+import { plotStops, shift, stick } from '../../tools/playtest/shift'
+
 const ready = { scene: true, input: true, content: true }
-function run(t: ReindeerType = 'medium') {
+const near = (actual: number, expected: number, tolerance = 1e-7) =>
+  assert.ok(Math.abs(actual - expected) < tolerance, actual + ' ≠ ' + expected)
+let sequence = 0
+function run(type: ReindeerType = 'medium') {
   const s = createReadyState()
-  startRun(s, 'test', t, ready)
+  startRun(s, 'test', type, ready)
   return s
 }
-function cmd(s: RunState, b: CommandBody) {
-  return applyCommand(s, {
-    ...b,
-    id: String(++sequence),
-    runId: 'test',
-    at: s.now,
-  })
+function cmd(s: RunState, body: CommandBody) {
+  return applyCommand(s, { ...body, id: String(++sequence), runId: 'test', at: s.now })
 }
-function route(
-  s: RunState,
-  type:
-    | 'confirmRoute'
-    | 'summon'
-    | 'board'
-    | 'sightsee'
-    | 'returnNormally'
-    | 'skipReturn'
-    | 'backToWarehouse',
-) {
+function route(s: RunState, type: 'confirmRoute' | 'summon' | 'board' | 'sightsee' |
+  'returnNormally' | 'skipReturn' | 'backToWarehouse') {
   return cmd(s, { type, payload: { routeVersion: s.route.version } })
 }
 function accept(s: RunState, i: 0 | 1 | 2 = 0) {
@@ -48,39 +31,59 @@ function accept(s: RunState, i: 0 | 1 | 2 = 0) {
   return id
 }
 function pack(s: RunState, id: string) {
-  const o = s.orders[id]
-  cmd(s, {
-    type: 'receiveParcel',
-    payload: {
-      orderId: id,
-      packageId: makePickupChoices(o).find((p) => p.orderId === id)!.packageId,
-    },
-  })
+  const parcel = makePickupChoices(s.orders[id]).find(p => p.orderId === id)!
+  cmd(s, { type: 'receiveParcel', payload: { orderId: id, packageId: parcel.packageId } })
 }
-function takeoff(s: RunState) {
+function roof(id: string) {
+  const h = HOUSE_BY_ID.get(id)!
+  return { x: h.x, z: h.z, houseId: id }
+}
+function plot(s: RunState, points = [DEPOT, ...s.route.stops.map(h => roof(h.houseId))] as RoutePoint[],
+  routeVersion = s.route.version) {
+  return cmd(s, { type: 'setTrace', payload: { points, routeVersion } })
+}
+function depart(s: RunState) {
   route(s, 'confirmRoute')
   route(s, 'summon')
   advanceTo(s, s.now + 1)
   route(s, 'board')
   advanceTo(s, s.now + 1)
+  assert.equal(s.vehicle.phase, 'flying')
 }
-test('T01 T03 T04 T05 T06 readiness, deadline, immutable order identities, capacity, pause', () => {
+function straight(type: ReindeerType = 'medium', slot: 0 | 1 | 2 = 0) {
+  const s = run(type)
+  pack(s, accept(s, slot))
+  plot(s)
+  depart(s)
+  return s
+}
+const control = (s: RunState, lateral = 0, vertical = 0) =>
+  cmd(s, { type: 'setEvasion', payload: { lateral, vertical } })
+function pilotToRoof(s: RunState) {
+  const deadline = Math.min(s.now + 60, 360)
+  while (s.phase === 'active' && s.vehicle.flight?.mode === 'delivery' && s.now < deadline) {
+    cmd(s, { type: 'setEvasion', payload: stick(s, 1, 0.1) })
+    advanceTo(s, s.now + 0.1)
+  }
+}
+
+test('T01 T03 T04 T05 T06 readiness, expired offers, duplicate commands, capacity and pause', () => {
   const s = createReadyState()
-  assert.equal(
-    startRun(s, 'test', 'small', { ...ready, input: false }).effects.length,
-    0,
-  )
+  startRun(s, 'test', 'small', { ...ready, input: false })
   advanceTo(s, 20)
   assert.equal(s.now, 0)
   startRun(s, 'test', 'small', ready)
   const old = s.offers[0]!
   advanceTo(s, 8)
-  cmd(s, {
-    type: 'acceptOffer',
-    payload: { slotIndex: 0, orderId: old.orderId },
-  })
+  cmd(s, { type: 'acceptOffer', payload: { slotIndex: 0, orderId: old.orderId } })
   assert.equal(Object.keys(s.orders).length, 0)
-  accept(s)
+  const first = s.offers[0]!
+  const acceptOnce = { id: 'once', runId: 'test', at: 8, type: 'acceptOffer' as const,
+    payload: { slotIndex: 0 as const, orderId: first.orderId } }
+  applyCommand(s, acceptOnce)
+  const index = s.nextOrderIndex
+  applyCommand(s, acceptOnce)
+  assert.equal(s.nextOrderIndex, index)
   accept(s)
   accept(s)
   assert.equal(Object.keys(s.orders).length, 2)
@@ -91,434 +94,421 @@ test('T01 T03 T04 T05 T06 readiness, deadline, immutable order identities, capac
   advanceTo(s, 360)
   assert.equal(s.result!.evaluationTotal, -640)
   assert.equal(s.result!.finalScore, 0)
+  assert.equal(s.orders[first.orderId].phase, 'handedOver')
 })
-test('T02 T07 T08 T10 T11 T17 T31 T32 first sortie, verify labels, no-input delivery, automatic return', () => {
-  const s = run(),
-    id = accept(s),
-    wrong = makePickupChoices(s.orders[id]).find((p) => p.orderId !== id)!
-  assert.equal(
-    cmd(s, {
-      type: 'receiveParcel',
-      payload: { orderId: id, packageId: wrong.packageId },
-    }).effects[0].type,
-    'notice',
-  )
-  pack(s, id)
-  pack(s, id)
+
+test('All 200 unique roofs can appear on the terminal before timeout; the gift clock is independent', () => {
+  const seen = new Set<string>()
+  for (const openOppositeHalf of [false, true]) {
+    const s = run()
+    assert.deepEqual(s.offers.map(o => o!.houseId), ORDER_HOUSES.slice(0, 3))
+    if (openOppositeHalf) accept(s)
+    while (s.phase === 'active') {
+      for (const o of s.offers) {
+        seen.add(o!.houseId)
+        assert.equal(o!.gift, GIFTS[o!.n % GIFTS.length])
+        near(o!.expiresAt - o!.openedAt, 8 + 2 * (o!.n % 3))
+      }
+      advanceTo(s, Math.min(...s.offers.map(o => o!.expiresAt)))
+    }
+  }
+  assert.equal(HOUSES.length, 200)
+  assert.deepEqual(seen, new Set(HOUSES.map(h => h.id)))
+})
+
+test('T07 T08 T09 T31 warehouse requires a complete manual trace, snaps and copies points, rejects stale maps', () => {
+  const s = run()
+  const first = accept(s), second = accept(s, 1)
+  const wrong = makePickupChoices(s.orders[first]).find(p => p.orderId !== first)!
+  assert.equal(cmd(s, { type: 'receiveParcel', payload: { orderId: first, packageId: wrong.packageId } })
+    .effects[0].type, 'notice')
+  pack(s, first)
+  pack(s, first)
+  assert.equal(s.route.stops[0].orderIds.length, 1)
+  route(s, 'confirmRoute')
   route(s, 'summon')
   assert.equal(s.vehicle.phase, 'warehouse')
+  assert.equal(s.route.confirmed, false)
+  const h1 = roof(s.orders[first].houseId), h2 = roof(s.orders[second].houseId)
+  plot(s)
+  route(s, 'confirmRoute')
+  const revision = s.route.version
+  pack(s, second)
+  assert.equal(s.route.confirmed, false)
+  assert.deepEqual(s.route.trace, [])
+  for (const invalid of [
+    [DEPOT, h1], [DEPOT, h1, h1, h2], [DEPOT, h1, h2, roof(ORDER_HOUSES[4])],
+    [{ x: 70, z: 18 }, h1, h2], [DEPOT, { ...h1, z: h1.z + 8 }, h2], [DEPOT, { x: NaN, z: 0 }, h1, h2],
+    [DEPOT, { x: 241, z: 10 }, h1, h2], [DEPOT, ...Array.from({ length: 510 }, () => DEPOT), h1, h2],
+  ]) plot(s, invalid)
+  plot(s, [DEPOT, h2, h1], revision)
+  assert.deepEqual(s.route.trace, [])
+  const bend = { x: 7, z: 20 }
+  plot(s, [{ x: 0, z: 20 }, bend, { ...h2, z: h2.z + 2 }, h1])
+  bend.x = 99
+  assert.deepEqual(s.route.trace, [{ x: DEPOT.x, z: DEPOT.z }, { x: 7, z: 20 }, h2, h1])
+  assert.deepEqual(s.route.stops.map(stop => stop.houseId), [h2.houseId, h1.houseId])
   route(s, 'confirmRoute')
   route(s, 'summon')
   advanceTo(s, 1)
   route(s, 'backToWarehouse')
   assert.equal(s.route.confirmed, false)
-  takeoff(s)
-  assert.equal(s.vehicle.phase, 'flying')
-  advanceTo(s, 20)
-  assert.equal(s.receipts.length, 1)
-  assert.equal(s.receipts[0].pickedUpAt, 0)
-  assert.equal(s.thefts.length, 0)
-  assert.equal(s.vehicle.phase, 'warehouse')
-  assert.ok(liveScore(s) >= 100)
+  depart(s)
+  const locked = s.route.version
+  plot(s, [DEPOT, h1, h2])
+  assert.equal(s.route.version, locked)
+  assert.equal(s.vehicle.flight!.leg.targetHouseId, h2.houseId)
 })
-test('T09 T33 T34 locked oldest, deadline, safe escape, direction sequence', () => {
+
+test('T02 T10 T11 T17 T32 direct flight at all rental speeds delivers on roof entry before returning from that point', () => {
+  for (const rental of ['small', 'medium', 'large'] as const) {
+    const s = straight(rental)
+    const to = roof(ORDER_HOUSES[0])
+    const expectedAt = 2 + (Math.hypot(to.x - DEPOT.x, to.z - DEPOT.z) - 6) / s.rental.forwardSpeed
+    const events = advanceTo(s, expectedAt + 0.01).effects
+    const delivery = events.find(e => e.type === 'delivered')!
+    assert.equal(delivery.receipt.pickedUpAt, 0)
+    near(delivery.receipt.deliveredAt, expectedAt)
+    near(Math.hypot(delivery.vehiclePose.position.x - to.x, delivery.vehiclePose.position.z - to.z), 6)
+    assert.ok(events.some(e => e.type === 'cargoEmpty' && e.deliveredAll))
+    assert.equal(s.vehicle.flight!.mode, 'safeReturn')
+    assert.equal(s.thefts.length, 0)
+    const q = quoteReturn(s)!
+    const normal = structuredClone(s)
+    advanceTo(normal, q.arrivalAt)
+    route(s, 'skipReturn')
+    assert.equal(s.vehicle.phase, 'warehouse')
+    assert.equal(normal.vehicle.phase, 'warehouse')
+    assert.deepEqual(s.receipts, normal.receipts)
+    assert.deepEqual(s.offers, normal.offers)
+    assert.deepEqual(s.vehicle.position, DEPOT)
+    assert.ok(liveScore(s) > 100)
+  }
+})
+
+test('Heading and altitude persist on release; waypoint guidance advances without steering; a missed roof can be revisited', () => {
+  const s = run('small')
+  const id = accept(s)
+  pack(s, id)
+  plot(s, [DEPOT, { x: 10, z: DEPOT.z }, roof(s.orders[id].houseId)])
+  depart(s)
+  advanceTo(s, 3)
+  assert.equal(s.vehicle.flight!.waypointIndex, 2)
+  near(s.vehicle.position.x, 18)
+  near(s.vehicle.position.z, DEPOT.z)
+  control(s, 1)
+  advanceTo(s, 4)
+  near(s.vehicle.forward.x, 0)
+  near(s.vehicle.forward.z, 1)
+  control(s, 0, 1)
+  advanceTo(s, 5)
+  near(s.vehicle.position.y, 14.5)
+  control(s)
+  const heading = { ...s.vehicle.forward }
+  advanceTo(s, 6)
+  near(s.vehicle.position.y, 14.5)
+  near(s.vehicle.forward.x, heading.x)
+  near(s.vehicle.forward.z, heading.z)
+  assert.equal(s.receipts.length, 0)
+  pilotToRoof(s)
+  assert.equal(s.orders[id].phase, 'delivered')
+})
+
+test('Only the next roof accepts parcels; duplicate destinations share a stop; shortcut delivery advances the guide', () => {
   const s = run('large')
-  const a = accept(s, 2),
-    b = accept(s, 1)
+  const a = accept(s)
   pack(s, a)
+  advanceTo(s, 1)
+  const b = accept(s, 1)
   pack(s, b)
-  takeoff(s)
-  advanceTo(s, 8)
-  const attack = s.attacks.current!
-  assert.equal(attack.direction, 'left')
-  assert.equal(attack.targetOrderId, b) // simultaneous pickup uses order sequence
-  advanceTo(s, 9.5)
-  assert.equal(s.attacks.current!.phase, 'lunge')
-  advanceTo(s, 10)
-  assert.equal(s.thefts.length, 1)
-  assert.equal(s.orders[b].phase, 'stolen')
-  assert.equal(s.orders[a].phase, 'carrying')
-  const far = run('large')
-  pack(far, accept(far, 2))
-  takeoff(far)
-  advanceTo(far, 8)
-  cmd(far, { type: 'setEvasion', payload: { lateral: 1, vertical: 0 } })
-  advanceTo(far, 10)
-  assert.equal(far.thefts.length, 0)
+  // Place a second valid order for the same address in this fixture.
+  s.offers[0] = { ...s.offers[0]!, houseId: s.orders[a].houseId }
+  const duplicate = accept(s)
+  pack(s, duplicate)
+  const first = roof(s.orders[a].houseId), second = roof(s.orders[b].houseId)
+  assert.deepEqual(s.route.stops[0].orderIds, [a, duplicate])
+  plot(s, [DEPOT, { x: 20, z: 100 }, first, second])
+  depart(s)
+  s.vehicle.position = { ...second, y: 12 }
+  advanceTo(s, s.now + 0.01)
+  assert.equal(s.receipts.length, 0)
+  s.vehicle.position = { ...first, y: 14.01 }
+  advanceTo(s, s.now + 0.1)
+  assert.equal(s.receipts.length, 0)
+  control(s, 0, -1)
+  advanceTo(s, s.now + 0.1)
+  assert.deepEqual(s.receipts.map(r => r.orderId), [a, duplicate])
+  assert.deepEqual(s.receipts.map(r => r.pickedUpAt), [0, 1])
+  assert.equal(s.vehicle.flight!.leg.targetHouseId, second.houseId)
+  assert.equal(s.vehicle.flight!.waypointIndex, 3)
 })
-test('T13 validation and swept rounded box faces/edges/corners; T10 roof cylinder', () => {
+
+test('T13 town validation and swept rounded obstacles and roof boundaries', () => {
   assert.deepEqual(validateContent(), [])
   const p = (x: number, y: number, z: number) => ({ x, y, z })
-  assert.equal(
-    sweepContacts(p(-37.2, 12, -67.2), p(-37.2, 12, -67.2), 0, 1).length,
-    0,
-  )
-  assert.equal(
-    sweepContacts(p(-50, 12, -60), p(-20, 12, -60), 0, 30)[0].at,
-    12.75,
-  )
+  const o = OBSTACLES[0]
+  const corner = p(o.x - 7.2, 12, o.z - 7.2)
+  assert.equal(sweepContacts(corner, corner, 0, 1).length, 0)
+  assert.equal(sweepContacts(p(o.x - 20, 12, o.z), p(o.x + 10, 12, o.z), 0, 30)[0].at, 12.75)
   assert.equal(roofEntry(p(-15, 10, 0), p(15, 10, 0), p(0, 12, 0)), 0.3)
+  assert.equal(roofEntry(p(6, 14, 0), p(6, 14, 0), p(0, 12, 0)), 0)
   assert.equal(roofEntry(p(6.001, 12, 0), p(6.001, 12, 0), p(0, 12, 0)), null)
-  const path = getPath('W', '03')
-  assert.ok(Math.abs(samplePath(path, path.length).position.z + 45) < 1e-8)
 })
-test('T16 T35 T36 sightseeing loops, normal and skipped returns agree', () => {
-  const s = run()
-  pack(s, accept(s))
-  takeoff(s)
-  advanceTo(s, 9)
-  assert.equal(s.vehicle.flight!.mode, 'safeReturn')
-  route(s, 'sightsee')
-  advanceTo(s, 45)
-  assert.equal(s.vehicle.flight!.mode, 'sightseeing')
-  const normal = structuredClone(s),
-    q = quoteReturn(s)!
-  route(s, 'skipReturn')
-  route(normal, 'returnNormally')
-  advanceTo(normal, q.arrivalAt)
-  assert.equal(s.vehicle.phase, 'warehouse')
-  assert.equal(normal.vehicle.phase, 'warehouse')
-  assert.equal(s.now, normal.now)
-  assert.deepEqual(s.offers, normal.offers)
-  assert.deepEqual(s.receipts, normal.receipts)
-})
-test('T15 T35 exact 360 boundary and skipped time captured in result', () => {
-  const s = run()
-  advanceTo(s, 345)
-  pack(s, accept(s))
-  takeoff(s)
-  // Reach the empty-cargo transition for the current order, evading an attack if needed.
-  while (s.now < 359.8 && s.vehicle.flight?.mode === 'delivery')
-    advanceTo(s, s.now + 0.05)
-  assert.equal(s.vehicle.flight?.mode, 'safeReturn')
-  const q = quoteReturn(s)!
-  assert.ok(q.arrivalAt >= 360)
-  route(s, 'skipReturn')
-  assert.equal(s.result!.returnSkips.length, 1)
-  assert.equal(s.result!.returnSkips[0].reachedWarehouse, false)
-  assert.equal(s.now, 360)
-})
-test('T14 a playable collision stops forward progress, pauses attacks, and re-arms once after clearance', () => {
+
+test('T14 a playable tower collision freezes for 0.4 seconds, rebounds and rearms after 0.5 seconds clear', () => {
   const s = run('small')
-  // Wait for the fixed 11th destination on the terminal, without test-only state setters.
-  let id: string | undefined
-  while (!id && s.now < 100) {
-    const i = s.offers.findIndex((o) => o?.houseId === '11')
-    if (i >= 0) id = accept(s, i as 0 | 1 | 2)
-    else advanceTo(s, Math.min(...s.offers.map((o) => o!.expiresAt)))
-  }
-  assert.ok(id)
-  pack(s, id)
-  takeoff(s)
-  cmd(s, { type: 'setEvasion', payload: { lateral: -1, vertical: 0 } })
-  const departure = s.now
-  while (!s.accidents.length && s.now < departure + 12)
-    advanceTo(s, s.now + 0.01)
+  pack(s, accept(s))
+  plot(s, [DEPOT, { x: 0, z: -210 }, roof(ORDER_HOUSES[0])])
+  depart(s)
+  const obstacle = OBSTACLES.find(o => o.x === 0)!
+  const hitAt = 2 + (DEPOT.z - obstacle.z - 7.25) / s.rental.forwardSpeed
+  advanceTo(s, hitAt + 0.01)
   assert.equal(s.accidents.length, 1)
+  assert.deepEqual(s.accidents[0].obstacleIds, [obstacle.id])
+  near(s.accidents[0].at, hitAt)
   assert.equal(s.attacks.eligibleSec, 0)
-  const hit = s.accidents[0],
-    d = s.vehicle.flight!.distance
-  assert.deepEqual(hit.obstacleIds, ['O02'])
-  advanceTo(s, hit.at + 0.399)
-  assert.equal(s.vehicle.flight!.distance, d)
+  const d = s.vehicle.flight!.distance
+  advanceTo(s, hitAt + 0.399)
+  near(s.vehicle.flight!.distance, d)
   assert.equal(s.collision.armed, false)
-  advanceTo(s, hit.at + 0.899)
+  advanceTo(s, hitAt + 0.899)
   assert.equal(s.collision.armed, false)
-  advanceTo(s, hit.at + 0.9)
+  advanceTo(s, hitAt + 0.901)
   assert.equal(s.collision.armed, true)
   assert.equal(s.accidents.length, 1)
+  assert.ok(s.vehicle.forward.z > 0.99)
 })
-test('T17 T18 penalties, time bonuses, 370 point worked example and final clamp', () => {
+
+test('T14 repeated roof contact during recovery clearance blocks descent without charging or freezing again', () => {
+  const s = run('large')
+  const tower = OBSTACLES.find(o => o.x === 0)!
+  pack(s, accept(s, 1))
+  plot(s, [DEPOT, { x: 0, z: -210 }, roof(s.route.stops[0].houseId)])
+  depart(s)
+  control(s, 0, 1)
+  advanceTo(s, 8)
+  control(s, 0, -1)
+  advanceTo(s, 8.6)
+  control(s)
+  advanceTo(s, 13.5)
+  control(s, 0, -1)
+  advanceTo(s, 14.41)
+  assert.equal(s.thefts.length, 0)
+  near(s.accidents[0].at, 14)
+  assert.equal(s.accidents.length, 1)
+  assert.equal(s.collision.recoveringUntil, null)
+  const afterFreeze = s.vehicle.position
+  control(s, 0.1, -1)
+  for (let i = 1; i <= 160; i++) {
+    advanceTo(s, 14.41 + i / 100)
+    assert.ok(clearance(s.vehicle.position, tower) >= -1e-7, 'swept hull enters tower at ' + s.now)
+    assert.equal(s.collision.recoveringUntil, null)
+    assert.equal(s.accidents.length, 1)
+  }
+  assert.ok(s.vehicle.position.z < afterFreeze.z - 12)
+  assert.ok(s.vehicle.forward.x > 0.1)
+  advanceTo(s, 17)
+  assert.equal(s.collision.armed, true)
+})
+
+test('Bounds keep the sleigh in town and the stick can turn it back into play', () => {
+  const s = straight('small', 1)
+  s.vehicle.position = { x: 239, y: 23.9, z: 0 }
+  s.vehicle.forward = { x: 1, y: 0, z: 0 }
+  control(s, 0, 1)
+  advanceTo(s, s.now + 1)
+  assert.deepEqual(s.vehicle.position, { x: 240, y: 24, z: 0 })
+  control(s, 1)
+  advanceTo(s, s.now + 2)
+  assert.ok(s.vehicle.position.x < 230)
+  near(s.vehicle.position.y, 24)
+  control(s, 0, -1)
+  advanceTo(s, s.now + 8)
+  near(s.vehicle.position.y, 9.5)
+})
+
+test('T33 T34 fixed frontal threats lock the oldest package and attempt theft once; turning or altitude avoids them', () => {
+  for (const action of ['none', 'right', 'left', 'up', 'down'] as const) {
+    const s = run('large')
+    const younger = accept(s, 2), older = accept(s, 1)
+    pack(s, younger)
+    pack(s, older)
+    plot(s)
+    depart(s)
+    advanceTo(s, 8)
+    const a = s.attacks.current!
+    assert.equal(a.targetOrderId, older) // same pickup time, smaller n wins
+    assert.equal(a.direction, 'front')
+    assert.deepEqual(a.fromForward, s.vehicle.forward)
+    near(a.impact.x, s.vehicle.position.x + 2 * s.rental.forwardSpeed * a.fromForward.x)
+    near(a.impact.z, s.vehicle.position.z + 2 * s.rental.forwardSpeed * a.fromForward.z)
+    assert.ok(onAttackCourse(s, a))
+    const fixed = structuredClone(a.impact)
+    const atWarning = { ...s.vehicle.position }
+    cmd(s, { type: 'pause' })
+    advanceTo(s, 50)
+    assert.deepEqual(s.vehicle.position, atWarning)
+    assert.equal(s.now, 8)
+    cmd(s, { type: 'resume' })
+    control(s, Number(action === 'right') - Number(action === 'left'), Number(action === 'up') - Number(action === 'down'))
+    advanceTo(s, 9.5)
+    assert.equal(a.phase, 'lunge')
+    assert.deepEqual(a.impact, fixed)
+    advanceTo(s, 10)
+    assert.equal(a.theftAttempted, true)
+    assert.equal(s.thefts.length, Number(action === 'none'))
+    advanceTo(s, 11)
+    assert.equal(s.thefts.length, Number(action === 'none'))
+    assert.equal(s.orders[younger].phase, 'carrying')
+  }
+})
+
+test('T16 T35 T36 sightseeing returns immediately from its real position, normal and skip agree', () => {
+  const s = straight()
+  advanceTo(s, 8)
+  route(s, 'sightsee')
+  advanceTo(s, 65)
+  assert.equal(s.vehicle.flight!.mode, 'sightseeing')
+  const at = { ...s.vehicle.position }
+  const normal = structuredClone(s)
+  const q = quoteReturn(s)!
+  route(normal, 'returnNormally')
+  assert.deepEqual(normal.vehicle.position, at)
+  near(quoteReturn(normal)!.durationSec, q.durationSec)
+  route(s, 'skipReturn')
+  advanceTo(normal, q.arrivalAt)
+  assert.equal(normal.vehicle.phase, 'warehouse')
+  assert.equal(s.vehicle.phase, 'warehouse')
+  assert.deepEqual(normal.offers, s.offers)
+  assert.deepEqual(normal.receipts, s.receipts)
+  near(s.now, normal.now)
+  assert.equal(s.accidents.length, 0)
+})
+
+test('T15 T35 at the 360-second boundary timeout precedes delivery and paid return skip', () => {
+  for (const early of [0.001, 0]) {
+    const s = run()
+    advanceTo(s, 357.8)
+    const id = accept(s)
+    pack(s, id)
+    plot(s)
+    depart(s)
+    const h = HOUSE_BY_ID.get(s.orders[id].houseId)!
+    s.vehicle.forward = { x: 1, y: 0, z: 0 }
+    s.vehicle.position = { x: h.x - 6 - (360 - early - s.now) * s.rental.forwardSpeed, y: 12, z: h.z }
+    advanceTo(s, 360 - early)
+    if (early) {
+      assert.ok(quoteReturn(s)!.arrivalAt > 360)
+      route(s, 'skipReturn')
+      assert.equal(s.result!.returnSkips[0].reachedWarehouse, false)
+      near(s.result!.returnSkips[0].skippedSec, early)
+    }
+    assert.equal(s.phase, 'finished')
+    assert.equal(s.receipts.length, Number(early > 0))
+    assert.equal(s.now, 360)
+  }
+})
+
+test('T15 T16 a delivery pose and time are independent of frame intervals, including its opening approach', () => {
+  const replay = (hz: number) => {
+    const s = straight('small')
+    let pose
+    for (let i = 1; i <= 12 * hz; i++) {
+      const delivery = advanceTo(s, 2 + i / hz).effects.find(e => e.type === 'delivered')
+      if (delivery) pose = delivery.vehiclePose
+    }
+    return { s, pose: pose! }
+  }
+  const fast = replay(144), slow = replay(7)
+  assert.deepEqual(fast.s.receipts, slow.s.receipts)
+  near(fast.pose.position.x, slow.pose.position.x)
+  near(fast.pose.position.z, slow.pose.position.z)
+  assert.notDeepEqual(fast.pose.position, fast.s.vehicle.position)
+})
+
+test('T17 T18 historical penalties, time bonuses and final score clamp', () => {
   const s = run()
-  for (let n = 0; n < 6; n++)
-    s.receipts.push({
-      runId: 'test',
-      orderId: 'o' + n,
-      parcelId: 'p' + n,
-      houseId: '01',
-      pickedUpAt: 0,
-      deliveredAt: 20,
-      elapsedSec: 20,
-      basePoints: 100,
-      speedPoints: 40,
-    })
-  for (let n = 0; n < 2; n++)
-    s.accidents.push({
-      accidentId: 'a' + n,
-      at: n,
-      obstacleIds: ['O01'],
-      penalty: 30,
-    })
-  s.thefts.push({
-    runId: 'test',
-    theftId: 't',
-    attackId: 'a',
-    orderId: 'lost',
-    parcelId: 'lost',
-    at: 20,
-    penalty: 250,
-  })
+  for (let n = 0; n < 6; n++) s.receipts.push({runId: 'test', orderId: 'o' + n, parcelId: 'p' + n,
+    houseId: ORDER_HOUSES[0], pickedUpAt: 0, deliveredAt: 20, elapsedSec: 20, basePoints: 100, speedPoints: 40 })
+  for (let n = 0; n < 2; n++) s.accidents.push({accidentId: 'a' + n, at: n, obstacleIds: ['O01'], penalty: 30})
+  s.thefts.push({runId: 'test', theftId: 't', attackId: 'a', orderId: 'lost', parcelId: 'lost', at: 20, penalty: 250})
   cmd(s, { type: 'retire' })
   assert.equal(s.result!.finalScore, 370)
   assert.equal(s.result!.quotaShortfall, 2)
 })
-test('T03 T30 all rentals deliver to all twelve houses and can achieve quota', () => {
+
+test('T03 T30 manual steering can reach quota with each rental and emits the quota effect once', () => {
   for (const rental of ['small', 'medium', 'large'] as const) {
-    const seen = new Set<string>()
-    for (const h of Array.from({ length: 12 }, (_, i) =>
-      String(i + 1).padStart(2, '0'),
-    )) {
-      const s = run(rental)
-      let i = s.offers.findIndex((o) => o!.houseId === h)
-      while (i < 0) {
-        advanceTo(s, Math.min(...s.offers.map((o) => o!.expiresAt)))
-        i = s.offers.findIndex((o) => o!.houseId === h)
-      }
-      pack(s, accept(s, i as 0 | 1 | 2))
-      takeoff(s)
-      let last = '',
-        quota = 0
-      while (
-        s.vehicle.phase === 'flying' &&
-        s.vehicle.flight?.mode === 'delivery' &&
-        s.now < 200
-      ) {
-        const a = s.attacks.current
-        if (a && a.attackId !== last) {
-          cmd(s, {
-            type: 'setEvasion',
-            payload: {
-              lateral: 0,
-              vertical: a.dangerCenter.vertical > 0 ? -1 : 1,
-            },
-          })
-          last = a.attackId
-        }
-        quota += advanceTo(s, s.now + 0.2).effects.filter(
-          (e) => e.type === 'quotaReached',
-        ).length
-      }
-      assert.equal(quota, 0)
-      assert.equal(s.receipts.length, 1, rental + ' ' + h)
-      seen.add(h)
-    }
-    assert.equal(seen.size, 12)
+    const result = shift(rental, 1, false)
+    assert.ok(result.delivered >= 8, JSON.stringify(result))
+    assert.equal(result.quotaEvents, 1)
   }
-  const s = run('small')
-  let quota = 0
-  while (s.receipts.length < 9 && s.now < 330) {
-    pack(s, accept(s))
-    takeoff(s)
-    let last = ''
-    while (s.vehicle.flight?.mode === 'delivery') {
-      const a = s.attacks.current
-      if (a && a.attackId !== last) {
-        cmd(s, {
-          type: 'setEvasion',
-          payload: {
-            lateral: 0,
-            vertical: a.dangerCenter.vertical > 0 ? -1 : 1,
-          },
-        })
-        last = a.attackId
-      }
-      quota += advanceTo(s, s.now + 0.15).effects.filter(
-        (e) => e.type === 'quotaReached',
-      ).length
-    }
-    route(s, 'skipReturn')
-  }
-  assert.equal(s.receipts.length, 9)
-  assert.equal(quota, 1)
-  cmd(s, { type: 'retire' })
-  assert.equal(s.result!.quotaPenalty, 0)
-})
-test('T35 T36 returning at the sightseeing entrance cancels a turn without starting another lap', () => {
-  const s = run()
-  pack(s, accept(s))
-  takeoff(s)
-  advanceTo(s, 9)
-  route(s, 'sightsee')
-  while (!s.vehicle.flight?.turning?.nextLeg.pathId.startsWith('W>V1'))
-    advanceTo(s, s.now + 0.1)
-  const at = s.now,
-    q = quoteReturn(s)!
-  assert.ok(Math.abs(q.arrivalAt - at - 1) < 1e-8)
-  route(s, 'skipReturn')
-  assert.equal(s.vehicle.phase, 'warehouse')
-  assert.ok(Math.abs(s.now - at - 1) < 1e-8)
-})
-test('T33 T34 five warnings advance once per scheduled attack, only this sortie determines the empty notice', () => {
-  const s = run('large')
-  const observed: string[] = []
-  // Send the oldest package to a remote destination; each new sortie retains the direction index.
-  for (let n = 0; n < 5; n++) {
-    let i = s.offers.findIndex(
-      (o) => o!.houseId === '02' || o!.houseId === '05' || o!.houseId === '09',
-    )
-    while (i < 0) {
-      advanceTo(s, Math.min(...s.offers.map((o) => o!.expiresAt)))
-      i = s.offers.findIndex(
-        (o) =>
-          o!.houseId === '02' || o!.houseId === '05' || o!.houseId === '09',
-      )
-    }
-    pack(s, accept(s, i as 0 | 1 | 2))
-    takeoff(s)
-    const result = advanceTo(s, s.now + 8)
-    for (const e of result.effects)
-      if (e.type === 'attackWarning') observed.push(e.attack.direction)
-    const empty = result.effects.find((e) => e.type === 'cargoEmpty')
-    assert.ok(
-      empty?.type === 'cargoEmpty' &&
-        !empty.deliveredAll &&
-        empty.stolenCount === 1,
-    )
-    route(s, 'skipReturn')
-  }
-  assert.deepEqual(observed, ['left', 'right', 'front', 'back', 'above'])
-  const i = s.offers.findIndex((o) => o!.houseId === '03')
-  if (i < 0)
-    while (!s.offers.some((o) => o!.houseId === '03'))
-      advanceTo(s, Math.min(...s.offers.map((o) => o!.expiresAt)))
-  pack(
-    s,
-    accept(s, s.offers.findIndex((o) => o!.houseId === '03') as 0 | 1 | 2),
-  )
-  takeoff(s)
-  advanceTo(s, s.now + 6)
-  cmd(s, { type: 'setEvasion', payload: { lateral: 0, vertical: 1 } })
-  const e = advanceTo(s, s.now + 4).effects.find((e) => e.type === 'cargoEmpty')
-  assert.ok(e?.type === 'cargoEmpty' && e.deliveredAll && e.stolenCount === 0)
-  assert.equal(s.thefts.length, 5)
-})
-test('T15 T16 terminal-time precedence and deterministic short display intervals', () => {
-  function replay(frames: number) {
-    const s = run()
-    pack(s, accept(s))
-    takeoff(s)
-    const initial = s.now
-    for (let i = 1; i <= Math.ceil(15 * frames); i++)
-      advanceTo(s, initial + i / frames)
-    return s
-  }
-  const fast = replay(144),
-    slow = replay(7)
-  assert.deepEqual(fast.receipts, slow.receipts)
-  assert.equal(fast.now, slow.now)
-  assert.deepEqual(fast.vehicle.position, slow.vehicle.position)
-  for (const elapsed of [0.001, 0]) {
-    const s = run()
-    pack(s, accept(s))
-    takeoff(s)
-    const p = getPath('W', '03'),
-      f = s.vehicle.flight!
-    s.now = 359.9
-    f.distance = p.length - 6 - (0.1 - elapsed) * s.rental.forwardSpeed
-    s.vehicle.position = samplePath(p, f.distance).position
-    advanceTo(s, 360.2)
-    assert.equal(s.phase, 'finished')
-    assert.equal(s.receipts.length, elapsed ? 1 : 0)
-  }
-})
-test('T04 T05 retained identities survive expiry and duplicate commands are idempotent across two offer cycles', () => {
-  const s = run('large'),
-    seen = new Map<number, string>()
-  const houses = [
-    '03',
-    '01',
-    '02',
-    '04',
-    '05',
-    '06',
-    '07',
-    '08',
-    '09',
-    '10',
-    '11',
-    '12',
-  ]
-  const first = s.offers[0]!
-  const c = {
-    id: 'held',
-    runId: 'test',
-    at: 7.999,
-    type: 'acceptOffer' as const,
-    payload: { slotIndex: 0 as const, orderId: first.orderId },
-  }
-  applyCommand(s, c)
-  const next = s.nextOrderIndex
-  applyCommand(s, c)
-  assert.equal(next, s.nextOrderIndex)
-  while (s.nextOrderIndex < 30) {
-    for (const offer of s.offers)
-      if (offer) {
-        assert.equal(offer.houseId, houses[offer.n % 12])
-        assert.ok(
-          Math.abs(offer.expiresAt - offer.openedAt - (8 + 2 * (offer.n % 3))) <
-            1e-9,
-        )
-        const old = seen.get(offer.n)
-        if (old) assert.equal(old, offer.orderId)
-        seen.set(offer.n, offer.orderId)
-      }
-    advanceTo(s, Math.min(...s.offers.map((o) => o!.expiresAt)))
-  }
-  assert.equal(s.orders[first.orderId].phase, 'awaitingPickup')
-})
-test('T07 T09 T31 duplicate destinations group, all parcels count separately, route changes preserve pickup clocks', () => {
-  const s = run('large'),
-    first = accept(s)
-  pack(s, first)
-  while (!s.offers.some((o) => o!.houseId === '03'))
-    advanceTo(s, Math.min(...s.offers.map((o) => o!.expiresAt)))
-  const i = s.offers.findIndex((o) => o!.houseId === '03') as 0 | 1 | 2,
-    second = accept(s, i)
-  pack(s, second)
-  assert.equal(s.route.stops.length, 1)
-  assert.deepEqual(s.route.stops[0].orderIds, [first, second])
-  const third = accept(s, i === 0 ? 1 : 0)
-  pack(s, third)
-  const original = s.route.stops.map((h) => h.houseId),
-    v = s.route.version
-  cmd(s, {
-    type: 'setRouteOrder',
-    payload: { houseIds: [original[0], original[0]], routeVersion: v },
-  })
-  assert.equal(s.route.version, v)
-  cmd(s, {
-    type: 'setRouteOrder',
-    payload: { houseIds: [...original].reverse(), routeVersion: v },
-  })
-  assert.equal(s.route.stops[1].houseId, '03')
-  cmd(s, {
-    type: 'setRouteOrder',
-    payload: { houseIds: original, routeVersion: s.route.version },
-  })
-  takeoff(s)
-  const start = s.now
-  advanceTo(s, start + 6)
-  cmd(s, { type: 'setEvasion', payload: { lateral: 0, vertical: 1 } })
-  advanceTo(s, start + 10)
-  assert.deepEqual(
-    s.receipts.map((r) => r.orderId),
-    [first, second],
-  )
-  assert.equal(s.receipts[0].pickedUpAt, 0)
-  assert.ok(s.receipts[1].pickedUpAt > 0)
 })
 
-test('配達した瞬間のそりの位置は、次の画面を描くまでに進んでも変わらない', () => {
-  const s = run('small')
-  pack(s, accept(s))
-  takeoff(s)
-  const event = advanceTo(s, 20).effects.find((e) => e.type === 'delivered')
-  assert.ok(event?.type === 'delivered')
-  assert.ok(event.vehiclePose)
-  const other = run('small')
-  pack(other, accept(other))
-  takeoff(other)
-  advanceTo(other, event.receipt.deliveredAt)
-  assert.deepEqual(event.vehiclePose.position, other.vehicle.position)
-  assert.notDeepEqual(event.vehiclePose.position, s.vehicle.position)
+test('Warning cadence on an unobstructed flight counts 6, 8 and 5 seconds between completed attacks', () => {
+  const s = run('large')
+  pack(s, accept(s, 1))
+  plot(s, [DEPOT, { x: 210, z: 190 }, roof(s.route.stops[0].houseId)])
+  depart(s)
+  for (const elapsed of [6, 17, 25]) {
+    advanceTo(s, 2 + elapsed)
+    const a = s.attacks.current!
+    assert.equal(a.direction, 'front')
+    near(a.warnedAt, 2 + elapsed)
+    control(s, 0, a.impact.y <= 12 ? 1 : -1)
+    advanceTo(s, a.warnedAt + 1)
+    control(s)
+  }
+  advanceTo(s, 30)
+  assert.equal(s.thefts.length, 0)
+})
+
+test('Each rental can fly from the depot to every address with a player-drawn route and stick input', () => {
+  const failures = []
+  for (const rental of ['small', 'medium', 'large'] as const) {
+    for (const h of HOUSES) {
+      const s = run(rental)
+      s.offers[0] = { ...s.offers[0]!, houseId: h.id }
+      pack(s, accept(s))
+      plot(s, plotStops(s, false))
+      depart(s)
+      pilotToRoof(s)
+      if (s.receipts[0]?.houseId !== h.id) failures.push({ rental, id: h.id, phase: s.orders['test:0'].phase })
+    }
+  }
+  assert.deepEqual(failures, [])
+})
+
+test('T33 T34 the empty notice counts just this sortie and never redirects an attack whose target was delivered', () => {
+  const s = run('large')
+  pack(s, accept(s, 1))
+  plot(s)
+  depart(s)
+  const lost = advanceTo(s, s.now + 8).effects
+  assert.ok(lost.some(e => e.type === 'cargoEmpty' && !e.deliveredAll && e.stolenCount === 1))
+  route(s, 'skipReturn')
+  const first = accept(s), second = accept(s, 1)
+  pack(s, first)
+  advanceTo(s, s.now + 0.1)
+  pack(s, second)
+  // The warning locks the oldest parcel. Fly away, then re-enter its roof just before the strike.
+  const firstHouse = HOUSE_BY_ID.get(s.orders[first].houseId)!
+  const secondHouse = HOUSE_BY_ID.get(s.orders[second].houseId)!
+  plot(s, [DEPOT, { x: 160, z: DEPOT.z }, roof(firstHouse.id), roof(secondHouse.id)])
+  depart(s)
+  advanceTo(s, s.now + 6)
+  const attack = s.attacks.current!
+  assert.equal(attack.targetOrderId, first)
+  advanceTo(s, attack.strikeAt - 0.01)
+  s.vehicle.position = { x: firstHouse.x, y: 12, z: firstHouse.z }
+  advanceTo(s, attack.strikeAt - 0.005)
+  assert.equal(s.orders[first].phase, 'delivered')
+  s.vehicle.position = attack.impact
+  advanceTo(s, attack.strikeAt)
+  assert.equal(attack.theftAttempted, true)
+  assert.equal(s.orders[second].phase, 'carrying')
+  assert.equal(s.thefts.length, 1)
+  s.vehicle.position = { x: secondHouse.x, y: 12, z: secondHouse.z }
+  const events = advanceTo(s, s.now + 0.1).effects
+  assert.ok(events.some(e => e.type === 'cargoEmpty' && e.deliveredAll && e.stolenCount === 0))
 })

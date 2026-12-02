@@ -2,22 +2,24 @@ import {
   clearance,
   DEPOT,
   GIFTS,
-  getPath,
-  HOUSES,
-  lerp,
+  HOUSE_BY_ID,
   LOOP,
+  TOWN_LIMIT,
+  getPath,
+  lerp,
   OBSTACLES,
   ORDER_HOUSES,
   RENTALS,
   samplePath,
 } from '../content/town'
+import { DANGER_RADIUS, RULES_VERSION, SCENARIO_ID, THEFT_PENALTY } from './rules'
 import { roofEntry, sweepContacts } from './geometry'
+import { distance, fly, heading, passedWaypoint, safeWaypoints, snappedTrace } from './manual-flight'
 import type {
-  AttackDirection,
+  Attack,
   Command,
   Effect,
   Flight,
-  FlightPath,
   Offset,
   Order,
   PackageLabel,
@@ -25,6 +27,7 @@ import type {
   ReturnQuote,
   RunState,
   Transition,
+  Theft,
   Vec3,
 } from './types'
 const ZERO: Offset = { lateral: 0, vertical: 0 },
@@ -33,10 +36,6 @@ const clean = (n: number) => Math.round(n * 1e10) / 1e10
 const validTime = (n: number) => Number.isFinite(n) && n >= 0
 const carried = (s: RunState) =>
   Object.values(s.orders).filter((o) => o.phase === 'carrying')
-const pathFor = (f: Flight) => {
-  const [a, b] = f.leg.pathId.split('>')
-  return getPath(a, b)
-}
 const stopIds = (s: RunState) => s.route.stops.map((x) => x.houseId)
 const active = (s: RunState) => s.phase === 'active' && s.now < 360
 const resetCollision = () => ({
@@ -49,16 +48,17 @@ export function createReadyState(): RunState {
   return {
     phase: 'ready',
     runId: null,
-    rulesVersion: 'santa-autopilot-v1',
-    scenarioId: 'christmas-flight-v1',
+    rulesVersion: RULES_VERSION,
+    scenarioId: SCENARIO_ID,
     now: 0,
     rental: RENTALS.medium,
     nextOrderIndex: 0,
+    nextHouseIndex: 0,
     offers: [null, null, null],
     orders: {},
     parcels: {},
     currentSortie: null,
-    route: { version: 0, stops: [], confirmed: false },
+    route: { version: 0, stops: [], trace: [], confirmed: false },
     vehicle: {
       phase: 'warehouse',
       completesAt: null,
@@ -67,7 +67,7 @@ export function createReadyState(): RunState {
       flight: null,
     },
     collision: resetCollision(),
-    attacks: { current: null, nextIndex: 0, eligibleSec: 0 },
+    attacks: { current: null, nextIndex: 0, sortieCount: 0, eligibleSec: 0 },
     receipts: [],
     accidents: [],
     thefts: [],
@@ -83,11 +83,12 @@ function refill(s: RunState) {
       s.offers[i] = {
         n,
         orderId: s.runId + ':' + n,
-        houseId: ORDER_HOUSES[n % 12],
-        gift: GIFTS[n % 12],
+        houseId: ORDER_HOUSES[s.nextHouseIndex],
+        gift: GIFTS[n % GIFTS.length],
         openedAt: s.now,
         expiresAt: clean(s.now + 8 + 2 * (n % 3)),
       }
+      s.nextHouseIndex = (s.nextHouseIndex + 1) % ORDER_HOUSES.length
     }
 }
 export function startRun(
@@ -124,7 +125,7 @@ export function makePickupChoices(o: Order): readonly PackageLabel[] {
       ...correct,
       packageId: o.orderId + ':display',
       orderId: o.orderId + ':sample',
-      houseId: ORDER_HOUSES[(o.n + 1) % 12],
+      houseId: ORDER_HOUSES[(ORDER_HOUSES.indexOf(o.houseId) + 1) % ORDER_HOUSES.length],
     }
   return o.n % 2 ? [display, correct] : [correct, display]
 }
@@ -143,6 +144,7 @@ function routeValid(s: RunState) {
   const packed = carried(s),
     ids = s.route.stops.flatMap((h) => h.orderIds)
   return (
+    s.route.trace.length > 1 &&
     !!ids.length &&
     new Set(stopIds(s)).size === s.route.stops.length &&
     ids.length === packed.length &&
@@ -161,10 +163,14 @@ function routeValid(s: RunState) {
     )
   )
 }
+export function hasOrderSpace(s: RunState) {
+  return Object.values(s.orders).filter(o => o.phase === 'carrying' || o.phase === 'awaitingPickup').length < s.rental.capacity
+}
+const theftTotal = (s: RunState) => s.thefts.reduce((sum, theft) => sum + theft.penalty, 0)
 export const liveScore = (s: RunState) =>
   s.receipts.reduce((v, r) => v + 100 + r.speedPoints, 0) -
   30 * s.accidents.length -
-  250 * s.thefts.length
+  theftTotal(s)
 function finish(s: RunState, reason: 'retired' | 'timeout', effects: Effect[]) {
   if (s.result) return
   for (const o of Object.values(s.orders))
@@ -188,7 +194,7 @@ function finish(s: RunState, reason: 'retired' | 'timeout', effects: Effect[]) {
     accidents: [...s.accidents],
     accidentPenalty: s.accidents.length * 30,
     thefts: [...s.thefts],
-    theftPenalty: s.thefts.length * 250,
+    theftPenalty: theftTotal(s),
     quotaShortfall,
     quotaPenalty,
     evaluationTotal,
@@ -202,30 +208,28 @@ function finish(s: RunState, reason: 'retired' | 'timeout', effects: Effect[]) {
   s.attacks.current = null
   effects.push({ type: 'finished', result: s.result })
 }
-function beginCenter(
-  s: RunState,
-  f: Flight,
-  duration: number,
-  reason: 'accident' | 'terminal' | 'empty',
-) {
-  f.centering = {
-    startedAt: s.now,
-    endsAt: clean(s.now + duration),
-    from: { ...f.offset },
-    reason,
-  }
-  f.input = ZERO
+function syncTarget(s: RunState) {
+  const f = s.vehicle.flight
+  if (!f || f.mode !== 'delivery') return
+  const previous = f.leg.targetHouseId
+  const target = s.route.stops[0]?.houseId ?? null
+  if (previous === target) return
+  // Skip every cleared stop and its approach, including a later stop lost before this one.
+  const targetIndex = target ? s.route.trace.findIndex(p => p.houseId === target) : s.route.trace.length
+  for (let i = f.waypointIndex; i < targetIndex; i++)
+    if (s.route.trace[i].houseId) f.waypointIndex = i + 1
+  f.leg = { pathId: 'manual', targetHouseId: target }
 }
 function empty(s: RunState, e: Effect[]) {
   const f = s.vehicle.flight
   if (!f || f.mode !== 'delivery' || carried(s).length) return
   f.mode = 'safeReturn'
   f.input = ZERO
+  f.safeWaypoints = safeWaypoints(s.vehicle.position, DEPOT)
+  f.leg = { pathId: 'return', targetHouseId: null }
   s.route.version++
   s.attacks.current = null
   s.attacks.eligibleSec = 0
-  if (!f.centering && (f.offset.lateral || f.offset.vertical))
-    beginCenter(s, f, 1, 'empty')
   const stolenCount = s.currentSortie!.parcelIds.filter(
     (id) => s.parcels[id].phase === 'stolen',
   ).length
@@ -273,97 +277,31 @@ function deliver(s: RunState, h: string, e: Effect[]) {
     })
     if (s.receipts.length === 8)
       e.push({ type: 'quotaReached', runId: s.runId! })
-    refreshRoute(s)
   }
+  refreshRoute(s)
+  syncTarget(s)
   empty(s, e)
 }
-function offsetAt(f: Flight, dt: number, at: number, input = f.input): Offset {
-  if (f.centering) {
-    const c = f.centering,
-      q = Math.max(
-        0,
-        Math.min(1, (c.endsAt - at) / (c.endsAt - c.startedAt || 1)),
-      )
-    return { lateral: c.from.lateral * q, vertical: c.from.vertical * q }
-  }
-  function axis(v: number, k: number, speed: number, limit: number) {
-    if (!k) return Math.sign(v) * Math.max(0, Math.abs(v) - dt * speed)
-    return Math.min(limit, Math.max(-limit, v + k * dt * speed))
-  }
-  return {
-    lateral: axis(f.offset.lateral, input.lateral, 4, 4),
-    vertical: axis(f.offset.vertical, input.vertical, 2.5, 2),
-  }
+function projected(s: RunState, seconds: number): Vec3 {
+  const { position, forward } = s.vehicle
+  const travel = s.rental.forwardSpeed * Math.max(0, seconds)
+  return { x: position.x + travel * forward.x, y: position.y, z: position.z + travel * forward.z }
 }
-function position(p: FlightPath, d: number, o: Offset) {
-  const pose = samplePath(p, d)
-  return {
-    ...pose.position,
-    x: pose.position.x + pose.right.x * o.lateral,
-    y: pose.position.y + o.vertical,
-    z: pose.position.z + pose.right.z * o.lateral,
-  }
-}
-const directions: AttackDirection[] = [
-  'left',
-  'right',
-  'front',
-  'back',
-  'above',
-]
-function permitted(s: RunState, f: Flight, p: FlightPath) {
-  if (
-    f.mode !== 'delivery' ||
-    f.turning ||
-    f.centering ||
-    !s.collision.armed ||
-    p.length - f.distance <= s.rental.forwardSpeed + EPS
-  )
-    return false
-  const house = HOUSES.find((h) => h.id === f.leg.targetHouseId)
-  return (
-    !house || roofEntry(s.vehicle.position, s.vehicle.position, house) === null
-  )
+export function onAttackCourse(s: RunState, attack: Readonly<Attack>) {
+  return distance(projected(s, attack.strikeAt - s.now), attack.impact) <= DANGER_RADIUS + EPS
 }
 export function canScheduleAttack(s: RunState) {
-  const f = s.vehicle.flight
-  if (!f || s.attacks.current) return false
-  const p = pathFor(f),
-    speed = s.rental.forwardSpeed
-  if (!permitted(s, f, p) || p.length - f.distance <= speed * 3 + EPS)
-    return false
-  const target = HOUSES.find((h) => h.id === f.leg.targetHouseId)
-  for (const input of [
-    { lateral: 1, vertical: 0 },
-    { lateral: -1, vertical: 0 },
-    { lateral: 0, vertical: 1 },
-    { lateral: 0, vertical: -1 },
-  ]) {
-    let last = s.vehicle.position,
-      ok = true
-    for (let i = 1; i <= 40; i++) {
-      const t = i / 20,
-        o = offsetAt(f, t, s.now + t, input),
-        next = position(p, f.distance + t * speed, o)
-      if (
-        sweepContacts(last, next, 0, 1).length ||
-        (target && roofEntry(last, next, target) !== null)
-      ) {
-        ok = false
-        break
-      }
-      last = next
-    }
-    const o = offsetAt(f, 2, s.now + 2, input)
-    if (
-      ok &&
-      Math.hypot(o.lateral - f.offset.lateral, o.vertical - f.offset.vertical) >
-        1.4
-    )
-      return true
-  }
-  return false
+  if (s.vehicle.flight?.mode !== 'delivery' || !s.collision.armed || s.attacks.current) return false
+  const impact = projected(s, 2)
+  if (Math.max(Math.abs(impact.x), Math.abs(impact.z)) > TOWN_LIMIT) return false
+  // Avoid warning through a tower or just before completing the current delivery.
+  const from = s.vehicle.position
+  const target = HOUSE_BY_ID.get(s.vehicle.flight.leg.targetHouseId!)
+  return !sweepContacts(from, impact, 0, 1).length &&
+    (!target || roofEntry(from, impact, target) === null)
 }
+const warningDelays = [6, 8, 5] as const
+const warningDelay = (s: RunState) => warningDelays[s.attacks.sortieCount % warningDelays.length]
 function attacks(s: RunState, e: Effect[]) {
   const f = s.vehicle.flight
   if (!f || f.mode !== 'delivery') return
@@ -383,33 +321,30 @@ function attacks(s: RunState, e: Effect[]) {
         o?.phase === 'carrying' &&
         p.orderId === o.orderId &&
         o.parcelId === p.parcelId &&
-        Math.hypot(
-          f.offset.lateral - a.dangerCenter.lateral,
-          f.offset.vertical - a.dangerCenter.vertical,
-        ) <=
-          1.4 + 1e-10
+        onAttackCourse(s, a)
       ) {
         p.phase = 'stolen'
         o.phase = 'stolen'
-        const theft = {
+        const theft: Theft = {
           theftId: a.attackId + ':theft',
           attackId: a.attackId,
           runId: s.runId!,
           orderId: o.orderId,
           parcelId: p.parcelId,
           at: s.now,
-          penalty: 250 as const,
+          penalty: THEFT_PENALTY,
         }
         s.thefts.push(theft)
         e.push({ type: 'stolen', theft })
         refreshRoute(s)
+        syncTarget(s)
         empty(s, e)
       }
     } else if (a.phase === 'telegraph' && s.now >= a.strikeAt - 0.5 - EPS)
       a.phase = 'lunge'
     return
   }
-  if (s.attacks.eligibleSec < 6 - EPS || !canScheduleAttack(s)) return
+  if (s.attacks.eligibleSec < warningDelay(s) - EPS || !canScheduleAttack(s)) return
   const target = carried(s).sort(
     (a, b) => a.pickedUpAt! - b.pickedUpAt! || a.n - b.n,
   )[0]
@@ -418,17 +353,19 @@ function attacks(s: RunState, e: Effect[]) {
   const attack = {
     attackId: s.runId + ':attack:' + n,
     n,
-    direction: directions[n % 5],
+    direction: 'front' as const,
     phase: 'telegraph' as const,
     targetOrderId: target.orderId,
     targetParcelId: target.parcelId!,
-    dangerCenter: { ...f.offset },
+    impact: projected(s, 2),
+    fromForward: { ...s.vehicle.forward },
     warnedAt: s.now,
     strikeAt: clean(s.now + 2),
     endsAt: clean(s.now + 3),
     theftAttempted: false,
   }
   s.attacks.current = attack
+  s.attacks.sortieCount++
   s.attacks.eligibleSec = 0
   e.push({ type: 'attackWarning', attack: { ...attack } })
 }
@@ -439,50 +376,20 @@ function land(s: RunState) {
   s.vehicle.position = DEPOT
   s.route.version++
 }
-function chooseLeg(s: RunState, node: string, endsAt = clean(s.now + 0.5)) {
-  const f = s.vehicle.flight!
-  if (f.pendingMode) {
-    f.mode = f.pendingMode
-    f.pendingMode = null
-  }
-  let target: string
-  if (f.mode === 'delivery') target = s.route.stops[0].houseId
-  else if (f.mode === 'safeReturn' && node === 'W') {
-    land(s)
-    return
-  } else if (
-    f.mode === 'sightseeing' &&
-    LOOP.includes(node as (typeof LOOP)[number])
-  )
-    target =
-      LOOP[(LOOP.indexOf(node as (typeof LOOP)[number]) + 1) % LOOP.length]
-  else target = 'W'
-  const p = getPath(node, target),
-    leg = {
-      pathId: p.pathId,
-      targetHouseId: f.mode === 'delivery' ? target : null,
-    }
-  f.leg = leg
-  f.distance = 0
-  f.input = ZERO
-  f.offset = ZERO
-  f.centering = null
-  f.turning = {
-    startedAt: s.now,
-    endsAt,
-    fromForward: s.vehicle.forward,
-    toForward: samplePath(p, 0).forward,
-    nextLeg: leg,
-  }
-  s.route.version++
+function sightseeingDestination(index: number) {
+  const node = LOOP[index]
+  if (node === 'W') return DEPOT
+  const path = getPath('W', node)
+  return samplePath(path, path.length).position
 }
 function safeMode(s: RunState, mode: 'safeReturn' | 'sightseeing') {
   const f = s.vehicle.flight
-  if (!f || f.mode === 'delivery' || (f.pendingMode ?? f.mode) === mode) return
-  f.pendingMode = mode
+  if (!f || f.mode === 'delivery' || f.mode === mode) return
+  f.mode = mode
+  f.sightseeingNextNode = 1
+  f.safeWaypoints = safeWaypoints(s.vehicle.position, mode === 'safeReturn' ? DEPOT : sightseeingDestination(1))
+  f.leg = { pathId: mode, targetHouseId: null }
   s.route.version++
-  if (f.turning || f.distance === 0)
-    chooseLeg(s, pathFor(f).fromNodeId, f.turning?.endsAt)
 }
 function vehicleEvent(s: RunState) {
   const v = s.vehicle
@@ -493,21 +400,20 @@ function vehicleEvent(s: RunState) {
     v.phase = 'warehouse'
     s.currentSortie = null
     s.route.confirmed = false
+    s.route.trace = []
   } else if (v.phase === 'boarding') {
-    const h = s.route.stops[0].houseId,
-      p = getPath('W', h)
+    const h = s.route.stops[0].houseId
     v.phase = 'flying'
     v.position = DEPOT
-    v.forward = samplePath(p, 0).forward
+    v.forward = heading(DEPOT, s.route.trace[1])
     v.flight = {
       mode: 'delivery',
-      pendingMode: null,
-      leg: { pathId: p.pathId, targetHouseId: h },
+      leg: { pathId: 'manual', targetHouseId: h },
       distance: 0,
       offset: ZERO,
       input: ZERO,
-      centering: null,
-      turning: null,
+      waypointIndex: 1,
+      safeWaypoints: [],
       sightseeingNextNode: 0,
     }
     s.currentSortie = {
@@ -518,151 +424,126 @@ function vehicleEvent(s: RunState) {
     s.route.version++
     s.collision = resetCollision()
     s.attacks.eligibleSec = 0
+    s.attacks.sortieCount = 0
   }
 }
-function interpolateDirection(a: Vec3, b: Vec3, t: number): Vec3 {
-  const angle = Math.atan2(a.x, a.z),
-    diff = Math.atan2(
-      Math.sin(Math.atan2(b.x, b.z) - angle),
-      Math.cos(Math.atan2(b.x, b.z) - angle),
-    )
-  return { x: Math.sin(angle + diff * t), y: 0, z: Math.cos(angle + diff * t) }
+function moveEmpty(s: RunState, f: Flight, to: number) {
+  const next = f.safeWaypoints[0]
+  const from = s.vehicle.position
+  const length = distance(from, next)
+  const speed = s.rental.forwardSpeed
+  const arrived = s.now + length / speed <= to + EPS
+  const dt = arrived ? length / speed : to - s.now
+  if (Math.hypot(next.x - from.x, next.z - from.z) > EPS)
+    s.vehicle.forward = heading(from, next)
+  s.vehicle.position = arrived ? next : lerp(from, next, speed * dt / length)
+  s.now = arrived ? Math.min(to, clean(s.now + dt)) : to
+  f.distance += dt * speed
+  if (s.now >= 360 || !arrived) return
+  f.safeWaypoints.shift()
+  if (f.safeWaypoints.length) return
+  if (f.mode === 'safeReturn') land(s)
+  else {
+    f.sightseeingNextNode = (f.sightseeingNextNode + 1) % LOOP.length
+    f.safeWaypoints = safeWaypoints(next, sightseeingDestination(f.sightseeingNextNode))
+  }
 }
-function move(s: RunState, f: Flight, to: number, e: Effect[]) {
-  const p = pathFor(f),
-    speed = s.rental.forwardSpeed,
-    from = s.now
-  if (f.turning) {
-    const t = f.turning
-    s.now = Math.min(to, t.endsAt)
-    s.vehicle.forward = interpolateDirection(
-      t.fromForward,
-      t.toForward,
-      (s.now - t.startedAt) / (t.endsAt - t.startedAt),
-    )
-    if (s.now >= t.endsAt - EPS && s.now < 360) f.turning = null
-    return
-  }
-  const recovery = f.centering?.reason === 'accident',
-    eligible = permitted(s, f, p) && !s.attacks.current
-  let end = Math.min(to, from + Math.max(0, p.length - f.distance) / speed)
-  if (recovery || f.distance >= p.length - EPS) end = to
-  if (f.centering) end = Math.min(end, f.centering.endsAt)
-  else if (f.mode === 'delivery' && s.collision.armed) {
-    const until = (p.length - f.distance) / speed - 1
-    if (until > EPS) end = Math.min(end, from + until)
-    else
-      beginCenter(
-        s,
-        f,
-        Math.max(EPS, (p.length - f.distance) / speed),
-        'terminal',
-      )
-  }
-  if (s.collision.clearSince !== null)
-    end = Math.min(end, s.collision.clearSince + 0.5)
-  const attack = s.attacks.current
-  if (attack) {
-    const boundary =
-      attack.phase === 'telegraph'
-        ? attack.strikeAt - 0.5
-        : attack.phase === 'lunge'
-          ? attack.strikeAt
-          : attack.endsAt
-    end = Math.min(end, boundary)
-  } else if (eligible && s.attacks.eligibleSec < 6 - EPS)
-    end = Math.min(end, from + 6 - s.attacks.eligibleSec)
-  // Short, globally anchored chords bound the error on rounded path corners.
-  if (f.mode === 'delivery' || recovery)
-    end = Math.min(end, (Math.floor(from * 60 + 1e-7) + 1) / 60)
-  end = clean(end)
-  const predict = (time: number) => {
-    const dt = time - from,
-      d = Math.min(p.length, f.distance + (recovery ? 0 : dt * speed)),
-      offset = offsetAt(f, dt, time)
-    return { d, offset, pos: position(p, d, offset) }
-  }
-  const a = s.vehicle.position
-  let predicted = predict(end)
-  if (f.mode === 'delivery') {
-    // Resolve curved corner motion and axis limits with a sub-millimetre chord tolerance.
-    while (end - from > 1e-5) {
-      const middle = (end + from) / 2
-      const actual = predict(middle).pos
-      const lineMiddle = lerp(a, predicted.pos, 0.5)
-      if (
-        Math.hypot(
-          actual.x - lineMiddle.x,
-          actual.y - lineMiddle.y,
-          actual.z - lineMiddle.z,
-        ) < 0.00005
-      )
-        break
-      end = middle
-      predicted = predict(end)
-    }
-  }
-  const contacts =
-    f.mode === 'delivery' && s.collision.armed
-      ? sweepContacts(a, predicted.pos, from, end)
-      : []
-  const house =
-    f.mode === 'delivery' &&
-    carried(s).some((o) => o.houseId === f.leg.targetHouseId)
-      ? HOUSES.find((h) => h.id === f.leg.targetHouseId)
-      : undefined
-  const frac = house ? roofEntry(a, predicted.pos, house) : null
-  const roofAt = frac === null ? Infinity : from + (end - from) * frac
-  end = clean(Math.min(end, contacts[0]?.at ?? Infinity, roofAt))
-  const moved = predict(end)
-  if (eligible)
-    s.attacks.eligibleSec = Math.min(6, s.attacks.eligibleSec + end - from)
-  f.distance = moved.d
-  f.offset = moved.offset
-  s.vehicle.position = moved.pos
-  s.vehicle.forward = samplePath(p, f.distance).forward
-  s.now = end
-  if (end >= 360) return
-  if (f.centering && end >= f.centering.endsAt - EPS) {
-    f.offset = ZERO
-    f.centering = null
-    s.collision.recoveringUntil = null
-  }
-  if (contacts.length && contacts[0].at <= end + EPS) {
-    const obstacleIds = contacts
-      .filter((c) => c.at <= end + EPS)
-      .map((c) => c.obstacleId)
+
+function collide(s: RunState, f: Flight, contacts: ReturnType<typeof sweepContacts>, effects: Effect[]) {
+  const hit = contacts[0]
+  const simultaneous = contacts.filter(contact => contact.at <= hit.at + EPS)
+  const obstacleIds = simultaneous.map(contact => contact.obstacleId)
+  if (s.collision.armed) {
     const accident = {
       accidentId: s.runId + ':accident:' + s.accidents.length,
-      at: end,
-      obstacleIds,
-      penalty: 30 as const,
+      at: s.now, obstacleIds, penalty: 30 as const,
     }
     s.accidents.push(accident)
-    e.push({ type: 'accident', accident })
-    beginCenter(s, f, 0.4, 'accident')
-    s.collision = {
-      armed: false,
-      recoveringUntil: f.centering!.endsAt,
-      clearSince: null,
-      touchingIds: obstacleIds,
-    }
+    effects.push({ type: 'accident', accident })
+    s.collision.armed = false
+    s.collision.recoveringUntil = clean(s.now + 0.4)
+    f.input = ZERO
     s.attacks.current = null
     s.attacks.eligibleSec = 0
-  } else if (!s.collision.armed && !f.centering) {
-    if (OBSTACLES.every((o) => clearance(s.vehicle.position, o) >= 0.1 - EPS)) {
-      s.collision.clearSince ??= end
-      if (end >= s.collision.clearSince + 0.5 - EPS)
-        s.collision = resetCollision()
+  }
+  s.collision.clearSince = null
+  s.collision.touchingIds = obstacleIds
+  // Scoring is latched for the episode, but every physical contact still separates the hull.
+  for (const {normal: n} of simultaneous) {
+    const norm = Math.hypot(n.x, n.z)
+    const v = s.vehicle.forward
+    if (norm > EPS) {
+      const dot = (v.x * n.x + v.z * n.z) / norm
+      if (dot < 0) s.vehicle.forward = { x: v.x - 2 * dot * n.x / norm, y: 0, z: v.z - 2 * dot * n.z / norm }
+    }
+    const p = s.vehicle.position
+    s.vehicle.position = { x: p.x + n.x * 0.15, y: p.y + n.y * 0.15, z: p.z + n.z * 0.15 }
+  }
+}
+
+function guide(s: RunState, f: Flight) {
+  while (f.waypointIndex < s.route.trace.length) {
+    const index = f.waypointIndex
+    const point = s.route.trace[index]
+    if (point.houseId) {
+      if (s.route.stops.some(h => h.houseId === point.houseId)) break
+    } else if (!passedWaypoint(s.route.trace[index - 1], point, s.vehicle.position)) break
+    f.waypointIndex++
+  }
+}
+
+function move(s: RunState, f: Flight, to: number, effects: Effect[]) {
+  if (f.mode !== 'delivery') return moveEmpty(s, f, to)
+  if (s.collision.recoveringUntil !== null) {
+    s.now = Math.min(to, s.collision.recoveringUntil)
+    if (s.now >= s.collision.recoveringUntil - EPS && s.now < 360) {
+      s.collision.recoveringUntil = null
+      s.collision.clearSince = s.now
+    }
+    return
+  }
+  const from = s.now
+  // Exact circular arcs are sampled at up to 60 Hz for swept roof and obstacle tests.
+  let end = Math.min(to, (Math.floor(from * 60 + 1e-7) + 1) / 60)
+  if (s.collision.clearSince !== null) end = Math.min(end, s.collision.clearSince + 0.5)
+  const attack = s.attacks.current
+  const charging = !attack && s.collision.armed
+  if (attack) {
+    const boundary = attack.phase === 'telegraph' ? attack.strikeAt - 0.5
+      : attack.phase === 'lunge' ? attack.strikeAt : attack.endsAt
+    end = Math.min(end, boundary)
+  } else if (charging && s.attacks.eligibleSec < warningDelay(s) - EPS)
+    end = Math.min(end, from + warningDelay(s) - s.attacks.eligibleSec)
+  end = clean(end)
+  const a = s.vehicle.position
+  const predict = (at: number) => fly(a, s.vehicle.forward, f.input, s.rental.forwardSpeed, at - from)
+  const proposed = predict(end)
+  const contacts = sweepContacts(a, proposed.position, from, end)
+  const house = HOUSE_BY_ID.get(f.leg.targetHouseId!)
+  const fraction = house ? roofEntry(a, proposed.position, house) : null
+  const roofAt = fraction === null ? Infinity : from + (end - from) * fraction
+  const eventTime = clean(Math.min(end, contacts[0]?.at ?? Infinity, roofAt))
+  const moved = eventTime === end ? proposed : predict(eventTime)
+  f.distance += Math.hypot(moved.position.x - a.x, moved.position.z - a.z)
+  f.offset = { lateral: 4 * f.input.lateral, vertical: moved.position.y - DEPOT.y }
+  s.vehicle.position = moved.position
+  s.vehicle.forward = moved.forward
+  s.now = eventTime
+  if (s.now >= 360) return
+  if (charging) s.attacks.eligibleSec = Math.min(warningDelay(s), s.attacks.eligibleSec + eventTime - from)
+  if (contacts.length && contacts[0].at <= s.now + EPS)
+    collide(s, f, contacts, effects)
+  else if (!s.collision.armed) {
+    if (OBSTACLES.every(o => clearance(s.vehicle.position, o) >= 0.1 - EPS)) {
+      s.collision.clearSince ??= s.now
+      if (s.now >= s.collision.clearSince + 0.5 - EPS) s.collision = resetCollision()
     } else s.collision.clearSince = null
   }
-  if (house && roofAt <= end + EPS) deliver(s, house.id, e)
-  if (f.distance >= p.length - EPS && !f.centering) {
-    f.distance = p.length
-    chooseLeg(s, p.toNodeId)
-  }
-  attacks(s, e)
+  if (house && roofAt <= s.now + EPS) deliver(s, house.id, effects)
+  guide(s, f)
+  attacks(s, effects)
 }
+
 export function advanceTo(state: RunState, toSec: number): Transition {
   const effects: Effect[] = []
   if (!validTime(toSec) || state.phase !== 'active') return { state, effects }
@@ -686,42 +567,23 @@ export function advanceTo(state: RunState, toSec: number): Transition {
   return { state, effects }
 }
 export function quoteReturn(s: RunState): ReturnQuote | null {
-  const original = s.vehicle.flight
-  if (s.phase !== 'active' || !original || original.mode === 'delivery')
-    return null
-  // Only the route and vehicle change while selecting an empty-cargo mode.
-  const copy = {
-    ...s,
-    route: { ...s.route },
-    vehicle: { ...s.vehicle, flight: { ...original } },
+  const f = s.vehicle.flight
+  if (s.phase !== 'active' || !f || f.mode === 'delivery') return null
+  const points = f.mode === 'safeReturn' ? f.safeWaypoints : safeWaypoints(s.vehicle.position, DEPOT)
+  let previous = s.vehicle.position
+  let length = 0
+  for (const point of points) {
+    length += distance(previous, point)
+    previous = point
   }
-  safeMode(copy, 'safeReturn')
-  const paths: string[] = []
-  let duration = 1
-  if (copy.vehicle.phase !== 'landing') {
-    const f = copy.vehicle.flight,
-      p = pathFor(f)
-    const turning = Math.max(0, (f.turning?.endsAt ?? s.now) - s.now)
-    const center = Math.max(0, (f.centering?.endsAt ?? s.now) - s.now)
-    const travel = (p.length - f.distance) / s.rental.forwardSpeed
-    duration +=
-      turning +
-      (f.centering?.reason === 'accident'
-        ? center + travel
-        : Math.max(travel, center))
-    if (p.toNodeId !== 'W') {
-      const back = getPath(p.toNodeId, 'W')
-      paths.push(back.pathId)
-      duration += 0.5 + back.length / s.rental.forwardSpeed
-    }
-  }
+  const duration = length / s.rental.forwardSpeed + 1
   return {
     routeVersion: s.route.version,
     fromSec: s.now,
     arrivalAt: clean(s.now + duration),
     durationSec: clean(duration),
-    remainingLeg: original.leg,
-    returnPathIds: paths,
+    remainingLeg: f.leg,
+    returnPathIds: ['return'],
   }
 }
 export function applyCommand(state: RunState, c: Command): Transition {
@@ -773,9 +635,7 @@ export function applyCommand(state: RunState, c: Command): Transition {
       if (
         !o ||
         o.orderId !== c.payload.orderId ||
-        Object.values(s.orders).filter(
-          (x) => x.phase === 'awaitingPickup' || x.phase === 'carrying',
-        ).length >= s.rental.capacity
+        !hasOrderSpace(s)
       )
         break
       s.orders[o.orderId] = {
@@ -789,6 +649,8 @@ export function applyCommand(state: RunState, c: Command): Transition {
         pickedUpAt: null,
       }
       s.offers[i] = null
+      // An acceptance opens the opposite half of the town-wide offer cycle.
+      s.nextHouseIndex = (s.nextHouseIndex + Math.floor(ORDER_HOUSES.length / 2)) % ORDER_HOUSES.length
       refill(s)
       break
     }
@@ -822,23 +684,17 @@ export function applyCommand(state: RunState, c: Command): Transition {
         phase: 'carried',
       }
       refreshRoute(s)
+      s.route.trace = []
       s.route.confirmed = false
       break
     }
-    case 'setRouteOrder': {
-      const ids = c.payload.houseIds,
-        old = stopIds(s)
-      if (
-        !warehouse ||
-        !routeValid(s) ||
-        ids.length !== old.length ||
-        new Set(ids).size !== ids.length ||
-        !ids.every((id) => old.includes(id))
-      )
-        break
-      s.route.stops = ids.map(
-        (id) => s.route.stops.find((h) => h.houseId === id)!,
-      )
+    case 'setTrace': {
+      if (!warehouse) break
+      const trace = snappedTrace(c.payload.points, stopIds(s))
+      if (!trace) break
+      const stops = new Map(s.route.stops.map(stop => [stop.houseId, stop]))
+      s.route.stops = trace.flatMap(point => point.houseId ? [stops.get(point.houseId)!] : [])
+      s.route.trace = trace
       s.route.version++
       s.route.confirmed = false
       break
@@ -869,13 +725,7 @@ export function applyCommand(state: RunState, c: Command): Transition {
       }
       break
     case 'setEvasion':
-      if (
-        f?.mode === 'delivery' &&
-        !f.centering &&
-        !f.turning &&
-        s.collision.armed &&
-        (pathFor(f).length - f.distance) / s.rental.forwardSpeed > 1 + EPS
-      ) {
+      if (f?.mode === 'delivery' && s.collision.recoveringUntil === null) {
         const { lateral, vertical } = c.payload,
           n = Math.max(1, Math.hypot(lateral, vertical))
         if (Number.isFinite(n))

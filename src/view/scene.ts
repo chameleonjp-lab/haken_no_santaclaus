@@ -1,3 +1,6 @@
+import { onAttackCourse } from '../domain/simulation'
+import { BLOCKS } from '../content/town'
+import { DANGER_RADIUS } from '../domain/rules'
 import * as T from 'three'
 import {
   CargoSlots,
@@ -13,8 +16,6 @@ import { DeliveryModels, loadModel, releaseObjects } from './delivery-models'
 import { Pieces, crowdSanta, crowdSleigh, house, parcel, pine } from './models'
 import {
   HOUSES,
-  getPath,
-  samplePath,
   OBSTACLES,
   type RunState,
   type Attack,
@@ -85,7 +86,18 @@ function town() {
     '#865a5a',
     '#63948e',
   ]
-  HOUSES.forEach((h, i) => house(p, h.x, h.z, 8, 6.2, colors[i % 6]))
+  const district = new T.Group()
+  const matrix = new T.Matrix4()
+  for (const [index, block] of BLOCKS.entries()) {
+    const prototype = new Pieces()
+    house(prototype, 0, 0, 8, 6.2, colors[index % colors.length])
+    const mesh = prototype.mesh()
+    const houses = HOUSES.filter(h => h.block === block.id)
+    const roofs = new T.InstancedMesh(mesh.geometry, mesh.material, houses.length)
+    houses.forEach((h, i) => roofs.setMatrixAt(i, matrix.makeTranslation(h.x, 0, h.z)))
+    roofs.computeBoundingSphere()
+    district.add(roofs)
+  }
   OBSTACLES.forEach((b, i) => {
     p.put('box', '#6e7883', b.x, 10, b.z, 12, 20, 12).put(
       'box',
@@ -196,27 +208,19 @@ function town() {
       p.put('box', '#ffc46e', x, y, z - w * 0.43, 1, 0.8, 0.12)
     }
   }
+  const putTree = (x: number, z: number, height: number) => {
+    if (HOUSES.every(h => Math.abs(h.x - x) > 7 || Math.abs(h.z - z) > 7))
+      pine(p, x, 0, z, height)
+  }
   for (let i = 0; i < 24; i++) {
     const a = i * 2.39996,
       r = 35 + (i % 7) * 5
-    pine(p, Math.sin(a) * r, 0, Math.cos(a) * r, 5 + (i % 5))
+    putTree(Math.sin(a) * r, Math.cos(a) * r, 5 + (i % 5))
   }
   for (let i = 0; i < 150; i++) {
     const a = i * 2.39996,
       r = 65 + ((i * 47) % 255)
-    pine(p, Math.sin(a) * r, 0, Math.cos(a) * r, 3 + (i % 8))
-  }
-  for (let i = 0; i < 44; i++) {
-    const a = i * 2.39996,
-      r = 60 + ((i * 97) % 191)
-    const x = Math.sin(a) * r,
-      z = Math.cos(a) * r
-    if (
-      HOUSES.some((h) => Math.hypot(h.x - x, h.z - z) < 15) ||
-      OBSTACLES.some((b) => Math.hypot(b.x - x, b.z - z) < 15)
-    )
-      continue
-    house(p, x, z, 4 + (i % 3), 3.4 + (i % 2), colors[i % 6])
+    putTree(Math.sin(a) * r, Math.cos(a) * r, 3 + (i % 8))
   }
   for (let i = 0; i < 52; i++) {
     const a = (i * 2 * Math.PI) / 52,
@@ -247,7 +251,8 @@ function town() {
       i,
     )
   }
-  return p.mesh()
+  district.add(p.mesh())
+  return district
 }
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n))
@@ -330,13 +335,16 @@ export class NightScene {
   private dangerWorld = V()
   private foeDirection = V()
   private takeoffDirection = V()
-  private takeoffPath = ''
   private lastHome: boolean | undefined
   private keyLight = new T.PointLight(0xffdbad, 68, 16, 2)
   private plate = housePlate()
   private targetId = ''
+  private playerMarker = new T.Mesh(
+    new T.RingGeometry(0.62, 0.70, 36),
+    new T.MeshBasicMaterial({ color: 0x81f9e6, side: T.DoubleSide }),
+  )
   private dangerRing = new T.Mesh(
-    new T.TorusGeometry(1.4, 0.055, 6, 60),
+    new T.TorusGeometry(DANGER_RADIUS, 0.055, 6, 60),
     new T.MeshBasicMaterial({
       color: 0xff884e,
       transparent: true,
@@ -345,7 +353,7 @@ export class NightScene {
     }),
   )
   private dangerFill = new T.Mesh(
-    new T.CircleGeometry(1.4, 48),
+    new T.CircleGeometry(DANGER_RADIUS, 48),
     new T.MeshBasicMaterial({
       color: 0xff582f,
       transparent: true,
@@ -385,7 +393,6 @@ export class NightScene {
   private workTime = -Infinity
   private lateral = 0
   private vertical = 0
-  private lastLateral = 0
   private lastVertical = 0
   private reading = 0
   private selected = 0
@@ -459,6 +466,8 @@ export class NightScene {
       b.mesh.visible = false
       this.scene.add(b.mesh)
     }
+    this.playerMarker.rotation.x = -Math.PI / 2
+    this.scene.add(this.playerMarker)
     this.dangerRing.add(this.dangerFill)
     for (const d of this.deliveries) {
       this.scene.add(d.gift, d.flash, d.windows)
@@ -586,7 +595,7 @@ export class NightScene {
           }
         } else {
           const v = ((p - 11) / 37) * Math.PI * 2
-          const h = HOUSES[i % HOUSES.length],
+          const h = HOUSES[(i * 79) % HOUSES.length],
             travel = (1 - Math.cos(v)) * 0.5
           const spread = Math.sin(v) * 12,
             departureZ = 10 + lane * 1.4
@@ -690,7 +699,7 @@ export class NightScene {
       this.activePickup = ''
       this.workTime = -Infinity
       this.reading = this.selected = 0
-      this.lateral = this.vertical = this.lastLateral = this.lastVertical = 0
+      this.lateral = this.vertical = this.lastVertical = 0
       for (const b of this.beltGifts) b.at = -Infinity
       for (const d of this.deliveries) d.at = -100
     }
@@ -699,13 +708,9 @@ export class NightScene {
       rig = this.cast.rig
     const progress = clamp01(1 - ((v.completesAt ?? s.now) - s.now))
     const forward = this.forward.set(v.forward.x, 0, v.forward.z).normalize()
-    if (v.phase === 'boarding' && s.route.stops[0]) {
-      const target = s.route.stops[0].houseId
-      if (this.takeoffPath !== target) {
-        const direction = samplePath(getPath('W', target), 0).forward
-        this.takeoffDirection.set(direction.x, 0, direction.z)
-        this.takeoffPath = target
-      }
+    if (v.phase === 'boarding' && s.route.trace.length >= 2) {
+      const [start, next] = s.route.trace
+      this.takeoffDirection.set(next.x - start.x, 0, next.z - start.z).normalize()
       const angle = Math.atan2(forward.x, forward.z),
         goal = Math.atan2(this.takeoffDirection.x, this.takeoffDirection.z)
       const yaw =
@@ -741,8 +746,7 @@ export class NightScene {
     this.cargo.sync(s)
     const elapsed = t - this.workTime,
       flight = v.flight
-    const offsetX = flight?.offset.lateral ?? 0,
-      offsetY = flight?.offset.vertical ?? 0
+    const offsetY = flight?.offset.vertical ?? 0
     if (elapsed > 0) {
       const moving = fly && elapsed < 0.5,
         follow =
@@ -750,7 +754,7 @@ export class NightScene {
           Math.exp(-elapsed / { small: 0.1, medium: 0.14, large: 0.18 }[kind])
       const rate = (x: number) => Math.max(-1, Math.min(1, x))
       this.lateral +=
-        ((moving ? rate((offsetX - this.lastLateral) / (4 * elapsed)) : 0) -
+        ((moving ? (flight?.input.lateral ?? 0) : 0) -
           this.lateral) *
         follow
       this.vertical +=
@@ -763,7 +767,6 @@ export class NightScene {
         (Number(cues.selected) - this.selected) * Math.min(1, elapsed / 0.12)
     }
     this.workTime = t
-    this.lastLateral = offsetX
     this.lastVertical = offsetY
     if (fly && !steady) rig.rotation.z = this.lateral * 0.12
     this.seat.copy(this.cast.seatedOrigin)
@@ -781,6 +784,9 @@ export class NightScene {
       rig.quaternion,
       travel,
     )
+    this.playerMarker.visible = !home && v.phase === 'warehouse'
+    this.playerMarker.position.copy(this.player.position)
+    this.playerMarker.position.y += 0.025
     this.animateCrowd(t, v.flight?.mode === 'sightseeing')
     const accident = pulse(t - (s.accidents.at(-1)?.at ?? -Infinity), 0.08, 0.4)
     const receipt = s.receipts.at(-1),
@@ -866,7 +872,7 @@ export class NightScene {
       }
     }
     this.deliveryEffects(s, cues)
-    this.enemy(s, forward, cues)
+    this.enemy(s, cues)
     const eye = this.eye,
       aim = this.aim
     if (home) {
@@ -972,7 +978,7 @@ export class NightScene {
     if (dt <= 0 || !Number.isFinite(dt)) return this.lateral * 0.12
     const intent = Math.max(
       -1,
-      Math.min(1, (offsetX - this.lastLateral) / (4 * dt)),
+      Math.min(1, offsetX / 4),
     )
     return (
       0.12 *
@@ -1040,7 +1046,7 @@ export class NightScene {
       }
     }
   }
-  private enemy(s: RunState, f: T.Vector3, cues: MotionCues) {
+  private enemy(s: RunState, cues: MotionCues) {
     const active = s.attacks.current,
       current = s.vehicle.flight
     if (active) this.knownAttack = active
@@ -1062,43 +1068,22 @@ export class NightScene {
       u = s.now - a.strikeAt
     this.foeMotion!.pose(age, stolen)
     if (this.stolenGift) this.stolenGift.visible = stolen && u >= 0
-    const center = this.dangerWorld
-      .copy(this.cast.rig.position)
-      .addScaledVector(
-        this.right,
-        a.dangerCenter.lateral - (current?.offset.lateral ?? 0),
-      )
-    center.y += a.dangerCenter.vertical - (current?.offset.vertical ?? 0)
+    const center = this.dangerWorld.set(a.impact.x, a.impact.y, a.impact.z)
+    const dir = this.foeDirection.set(a.fromForward.x, 0, a.fromForward.z)
+    if (this.dangerRing.visible)
+      this.dangerRing.material.color.setHex(onAttackCourse(s, a) ? 0xff884e : 0x80efca)
     this.dangerRing.position.copy(center)
-    this.dangerRing.rotation.y = Math.atan2(f.x, f.z)
+    this.dangerRing.rotation.y = Math.atan2(dir.x, dir.z)
     this.dangerRing.material.opacity = 0.75 + 0.23 * Math.cos(age * 12)
-    const dir = this.foeDirection
-    if (a.direction === 'above') dir.set(0, 1, 0)
-    else if (a.direction === 'left' || a.direction === 'right')
-      dir.copy(this.right).multiplyScalar(a.direction === 'left' ? -1 : 1)
-    else dir.copy(f).multiplyScalar(a.direction === 'front' ? 1 : -1)
-    // During the final reach, the hand meets the parcel when the rider stayed
-    // inside the warned area. On a miss the hand stays at the warned position.
     const slot = this.cargo.origin(a.targetParcelId)
     if (stolen && slot !== undefined && this.stolenGift)
       this.cast.showMovingBox(slot, this.stolenGift)
     const goal = this.aim.copy(center)
-    if (slot !== undefined) {
-      this.cast.cargoCenter(slot, goal)
-      const dx = a.dangerCenter.lateral - (current?.offset.lateral ?? 0),
-        dy = a.dangerCenter.vertical - (current?.offset.vertical ?? 0)
-      const misses = u >= 0 ? !stolen : Math.hypot(dx, dy) > 1.4
-      const fixed = misses ? 1 : 1 - ramp(1.84, 2, age)
-      goal.addScaledVector(this.right, dx * fixed)
-      goal.y += dy * fixed
+    if (slot !== undefined && u <= 0 && onAttackCourse(s, a) && age > 1.84) {
+      this.cast.cargoCenter(slot, this.socketOffset)
+      goal.lerp(this.socketOffset, ramp(1.84, 2, age))
     }
-    const above = a.direction === 'above'
-    this.krampus.rotation.set(
-      above ? (25 * Math.PI) / 180 : 0,
-      above ? Math.atan2(f.x, f.z) : Math.atan2(-dir.x, -dir.z),
-      0,
-      'YXZ',
-    )
+    this.krampus.rotation.set(0, Math.atan2(-dir.x, -dir.z), 0, 'YXZ')
     const distance =
       age < 1.5
         ? 6 - age
@@ -1116,6 +1101,7 @@ export class NightScene {
       .copy(goal)
       .sub(this.socketOffset)
       .addScaledVector(dir, distance)
+    if (u > 0) this.krampus.position.addScaledVector(this.right, distance * 0.8)
     if (this.stolenGift?.visible) {
       // Match the box's rack orientation at contact, then turn it with the hand.
       this.foeMotion!.socket.getWorldQuaternion(this.parcelRotation).invert()
