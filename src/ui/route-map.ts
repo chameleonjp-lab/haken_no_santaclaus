@@ -34,7 +34,7 @@ export function routeMap(s: RunState, points: readonly RoutePoint[], edit: boole
     <defs><marker id="arrow-${mini ? 'mini' : 'full'}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path fill="#a13c26" d="M0 0L10 5L0 10z"/></marker></defs>
     ${blockArt}${houses}${towers}<polyline class="planned-line" points="${path(points)}"/>
     ${marks}<path class="map-depot" d="M-7 18l7-6 7 6v7h-14z"/>
-    <line class="guide-line" marker-end="url(#arrow-${mini ? 'mini' : 'full'})"/><path class="map-pilot" d="M0 -7 L5 6 0 3 -5 6Z" transform="translate(${from.x} ${from.z})"/></svg>`
+    ${s.vehicle.flight?.mode === 'delivery' ? `<line class="guide-line" marker-end="url(#arrow-${mini ? 'mini' : 'full'})"/>` : ''}<path class="map-pilot" d="M0 -7 L5 6 0 3 -5 6Z" transform="translate(${from.x} ${from.z})"/></svg>`
 }
 
 export function markVisits(board: SVGSVGElement, points: readonly RoutePoint[]) {
@@ -85,8 +85,8 @@ export function updateFlightMap(s: RunState) {
   for (const map of document.querySelectorAll<SVGSVGElement>('.route-map')) {
     map.querySelector('.map-pilot')!.setAttribute('transform',
       `translate(${pos.x} ${pos.z}) rotate(${Math.atan2(forward.x,-forward.z)*180/Math.PI})`)
-    const guide = map.querySelector<SVGLineElement>('.guide-line')!
-    if (next) {
+    const guide = map.querySelector<SVGLineElement>('.guide-line')
+    if (next && guide) {
       if (map.classList.contains('mini')) {
         const span = Math.min(2*TOWN_LIMIT, Math.max(100, distance(pos, next)*1.35))
         const origin = (a: number, b: number) =>

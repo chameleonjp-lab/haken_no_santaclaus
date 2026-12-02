@@ -268,8 +268,9 @@ export function dispatch(t: Tr, s: RunState) {
   const offers = s.offers.map((o, i) => {
     if (!o) return ''
     const h = HOUSE_BY_ID.get(o.houseId)!
-    const meters = Math.round(Math.hypot(h.x - DEPOT.x, h.z - DEPOT.z))
-    const seconds = Math.ceil(meters / s.rental.forwardSpeed)
+    const distance = Math.hypot(h.x - DEPOT.x, h.z - DEPOT.z)
+    const meters = Math.round(distance)
+    const seconds = Math.ceil(distance / s.rental.forwardSpeed)
     return `<li class="dispatch-card">
       <div class="request-meta"><span>#${String(o.n + 1).padStart(3, '0')}</span><time data-exp="${o.expiresAt}">${Math.ceil(o.expiresAt - s.now)}s</time></div>
       <h3>${icons[o.gift]} ${esc(t(o.gift))}</h3>
@@ -440,7 +441,7 @@ function guide(t: Tr) {
 export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townView: boolean) {
   const edit = s.vehicle.phase === 'warehouse' && s.route.stops.length > 0
   const points = edit ? draft : s.route.trace
-  const all = Object.values(s.orders)
+  const waiting = waitingOrders(s)
   return (
     '<div class="map-slot"><div class="map">' + routeMap(s, points, edit, false, townView) + '</div></div>' +
     (edit ? '<div class="trace-actions">' + button('toggleMap', townView ? 'fitStops' : 'wholeTown', t) + button('clearTrace','redraw',t) +
@@ -457,12 +458,8 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
           ' · <span data-age="' + o.pickedUpAt + '"></span>'
       }).join('<br>') + '</div></li>'
     ).join('') + '</ol>' +
-    '<h3>' +
-    esc(t('waiting')) +
-    '</h3>' +
-    all
-      .filter((o) => o.phase === 'awaitingPickup')
-      .map(
+    (waiting.length ? '<h3>' + esc(t('waiting')) + '</h3>' : '') +
+    waiting.map(
         (o) =>
           '<p>#' +
           (o.n + 1) +

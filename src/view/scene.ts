@@ -927,9 +927,10 @@ export class NightScene {
     } else {
       eye.copy(this.player.position)
       eye.x += 2.5
-      eye.y += 3
-      eye.z += 5
+      eye.y += 3.1
+      eye.z += 6.4
       aim.copy(this.player.position)
+      aim.x -= 1.2
       aim.y += 1.25
       aim.z -= 0.9
     }
