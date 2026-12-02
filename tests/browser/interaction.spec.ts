@@ -1,25 +1,22 @@
 import { traceStops, act, expect, tap, test } from './fixture'
 
-test('受取画面を操作中は背後の注文を受けない', async ({ game }) => {
+test('更新は空き注文だけを入れ替え、受注済みのプレゼントを保持する', async ({ game }) => {
   await tap(game, 'start')
+  await expect(game.locator('#surface [data-act="accept"]')).toHaveCount(0)
+  const accepted = await game.locator('.dispatch-card h3').first().innerText()
   await tap(game, 'accept')
-  await tap(game, 'pickup')
-  const cargo = game.locator('.cargo b')
-  const before = await cargo.innerText()
-  const offers = await act(game, 'accept').evaluateAll((nodes) =>
-    nodes.map((node) => node.getAttribute('data-order')),
-  )
-  // A tap on text, or a browser clearing focus, can leave the body focused.
-  await game.locator('.match-target').tap()
-  await game.evaluate(() => (document.activeElement as HTMLElement)?.blur())
+  const orders = () => act(game, 'accept').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-order')))
+  const before = await orders()
+  await tap(game, 'refreshOffers')
+  const after = await orders()
+  expect(after.every(id => !before.includes(id))).toBe(true)
+  await expect(game.locator('.accepted-list')).toContainText(accepted)
+  await tap(game, 'close')
+  await expect(act(game, 'accept')).toHaveCount(0)
+  await game.locator('#shell').focus()
   await game.keyboard.press('2')
-  await expect(cargo).toHaveText(before)
-  expect(await act(game, 'accept').evaluateAll((nodes) =>
-    nodes.map((node) => node.getAttribute('data-order')),
-  )).toEqual(offers)
-  await game.keyboard.press('Tab')
-  await expect(act(game, 'box').first()).toBeVisible()
-  await expect(game.locator('.map')).toHaveCount(0)
+  await tap(game, 'dispatch')
+  await expect(game.locator('.accepted-list li')).toHaveCount(1)
 })
 
 test('注文の更新中も選択位置を保ち、閉じたら操作元に戻る', async ({ game }) => {
@@ -43,13 +40,12 @@ test('注文の更新中も選択位置を保ち、閉じたら操作元に戻�
 
   await tap(game, 'start')
   await tap(game, 'accept')
-  await tap(game, 'pickup')
-  const box = act(game, 'box').nth(1)
-  await box.focus()
+  const refresh = act(game, 'refreshOffers')
+  await refresh.focus()
   const previous = await act(game, 'accept').first().getAttribute('data-order')
   await game.clock.fastForward(12500)
   await expect(act(game, 'accept').first()).not.toHaveAttribute('data-order', previous!)
-  await expect(box).toBeFocused()
+  await expect(refresh).toBeFocused()
 })
 
 test.describe('横向きの低い画面', () => {
@@ -75,26 +71,19 @@ test.describe('横向きの低い画面', () => {
   })
 })
 
-test('注文のヒント、満載時の通知、Enterでの受取と誤照合', async ({ game }) => {
+test('満載で受注を止め、受け取った荷物をまとめて積み込む', async ({ game }) => {
   await act(game, 'rental').first().tap({ force: true })
   await expect(act(game, 'start')).toBeEnabled()
   await tap(game, 'start')
-  await expect(game.locator('.first-order')).toContainText('注文の札')
   await tap(game, 'accept')
   await tap(game, 'accept')
+  await expect(act(game, 'accept').first()).toBeDisabled()
   await game.clock.fastForward(12050)
   await expect(game.locator('[data-claimed]')).toBeEmpty()
-  await expect(game.locator('#toast')).not.toContainText('ほかのサンタ')
-  await tap(game, 'pickup')
-  await expect(act(game, 'receive')).toBeFocused()
+  await act(game, 'loadOrders').focus()
   await game.keyboard.press('Enter')
-  await expect(act(game, 'pickOrder')).toHaveCount(1)
-  await expect(act(game, 'receive')).toBeFocused()
-  await game.keyboard.press('Enter') // Order 4 has a different first candidate.
-  await expect(act(game, 'pickOrder')).toHaveCount(1)
-  await expect(game.getByText('荷物が違います', { exact: true })).toBeVisible()
-  await act(game, 'box').nth(1).tap({ force: true })
-  await tap(game, 'receive')
+  await expect(game.getByRole('dialog')).toHaveCount(0)
+  await expect(game.locator('.cargo b')).toContainText('運搬中 2')
   await tap(game, 'route')
   const line = game.locator('.map .planned-line')
   await expect(line).toHaveAttribute('points', '0,18')
@@ -109,15 +98,13 @@ test('注文のヒント、満載時の通知、Enterでの受取と誤照合', 
 test('正面からの接近と、進路変更後の予測を伝える', async ({ game }) => {
   await tap(game, 'start')
   await act(game, 'accept').nth(2).tap({ force: true })
-  await tap(game, 'pickup')
-  await tap(game, 'receive')
+  await tap(game, 'loadOrders')
   await tap(game, 'route')
   await traceStops(game)
   await tap(game, 'confirm')
-  await tap(game, 'summon')
   await game.clock.fastForward(1000)
   await tap(game, 'board')
-  for (let i = 0; i < 35; i++) await game.clock.fastForward(200)
+  for (let i = 0; i < 25; i++) await game.clock.fastForward(200)
   await expect(game.locator('.warning')).toContainText('敵の接近方向 · 前方')
   await expect(game.locator('[data-danger]')).toContainText('前方に敵')
   await game.locator('#shell').focus()
@@ -136,8 +123,7 @@ test('描いた曲がり角は案内だけに使い、指で機首を曲げる',
   await game.setViewportSize({ width: 402, height: 700 })
   await tap(game, 'start')
   await tap(game, 'accept')
-  await tap(game, 'pickup')
-  await tap(game, 'receive')
+  await tap(game, 'loadOrders')
   await tap(game, 'route')
   await expect(game.locator('.city-block')).toHaveCount(8)
   await expect(game.locator('.city-roof')).toHaveCount(200)
@@ -158,7 +144,6 @@ test('描いた曲がり角は案内だけに使い、指で機首を曲げる',
   await game.mouse.click(path[2].x, path[2].y)
   await expect(board.locator('.planned-line')).toHaveAttribute('points', /0,18 0,4[23] -54,57/)
   await tap(game, 'confirm')
-  await tap(game, 'summon')
   await game.clock.fastForward(1000)
   await tap(game, 'board')
   for (let i=0; i<19; i++) await game.clock.fastForward(200)

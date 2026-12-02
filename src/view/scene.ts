@@ -13,7 +13,7 @@ import {
 } from './motion-state'
 import { KrampusMotion } from './krampus-motion'
 import { DeliveryModels, loadModel, releaseObjects } from './delivery-models'
-import { Pieces, crowdSanta, crowdSleigh, house, parcel, pine } from './models'
+import { Pieces, crowdLimb, crowdSanta, crowdSleigh, house, parcel, pine } from './models'
 import {
   HOUSES,
   OBSTACLES,
@@ -311,6 +311,10 @@ export class NightScene {
   )
   private crowd: T.InstancedMesh
   private dummy = new T.Object3D()
+  private arms: T.InstancedMesh
+  private legs: T.InstancedMesh
+  private limb = new T.Object3D()
+  private limbWorld = new T.Matrix4()
   private crowdSled: T.InstancedMesh
   private marker = new T.Mesh(
     new T.TorusGeometry(5.2, 0.11, 8, 48),
@@ -383,12 +387,12 @@ export class NightScene {
     return hinge
   })
   private cargo = new CargoSlots()
-  private beltGifts = Array.from({ length: 6 }, () => ({
+  private beltGifts = Array.from({ length: 6 }, (_, slot) => ({
     mesh: giftMesh(0.48, '#268b76'),
     start: V(),
     at: -Infinity,
+    slot,
   }))
-  private nextBelt = 0
   private activePickup = ''
   private workTime = -Infinity
   private lateral = 0
@@ -478,6 +482,15 @@ export class NightScene {
     this.crowd = new T.InstancedMesh(worker.geometry, worker.material, 36)
     this.crowd.frustumCulled = false
     this.scene.add(this.crowd)
+    const limbs = (arm: boolean) => {
+      const part = crowdLimb(arm)
+      const batch = new T.InstancedMesh(part.geometry, part.material, 72)
+      batch.frustumCulled = false
+      this.scene.add(batch)
+      return batch
+    }
+    this.arms = limbs(true)
+    this.legs = limbs(false)
     const sledPiece = crowdSleigh()
     this.crowdSled = new T.InstancedMesh(
       sledPiece.geometry,
@@ -666,11 +679,30 @@ export class NightScene {
         // One packing station uses the detailed Santa, within the existing head count.
         this.cast.foreman.position.set(0.31, 0, 16.04)
         this.cast.foreman.rotation.y = 0
-      } else this.crowd.setMatrixAt(i, d.matrix)
+      } else {
+        this.crowd.setMatrixAt(i, d.matrix)
+        const walking = i < 24 && p < 11
+        const swing = Math.sin(5 * p + i) * pulse(p - 2, 1, 7.6)
+        const packing = Math.sin(2.8 * t + i)
+        for (let j = 0; j < 2; j++) {
+          const side = j * 2 - 1
+          this.limb.position.set(0.36 * side, 1.16, 0)
+          this.limb.rotation.set(walking ? -0.7 + side * swing * 0.32 :
+            i < 24 ? -0.68 : -0.8 + 0.5 * side * packing, 0, side * 0.24)
+          this.limb.updateMatrix()
+          this.arms.setMatrixAt(2 * i + j, this.limbWorld.multiplyMatrices(d.matrix, this.limb.matrix))
+          this.limb.position.set(0.19 * side, 0.51, 0)
+          this.limb.rotation.set(walking ? -side * swing * 0.58 : i < 24 ? -0.88 : 0, 0, 0)
+          this.limb.updateMatrix()
+          this.legs.setMatrixAt(2 * i + j, this.limbWorld.multiplyMatrices(d.matrix, this.limb.matrix))
+        }
+      }
     }
     this.workBoxes.instanceMatrix.needsUpdate = true
     this.distantGifts.count = visibleGifts
     if (visibleGifts) this.distantGifts.instanceMatrix.needsUpdate = true
+    this.arms.count = this.legs.count = this.crowd.count * 2
+    this.arms.instanceMatrix.needsUpdate = this.legs.instanceMatrix.needsUpdate = true
     this.crowd.instanceMatrix.needsUpdate = true
     this.crowdSled.instanceMatrix.needsUpdate = true
   }
@@ -720,7 +752,6 @@ export class NightScene {
       forward.set(Math.sin(yaw), 0, Math.cos(yaw))
     }
     const right = this.right.set(-forward.z, 0, forward.x)
-    rig.visible = home || v.phase !== 'warehouse'
     rig.position.set(0, 0, 18)
     rig.rotation.set(0, Math.atan2(forward.x, forward.z), 0)
     let mounted = home || fly ? 1 : 0
@@ -729,9 +760,9 @@ export class NightScene {
       rig.rotation.set(0.025, -0.72, -0.075)
     } else if (fly) {
       rig.position.copy(v.position)
-    } else if (v.phase === 'summoning') {
-      rig.position.y = 7 * (1 - smooth(progress))
-      rig.position.z += 8 * (1 - smooth(progress))
+    } else if (v.phase === 'warehouse' || v.phase === 'summoning') {
+      // Wait beside the packing counter, then pull up to the boarding position.
+      rig.position.x = -2.4 * (v.phase === 'warehouse' ? 1 : 1 - smooth(progress))
     } else if (v.phase === 'boarding' || v.phase === 'landing') {
       const boarding = v.phase === 'boarding'
       mounted = boarding
@@ -822,7 +853,6 @@ export class NightScene {
           pulse(t - cues.acceptedAt, 0.12, 0.32) -
           pulse(t - cues.confirmedAt, 0.12, 0.3),
         select: this.selected,
-        wrongAge: t - cues.wrongAt,
         pickupAge,
         previousPickupAge:
           pickupAge === Infinity ? Infinity : t - this.cargo.previousPickup,
@@ -915,18 +945,11 @@ export class NightScene {
     const warehouse = !home && s.vehicle.phase === 'warehouse'
     const newIds = this.cargo.newPickups
     if (newIds.length) {
-      // An interrupted box continues to the counter independently of the next handoff.
-      for (let i = 0; i < newIds.length; i++) {
-        if (
-          warehouse &&
-          age >= 0 &&
-          age < 0.85 &&
-          ((i === 0 && this.activePickup && this.pickupGift.visible) || i > 0)
-        ) {
-          const b = this.beltGifts[this.nextBelt++ % this.beltGifts.length]
-          b.at = s.now
-          b.start.copy(i === 0 ? this.pickupGift.position : actor.workCenter)
-        }
+      for (const id of newIds) {
+        const slot = this.cargo.origin(id)!
+        const b = this.beltGifts[slot]
+        b.at = s.orders[s.parcels[id].orderId].pickedUpAt!
+        b.start.copy(actor.workCenter)
       }
       this.activePickup = newIds[newIds.length - 1]
     }
@@ -961,16 +984,19 @@ export class NightScene {
         this.pickupGift.visible ? 1 : ramp(2.96, 3.22, cycle),
       )
     }
-    for (const [i, b] of this.beltGifts.entries()) {
-      const q = (s.now - b.at) / 0.35
-      b.mesh.visible = warehouse && q >= 0 && q < 1
-      if (b.mesh.visible)
-        b.mesh.position
-          .copy(b.start)
-          .lerp(
-            this.lookDir.set(0.6 + (i % 3) * 0.12, 0.94, 16.52),
-            ramp(0, 1, q),
-          )
+    for (const b of this.beltGifts) {
+      const id = this.cargo.slots[b.slot]
+      const isHandoff = id === this.activePickup
+      const elapsed = s.now - b.at
+      const loading = warehouse && !!id && elapsed >= 0 && elapsed < 1.25
+      b.mesh.visible = loading && (!isHandoff || elapsed >= 0.85)
+      if (loading) this.cast.hidePackedBox(b.slot)
+      if (loading && isHandoff && elapsed < 0.85) b.start.copy(actor.parcelCenter)
+      if (b.mesh.visible) {
+        const progress = ramp(isHandoff ? 0.85 : 0, 1.25, elapsed)
+        b.mesh.position.copy(b.start).lerp(this.cast.cargoCenter(b.slot, this.lookDir), progress)
+        b.mesh.position.y += 0.22 * Math.sin(Math.PI * progress)
+      }
     }
   }
   bankAt(at: number, offsetX: number, kind: ReindeerType) {

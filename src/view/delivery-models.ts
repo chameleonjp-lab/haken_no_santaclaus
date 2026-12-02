@@ -184,6 +184,10 @@ export class DeliveryModels {
     this.active = kind
   }
 
+  hidePackedBox(slot: number) {
+    this.boxes[slot].visible = false
+  }
+
   showMovingBox(slot: number, carrier: T.Object3D) {
     const box = this.movingBoxes[slot]
     if (box.parent !== carrier) {

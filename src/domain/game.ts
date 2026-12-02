@@ -4,7 +4,6 @@ export {
   startRun,
   advanceTo,
   applyCommand,
-  makePickupChoices,
   quoteReturn,
   liveScore,
   hasOrderSpace,

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import { DEPOT, HOUSE_BY_ID } from '../../src/content/town'
 import assert from 'node:assert/strict'
-import { startRun, createReadyState, applyCommand, advanceTo, makePickupChoices, type CommandBody } from '../../src/domain/game'
+import { startRun, createReadyState, applyCommand, advanceTo, type CommandBody } from '../../src/domain/game'
 
 // 警告時の位置は中心。境界1.4mは円内に含む。
 test('中型で遠い屋根に向かい、上を離した時刻と盗難を比較する', () => {
@@ -14,8 +14,7 @@ test('中型で遠い屋根に向かい、上を離した時刻と盗難を比�
     startRun(s, 'repro', 'medium', { scene: true, input: true, content: true })
     const orderId = s.offers[2]!.orderId
     send({ type: 'acceptOffer', payload: { slotIndex: 2, orderId } })
-    const parcel = makePickupChoices(s.orders[orderId]).find(p => p.orderId === orderId)!
-    send({ type: 'receiveParcel', payload: { orderId, packageId: parcel.packageId } })
+    send({ type: 'receiveParcel', payload: { orderId } })
     const house = HOUSE_BY_ID.get(s.orders[orderId].houseId)!
     send({ type: 'setTrace', payload: { routeVersion: s.route.version, points: [
       DEPOT, { x: house.x, z: house.z, houseId: house.id },
@@ -24,7 +23,7 @@ test('中型で遠い屋根に向かい、上を離した時刻と盗難を比�
       send({ type, payload: { routeVersion: s.route.version } })
       if (type !== 'confirmRoute') advanceTo(s, s.now + 1)
     }
-    advanceTo(s, s.now + 6)
+    advanceTo(s, s.now + 4)
     const a = s.attacks.current!
     assert.equal(a.direction, 'front')
     assert.equal(s.now, a.warnedAt)

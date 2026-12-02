@@ -21,8 +21,6 @@ import type {
   Effect,
   Flight,
   Offset,
-  Order,
-  PackageLabel,
   ReindeerType,
   ReturnQuote,
   RunState,
@@ -113,21 +111,6 @@ export function startRun(
     effects.push({ type: 'started', runId })
   }
   return { state, effects }
-}
-export function makePickupChoices(o: Order): readonly PackageLabel[] {
-  const correct = {
-      packageId: o.orderId + ':parcel',
-      orderId: o.orderId,
-      houseId: o.houseId,
-      gift: o.gift,
-    },
-    display = {
-      ...correct,
-      packageId: o.orderId + ':display',
-      orderId: o.orderId + ':sample',
-      houseId: ORDER_HOUSES[(ORDER_HOUSES.indexOf(o.houseId) + 1) % ORDER_HOUSES.length],
-    }
-  return o.n % 2 ? [display, correct] : [correct, display]
 }
 function refreshRoute(s: RunState) {
   const packed = carried(s),
@@ -301,7 +284,13 @@ export function canScheduleAttack(s: RunState) {
     (!target || roofEntry(from, impact, target) === null)
 }
 const warningDelays = [6, 8, 5] as const
-const warningDelay = (s: RunState) => warningDelays[s.attacks.sortieCount % warningDelays.length]
+const attackDuration = 3
+function warningDelay(s: RunState) {
+  const count = s.attacks.sortieCount
+  const previousAttack = count ? attackDuration : 0
+  // Scale warning-to-warning time, including the previous attack's animation.
+  return (previousAttack + warningDelays[count % warningDelays.length]) / 1.5 - previousAttack
+}
 function attacks(s: RunState, e: Effect[]) {
   const f = s.vehicle.flight
   if (!f || f.mode !== 'delivery') return
@@ -361,7 +350,7 @@ function attacks(s: RunState, e: Effect[]) {
     fromForward: { ...s.vehicle.forward },
     warnedAt: s.now,
     strikeAt: clean(s.now + 2),
-    endsAt: clean(s.now + 3),
+    endsAt: clean(s.now + attackDuration),
     theftAttempted: false,
   }
   s.attacks.current = attack
@@ -629,6 +618,10 @@ export function applyCommand(state: RunState, c: Command): Transition {
     case 'retire':
       finish(s, 'retired', e)
       break
+    case 'refreshOffers':
+      s.offers = [null, null, null]
+      refill(s)
+      break
     case 'acceptOffer': {
       const i = c.payload.slotIndex,
         o = s.offers[i]
@@ -657,27 +650,12 @@ export function applyCommand(state: RunState, c: Command): Transition {
     case 'receiveParcel': {
       const o = s.orders[c.payload.orderId]
       if (!warehouse || o?.phase !== 'awaitingPickup') break
-      const p = makePickupChoices(o).find(
-        (x) => x.packageId === c.payload.packageId,
-      )
-      if (
-        !p ||
-        p.orderId !== o.orderId ||
-        p.houseId !== o.houseId ||
-        p.gift !== o.gift
-      ) {
-        e.push({
-          type: 'notice',
-          messageKey: 'wrongPackage',
-          orderId: o.orderId,
-        })
-        break
-      }
+      const parcelId = o.orderId + ':parcel'
       o.phase = 'carrying'
       o.pickedUpAt = s.now
-      o.parcelId = p.packageId
-      s.parcels[p.packageId] = {
-        parcelId: p.packageId,
+      o.parcelId = parcelId
+      s.parcels[parcelId] = {
+        parcelId,
         orderId: o.orderId,
         houseId: o.houseId,
         gift: o.gift,

@@ -13,7 +13,6 @@ export interface HumanFrame {
   select: number
   pickupAge: number
   previousPickupAge: number
-  wrongAge: number
   lateral: number
   vertical: number
   accident: number
@@ -110,8 +109,7 @@ export class HumanMotion {
       (1 - ramp(0.62, 0.85, f.previousPickupAge)) *
       (1 - ramp(0, 0.22, age))
     const hand = Math.max(previous, ramp(0, 0.22, age) * hold)
-    const reading = f.read * (1 - hand) * (1 - s),
-      wrong = pulse(f.wrongAge, 0.1, 0.36)
+    const reading = f.read * (1 - hand) * (1 - s)
     const ground = 1 - s,
       lookAtDock =
         f.phase === 'summoned'
@@ -119,7 +117,6 @@ export class HumanMotion {
           : f.phase === 'summoning'
             ? ramp(0, 0.18, f.progress)
             : 0
-    const correcting = pulse(f.wrongAge - 0.1, 0.12, 0.26)
     const turn =
       f.look + (f.sightseeing ? 15 * Math.sin((TAU * f.time) / 3) : 0)
     const step =
@@ -128,6 +125,16 @@ export class HumanMotion {
         : f.phase === 'landing'
           ? pulse(f.progress - 0.64, 0.18, 0.36)
           : 0
+    // Idle gestures yield to the parcel handoff and to the boarding reach.
+    const idle = Number(f.phase === 'warehouse') * ground * (1 - reading) * (1 - hand)
+    const checkCuff = idle * pulse(f.time % 5.4, 0.7, 2.2)
+    const scan = idle * pulse((f.time + 2.4) % 5.4, 0.85, 2.3)
+    const reins = s * (0.5 + 0.5 * Math.sin(TAU * f.time / 2.1))
+    r.turn('Chest', 4 * checkCuff, 12 * scan + 7 * s * f.lateral)
+    r.turn('Head', 17 * checkCuff, 20 * scan + 6 * reins)
+    r.turn('UpperArm_L', -32 * checkCuff - 13 * reins, 8 * checkCuff)
+    r.turn('Forearm_L', -43 * checkCuff - 18 * reins - 16 * s * Math.abs(f.lateral))
+    r.turn('UpperArm_R', -14 * scan, -10 * checkCuff)
     r.turn(
       'Chest',
       ground * (1.5 * Math.sin((TAU * f.time) / 2.4) + 4 * reading + 8 * hand) +
@@ -137,10 +144,8 @@ export class HumanMotion {
     )
     r.turn(
       'Head',
-      16 * reading + 4 * f.nod + 7 * f.select + 8 * wrong + 8 * s * f.nod,
+      16 * reading + 4 * f.nod + 7 * f.select + 8 * s * f.nod,
       12 * reading -
-        8 * wrong +
-        12 * correcting -
         15 * lookAtDock +
         turn +
         7 * s * f.nod,
@@ -184,6 +189,13 @@ export class HumanMotion {
     const shelf = pulse(cycle, 0.65, 1.2) * work,
       fold = pulse(cycle - 1.2, 0.6, 1.6) * work,
       label = pulse(cycle - 2.8, 0.42, 0.8) * work
+    const stamp = pulse(cycle - 2.88, 0.18, 0.55) * work
+    const farewell = f.phase === 'boarding' ? pulse(f.progress, 0.3, 1) : 0
+    w.turn('Chest', 8 * stamp, -15 * farewell)
+    w.turn('Head', 12 * stamp, 25 * farewell)
+    w.turn('UpperArm_L', -65 * farewell, 0, -24 * farewell)
+    w.turn('Forearm_L', -42 * farewell, 0, 18 * farewell * Math.sin(TAU * f.progress * 3))
+    w.turn('Hand_R', 20 * stamp)
     const press = Math.sin((Math.max(0, cycle - 1.2) * TAU) / 1.6) * fold
     const give = hold * ramp(0, 0.22, age),
       release = ramp(0.4, 0.56, age)
@@ -270,7 +282,7 @@ export class HumanMotion {
           this.workerArms[i],
           tip,
           this.second,
-          Math.min(1, grasp + work * (0.6 * shelf + fold + label)),
+          Math.min(1, grasp + work * (0.6 * shelf + fold + label)) * (i === 0 ? 1 - farewell : 1),
         )
       }
     }

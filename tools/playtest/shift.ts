@@ -2,7 +2,7 @@
 import { fileURLToPath } from 'node:url'
 import { DEPOT, HOUSE_BY_ID } from '../../src/content/town'
 import {
-  advanceTo, applyCommand, createReadyState, getPath, makePickupChoices, startRun,
+  advanceTo, applyCommand, createReadyState, getPath, startRun,
   type CommandBody, type Offset, type ReindeerType, type RoutePoint, type RunState,
 } from '../../src/domain/game'
 
@@ -74,8 +74,7 @@ export function shift(rental: ReindeerType, hold: number, nearest: boolean) {
     for (const orderId of orders) {
       step(1.5)
       if (s.phase !== 'active') break
-      const parcel = makePickupChoices(s.orders[orderId]).find(p => p.orderId === orderId)!
-      send({ type: 'receiveParcel', payload: { orderId, packageId: parcel.packageId } })
+      send({ type: 'receiveParcel', payload: { orderId } })
     }
     if (s.phase !== 'active') break
     send({ type: 'setTrace', payload: { points: plotStops(s, nearest), routeVersion: s.route.version } })

@@ -111,13 +111,12 @@ export class MotionCues {
   selected = false
   homeTime = 0
   acceptedAt = -Infinity
-  wrongAt = -Infinity
   confirmedAt = -Infinity
   warning?: Readonly<Attack>
   deliveries = new Map<string, { pose: DeliveryPose; bank: number }>()
   reset() {
     this.reading = this.selected = false
-    this.acceptedAt = this.wrongAt = this.confirmedAt = -Infinity
+    this.acceptedAt = this.confirmedAt = -Infinity
     this.warning = undefined
     this.deliveries.clear()
   }

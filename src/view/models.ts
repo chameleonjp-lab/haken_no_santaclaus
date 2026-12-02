@@ -147,33 +147,22 @@ export function crowdSanta() {
   p.put('ball', skin, 0, 1.53, 0.3, 0.092, 0.082, 0.083)
   for (const s of [-1, 1]) {
     p.put('ball', boot, 0.12 * s, 1.59, 0.27, 0.028, 0.032, 0.022)
-    p.rod(
-      red,
-      [0.32 * s, 1.16, 0],
-      [0.47 * s, 0.87, 0.12],
-      0.13,
-    )
-    p.put(
-      'ball',
-      '#426455',
-      0.47 * s,
-      0.85,
-      0.15,
-      0.13,
-      0.14,
-      0.12,
-    )
-    p.rod(
-      red,
-      [s * 0.19, 0.51, 0],
-      [s * 0.21, 0.24, 0.01],
-      0.15,
-    )
-    p.put('ball', boot, s * 0.21, 0.13, 0.09, 0.16, 0.17, 0.23)
   }
   p.put('cone', red, 0, 1.94, -0.02, 0.33, 0.57, 0.32, -0.23, 0, -0.14)
     .put('ball', fur, 0, 1.72, 0.01, 0.33, 0.105, 0.3)
     .put('ball', fur, 0.045, 2.21, -0.09, 0.087, 0.087, 0.087)
+  return p.mesh()
+}
+// Local coordinates put the pivots at the shoulders and hips of each extra.
+export function crowdLimb(arm: boolean) {
+  const p = new Pieces()
+  if (arm) {
+    p.rod(red, [0, 0, 0], [0, -0.29, 0.12], 0.13)
+    p.put('ball', '#426455', 0, -0.31, 0.15, 0.13, 0.14, 0.12)
+  } else {
+    p.rod(red, [0, 0, 0], [0, -0.27, 0.01], 0.15)
+    p.put('ball', boot, 0, -0.38, 0.09, 0.16, 0.17, 0.23)
+  }
   return p.mesh()
 }
 export function parcel(

@@ -1,8 +1,10 @@
 import * as T from 'three'
-import { attackPose, ramp } from './motion-state'
+import { PoseRig } from './pose-rig'
+import { attackPose, pulse, ramp } from './motion-state'
 
 // Sample the authored actions from the warning clock, including after a dropped frame.
 export class KrampusMotion {
+  private accents: PoseRig
   private mixer: T.AnimationMixer
   private actions = new Map<string, T.AnimationAction>()
   private current?: T.AnimationAction
@@ -18,6 +20,7 @@ export class KrampusMotion {
   readonly gripSocket: T.Vector3
   readonly strikeSocket: T.Vector3
   constructor(root: T.Object3D, clips: T.AnimationClip[]) {
+    this.accents = new PoseRig(root)
     this.mixer = new T.AnimationMixer(root)
     for (const clip of clips) {
       const a = this.mixer.clipAction(clip)
@@ -59,6 +62,7 @@ export class KrampusMotion {
     this.mixer.update(0)
   }
   pose(age: number, stolen: boolean) {
+    this.accents.reset()
     for (const joint of this.strikePose) {
       joint.bone.quaternion.copy(joint.sample)
       joint.bone.position.copy(joint.sampledPosition)
@@ -77,8 +81,16 @@ export class KrampusMotion {
       bone.quaternion.slerp(joint.extended, weight)
       bone.position.lerp(joint.origin, weight)
     }
+    const snarl = pulse(age - 0.18, 0.46, 1.28)
+    const recoil = !stolen ? pulse(age - 2.15, 0.25, 0.82) : 0
+    this.accents.turn('Jaw', 26 * snarl + 14 * recoil)
+    this.accents.turn('Head', -9 * snarl, 18 * recoil)
+    this.accents.turn('UpperArm_L', -22 * snarl, 0, -26 * recoil)
+    this.accents.turn('Forearm_L', -19 * snarl - 24 * recoil)
+    this.accents.turn('Sack', 0, 0, 10 * snarl - 13 * recoil)
   }
   stop() {
+    this.accents.reset()
     this.mixer.stopAllAction()
     this.current = undefined
   }
