@@ -1,0 +1,278 @@
+import * as T from 'three'
+import type { Vehicle } from '../domain/types'
+import { pulse, ramp, mountTravel } from './motion-state'
+import { PoseRig, marker, reach } from './pose-rig'
+
+export interface HumanFrame {
+  time: number
+  seated: number
+  phase: Vehicle['phase']
+  progress: number
+  read: number
+  nod: number
+  select: number
+  pickupAge: number
+  previousPickupAge: number
+  wrongAge: number
+  lateral: number
+  vertical: number
+  accident: number
+  look: number
+  returning: boolean
+  sightseeing: boolean
+}
+const digits = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'] as const
+const sides = ['L', 'R'] as const
+const TAU = 2 * Math.PI
+const boxHalfHeight = (0.55 * 0.85) / 2
+export class HumanMotion {
+  private rider: PoseRig
+  private worker: PoseRig
+  readonly labelTip: T.Object3D
+  readonly palm: T.Object3D
+  private workerPalms: T.Object3D[] = []
+  private workerArms: T.Object3D[][] = []
+  private supportArm: T.Object3D[]
+  private aim = new T.Vector3()
+  private second = new T.Vector3()
+  private up = new T.Vector3(0, 1, 0)
+  private across = new T.Vector3()
+  private workerFacing = new T.Quaternion()
+  readonly parcelCenter = new T.Vector3()
+  readonly workCenter = new T.Vector3()
+  constructor(
+    courier: T.Object3D,
+    private santa: T.Object3D,
+  ) {
+    this.rider = new PoseRig(courier)
+    this.worker = new PoseRig(santa)
+    this.labelTip = this.worker.bone('Index3_R')
+    this.palm = marker(
+      this.rider.bone('Forearm_R'),
+      'CourierPalm',
+      -0.015,
+      -0.345,
+      0.07,
+    )
+    // Lowest fully shin-weighted vertices, expressed relative to each shin pivot.
+    marker(
+      this.rider.bone('Shin_L'),
+      'CourierSole_L',
+      0.09351,
+      -0.49852,
+      0.09527,
+    )
+    marker(
+      this.rider.bone('Shin_R'),
+      'CourierSole_R',
+      -0.00708,
+      -0.49315,
+      0.14689,
+    )
+    this.supportArm = ['Forearm_R', 'UpperArm_R'].map((n) => this.rider.bone(n))
+    for (const side of sides) {
+      this.workerPalms.push(
+        marker(
+          this.worker.bone('Hand_' + side),
+          'WorkerPalm_' + side,
+          0,
+          -0.055,
+          0.025,
+        ),
+      )
+      this.workerArms.push(
+        ['Forearm_', 'UpperArm_'].map((n) => this.worker.bone(n + side)),
+      )
+    }
+  }
+  private boardParcel(time: number, target: T.Vector3) {
+    const cycle = time % 4.45,
+      carry = ramp(0.65, 1.2, cycle),
+      dispatch = ramp(3.6, 4.45, cycle)
+    target.set(
+      -0.42 + 0.55 * carry + 0.39 * dispatch,
+      1.12 - 0.196 * carry + 0.1 * Math.sin(Math.PI * carry),
+      0.31 + 0.18 * carry + 0.06 * dispatch,
+    )
+    return this.santa.localToWorld(target)
+  }
+  pose(f: HumanFrame, seatSupport?: T.Vector3) {
+    const r = this.rider,
+      w = this.worker,
+      s = f.seated,
+      age = f.pickupAge
+    r.reset()
+    w.reset()
+    const hold = 1 - ramp(0.62, 0.85, age)
+    // A second pickup starts from the previous reach instead of snapping the arm to rest.
+    const previous =
+      ramp(0, 0.22, f.previousPickupAge) *
+      (1 - ramp(0.62, 0.85, f.previousPickupAge)) *
+      (1 - ramp(0, 0.22, age))
+    const hand = Math.max(previous, ramp(0, 0.22, age) * hold)
+    const reading = f.read * (1 - hand) * (1 - s),
+      wrong = pulse(f.wrongAge, 0.1, 0.36)
+    const ground = 1 - s,
+      lookAtDock =
+        f.phase === 'summoned'
+          ? 1
+          : f.phase === 'summoning'
+            ? ramp(0, 0.18, f.progress)
+            : 0
+    const correcting = pulse(f.wrongAge - 0.1, 0.12, 0.26)
+    const turn =
+      f.look + (f.sightseeing ? 15 * Math.sin((TAU * f.time) / 3) : 0)
+    const step =
+      f.phase === 'boarding'
+        ? pulse(f.progress, 0.16, 0.38)
+        : f.phase === 'landing'
+          ? pulse(f.progress - 0.64, 0.18, 0.36)
+          : 0
+    r.turn(
+      'Chest',
+      ground * (1.5 * Math.sin((TAU * f.time) / 2.4) + 4 * reading + 8 * hand) +
+        s * (6 + f.vertical * (f.vertical > 0 ? 5 : 4) + 12 * f.accident),
+      5 * lookAtDock,
+      8 * f.lateral * s,
+    )
+    r.turn(
+      'Head',
+      16 * reading + 4 * f.nod + 7 * f.select + 8 * wrong + 8 * s * f.nod,
+      12 * reading -
+        8 * wrong +
+        12 * correcting -
+        15 * lookAtDock +
+        turn +
+        7 * s * f.nod,
+      -3 * f.lateral * s,
+    )
+    r.turn('UpperArm_L', -20 * reading - 10 * s)
+    r.turn('Forearm_L', -25 * reading - 9 * s)
+    r.turn('UpperArm_R', -27 * s - 32 * hand, 0, -4 * hand)
+    r.turn(
+      'Forearm_R',
+      -23 * s -
+        45 * hand -
+        12 * Math.abs(f.lateral) * s -
+        15 * f.accident +
+        5 * Number(f.returning) * s,
+    )
+    for (const side of sides) {
+      const lead = side === 'L' ? 1 : 0.3
+      const legSeat =
+        f.phase !== 'landing'
+          ? s
+          : side === 'L'
+            ? mountTravel('landing', f.progress)
+            : 1 - ramp(0.82, 1, f.progress)
+      const lift = f.phase === 'boarding' ? step * lead : 0
+      r.turn('Thigh_' + side, -72 * legSeat - 28 * lift)
+      r.turn('Shin_' + side, 76 * legSeat + 40 * lift)
+    }
+    if (seatSupport)
+      reach(
+        r,
+        this.supportArm,
+        this.palm,
+        seatSupport,
+        f.phase === 'landing' ? mountTravel('landing', f.progress) : s,
+      )
+
+    if (!this.santa.visible) return
+    const cycle = f.time % 4.45,
+      work = 1 - hand
+    const shelf = pulse(cycle, 0.65, 1.2) * work,
+      fold = pulse(cycle - 1.2, 0.6, 1.6) * work,
+      label = pulse(cycle - 2.8, 0.42, 0.8) * work
+    const press = Math.sin((Math.max(0, cycle - 1.2) * TAU) / 1.6) * fold
+    const give = hold * ramp(0, 0.22, age),
+      release = ramp(0.4, 0.56, age)
+    w.turn('Pelvis', 0, 0, -2 * shelf)
+    w.turn('Spine', 4 * fold + 3 * give)
+    w.turn('Chest', 6 * fold + 6 * give, 12 * shelf)
+    w.turn('Neck', 14 * label, 10 * shelf)
+    w.turn('Head', 6 * label, 5 * shelf)
+    for (const [i, side] of sides.entries()) {
+      const sign = side === 'L' ? 1 : -1,
+        active = side === 'R' ? 1 : 0.55
+      w.turn('Clavicle_' + side, 0, 0, sign * (8 * shelf + 6 * give))
+      w.turn(
+        'UpperArm_' + side,
+        -12 - 40 * shelf * active - 25 * fold - 32 * give,
+        0,
+        -sign * (18 + 8 * give),
+      )
+      w.turn(
+        'Forearm_' + side,
+        -29 - 29 * shelf - 12 * label - 10 * press * sign + 4 * give,
+      )
+      w.turn('Hand_' + side, 6 * label, 0, 12 * fold * sign)
+      w.turn('Thigh_' + side, -shelf * (i ? 5 : 10))
+      w.turn('Shin_' + side, shelf * (i ? 5 : 12))
+      w.turn('Foot_' + side, -4 * shelf)
+      w.turn('Toe_' + side, 5 * shelf * (1 - active))
+      for (const digit of digits)
+        for (let k = 1; k <= 3; k++) {
+          const thumb = digit === 'Thumb',
+            angle = (thumb ? [18, 20, 10] : [28, 38, 18])[k - 1]
+          const grip =
+            hold *
+              (1 - ramp(0.4 + (k - 1) * 0.022, 0.51 + (k - 1) * 0.025, age)) +
+            work *
+              (0.18 +
+                0.72 * shelf +
+                0.58 * fold +
+                label * (thumb || digit === 'Index' ? 0.75 : 0.15))
+          w.turn(
+            digit + k + '_' + side,
+            -angle * grip * (thumb ? 0.4 : 1),
+            thumb ? sign * angle * grip : 0,
+            sign * angle * grip * (thumb ? 0.6 : 0.22),
+          )
+        }
+    }
+    const sway = (delay: number) =>
+      Math.sin(((f.time - delay) * TAU) / 3.6) * work + give * (1 - release)
+    w.turn('Beard', 4 * sway(0.06))
+    w.turn('BeardTip', 6 * sway(0.1))
+    for (const [i, name] of ['Hat', 'HatMid', 'HatTip', 'Pompom'].entries())
+      w.turn(name, 0, 0, (i + 1) * 2 * sway(i * 0.04))
+    this.boardParcel(f.time, this.workCenter)
+    this.palm.getWorldPosition(this.aim).addScaledVector(this.up, boxHalfHeight)
+    this.parcelCenter.copy(this.workCenter)
+    if (age < 0.85) {
+      // Reconstruct the exact start even if the first rendered frame was late.
+      this.boardParcel(f.time - age, this.parcelCenter)
+      this.parcelCenter.lerp(this.aim, ramp(0.05, 0.4, age))
+    }
+    if (age >= 0.4 && age < 0.85) {
+      this.parcelCenter.copy(this.aim)
+      // Lower the box onto the collection counter by the end of the handoff.
+      this.second.copy(this.aim)
+      this.second.y = 0.72 + boxHalfHeight
+      this.parcelCenter.lerp(this.second, ramp(0.62, 0.85, age))
+    }
+    {
+      this.santa.getWorldQuaternion(this.workerFacing)
+      this.across.set(1, 0, 0).applyQuaternion(this.workerFacing)
+      for (const [i, tip] of this.workerPalms.entries()) {
+        const packing = work * (fold + label),
+          grasp = hold * (1 - release)
+        this.second
+          .copy(hold > 0 ? this.parcelCenter : this.workCenter)
+          .addScaledVector(
+            this.across,
+            (i === 0 ? 1 : -1) * (0.238 - packing * (0.09 + 0.06 * press)),
+          )
+          .addScaledVector(this.up, -0.085 + packing * 0.24)
+        reach(
+          w,
+          this.workerArms[i],
+          tip,
+          this.second,
+          Math.min(1, grasp + work * (0.6 * shelf + fold + label)),
+        )
+      }
+    }
+  }
+}

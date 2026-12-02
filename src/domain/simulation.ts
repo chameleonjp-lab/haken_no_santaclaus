@@ -262,7 +262,15 @@ function deliver(s: RunState, h: string, e: Effect[]) {
     o.phase = 'delivered'
     p.phase = 'delivered'
     s.receipts.push(receipt)
-    e.push({ type: 'delivered', receipt })
+    e.push({
+      type: 'delivered',
+      receipt,
+      vehiclePose: {
+        position: { ...s.vehicle.position },
+        forward: { ...s.vehicle.forward },
+        offset: { ...s.vehicle.flight!.offset },
+      },
+    })
     if (s.receipts.length === 8)
       e.push({ type: 'quotaReached', runId: s.runId! })
     refreshRoute(s)
