@@ -136,11 +136,11 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   expect(await grasp()).not.toEqual(closed)
   await traceStops(game)
   await tap(game, 'confirm')
-  await game.clock.fastForward(1100)
+  await game.clock.fastForward(1700)
   const boxes = async () =>
     (await parts()).filter((n) => /^Parcel_\d_\d$/.test(n))
   expect(await boxes()).toHaveLength(1)
-  await game.clock.fastForward(700)
+  await game.clock.fastForward(2100)
   await game.clock.fastForward(200)
   await game.clock.fastForward(200)
   expect(await parts()).toEqual(

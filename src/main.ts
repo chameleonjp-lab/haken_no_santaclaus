@@ -1,7 +1,7 @@
 import { HomeClock, MotionCues } from './view/motion-state'
 import './ui/styles.css'
 import { HOUSE_BY_ID } from './content/town'
-import { BOARDING_SECONDS } from './domain/rules'
+import { boardingSeconds } from './domain/rules'
 import { nextThreat } from './domain/simulation'
 import type { RoutePoint } from './domain/types'
 import { addTracePoint, boardPoint, markVisits, startTrace } from './ui/route-map'
@@ -109,8 +109,40 @@ const down = new Map<
   keys = new Set<string>()
 // Commands received between flight frames are provisional until the next frame is visible.
 const pendingInputs: { wall: number; apply: () => void }[] = []
+let scoreStartedAt = 0
 let statusReadAt = -Infinity
+let deliveryNotice = ''
+let deliveryNoticeAt = 0
+let deliveryNoticeUntil = 0
 let claimedUntil = 0
+let firstShift = false
+let startedHere = false
+const guideSteps = new Set<Key>()
+let visibleGuide: Key | undefined
+function startGuides() {
+  firstShift = !startedHere
+  startedHere = true
+  try {
+    const key = 'haken-no-santaclaus:first-shift'
+    firstShift = firstShift && !localStorage.getItem(key)
+    localStorage.setItem(key, '1')
+  } catch { /* Keep the session flag when device storage is unavailable. */ }
+  guideSteps.clear()
+  visibleGuide = undefined
+}
+function currentGuide(): Key | undefined {
+  if (!firstShift || s.phase !== 'active') return
+  const step = panel === 'dispatch' ? 'guideOrder' :
+    panel === 'route' && s.vehicle.phase === 'warehouse' ? 'guideRoute' :
+    !panel && s.vehicle.flight?.mode === 'delivery' ? (nextThreat(s) ? 'guideEvade' : 'guideFly') : undefined
+  if (step === visibleGuide) return step
+  visibleGuide = undefined
+  if (step && !guideSteps.has(step)) {
+    guideSteps.add(step)
+    visibleGuide = step
+  }
+  return visibleGuide
+}
 let pausedForGap = false
 const bells = new Bells()
 const workshopSound = (name: WorkshopSound) => bells.ring(name)
@@ -182,6 +214,7 @@ function effects(list: readonly Effect[]) {
     switch (e.type) {
       case 'started':
         motionInput.reset()
+        startGuides()
         records.onStart(e.runId, s.rental)
         break
       case 'attackWarning':
@@ -210,7 +243,7 @@ function effects(list: readonly Effect[]) {
         break
       }
       case 'accident':
-        messages.push(t('accident') + '　−30')
+        messages.push(t('accident') + '　−' + e.accident.penalty)
         break
       case 'stolen':
         messages.push('⚠ ' + t('stolen') + '　−' + e.theft.penalty)
@@ -237,7 +270,11 @@ function effects(list: readonly Effect[]) {
         break
     }
   }
-  if (messages.length) say(messages.join('\n'), event)
+  if (event === 'delivered' || event === 'quotaReached') {
+    deliveryNotice = messages.join(' · ')
+    deliveryNoticeAt = s.now + 0.45
+    deliveryNoticeUntil = deliveryNoticeAt + 2.5
+  } else if (messages.length) say(messages.join('\n'), event)
 }
 async function fetchTop() {
   const id = ++topRequest
@@ -309,6 +346,7 @@ function setPanel(p: string) {
     if (history.state?.santaRank) history.back()
     else history.replaceState(null, '', location.pathname + location.search)
   }
+  if (p !== 'dispatch') claimedUntil = 0
   panel = p
   binding = ''
   retiring = false
@@ -329,6 +367,7 @@ function pause(gap = false) {
 function reset(replay = false) {
   choosing = replay
   s = createReadyState()
+  deliveryNotice = ''
   claimedUntil = 0
   clearInput()
   selectRental('medium')
@@ -362,9 +401,9 @@ function modalBody() {
         (binding ? '<p role="status">⌨　' + esc(binding) + ' …</p>' : '')
       )
     case 'dispatch':
-      return dispatch(t, s)
+      return (visibleGuide === 'guideOrder' ? '<p class="first-guide">' + esc(t('guideOrder')) + '</p>' : '') + dispatch(t, s)
     case 'route':
-      return manifest(t, s, draft, townView)
+      return manifest(t, s, draft, townView, visibleGuide === 'guideRoute')
     case 'pause':
       return retiring
         ? '<p>' +
@@ -443,7 +482,6 @@ function syncAudio() {
   const attack = s.attacks.current
   if (s.phase === 'active' && attack && attack.phase !== lastAttack) {
     if (attack.phase === 'lunge') bells.ring('lunge')
-    if (attack.phase === 'retreat' && s.thefts.at(-1)?.attackId !== attack.attackId) bells.ring('dodged')
   }
   lastVehicle = phase
   lastAttack = attack?.phase
@@ -455,7 +493,7 @@ function paint(force = false) {
   const stamp = statusStamp(),
     homePage = s.phase === 'ready',
     finished = s.phase === 'finished',
-    key = [stamp, lang, kind, choosing, readiness, topStatus].join('/')
+    key = [stamp, currentGuide(), lang, kind, choosing, readiness, topStatus].join('/')
   if (force || signature !== key) {
     signature = key
     const mode = homePage ? 'home' : finished ? 'finished' : 'working'
@@ -471,6 +509,7 @@ function paint(force = false) {
     } else if (finished && s.result) {
       art.replaceChildren()
       if (!surface.querySelector('.result')) {
+        scoreStartedAt = performance.now()
         surface.innerHTML = result(t, lang, s.result, rankRows(t, topRows, topStatus))
       } else {
         const board = surface.querySelector('.result-ranks')!
@@ -481,7 +520,7 @@ function paint(force = false) {
       const activeControl = !panel && surface.contains(document.activeElement)
         ? controlSelector(document.activeElement) : ''
       art.replaceChildren()
-      surface.innerHTML = work(t, s)
+      surface.innerHTML = work(t, s, visibleGuide === 'guideFly' || visibleGuide === 'guideEvade' ? visibleGuide : undefined)
       if (activeControl) surface.querySelector<HTMLElement>(activeControl + ':enabled')?.focus({ preventScroll: true })
       stickVisual()
     }
@@ -507,7 +546,7 @@ function paint(force = false) {
       : 0
     const title =
       panel === 'lang'
-        ? 'language'
+        ? t('languageLabel')
         : t(
             (
               {
@@ -553,14 +592,26 @@ function paint(force = false) {
   }
   if (s.phase === 'active') {
     updateTimes(t, s)
-    const note = surface.querySelector<HTMLElement>('[data-claimed]')
+    const banner = surface.querySelector<HTMLElement>('[data-delivery-notice]')
+    if (banner) {
+      const message = s.now >= deliveryNoticeAt && s.now < deliveryNoticeUntil ? deliveryNotice : ''
+      if (banner.textContent !== message) banner.textContent = message
+    }
+    const note = layer.querySelector<HTMLElement>('[data-claimed]')
     if (note) {
-      const show = !panel && performance.now() < claimedUntil && hasOrderSpace(s)
+      const show = panel === 'dispatch' && performance.now() < claimedUntil && hasOrderSpace(s)
       const message = show ? t('claimed') : ''
       if (message !== note.textContent) note.textContent = message
     }
   }
   const wall = performance.now()
+  if (finished && s.result) {
+    const counter = surface.querySelector<HTMLElement>('[data-score-count]')
+    const fraction = prefs.steady || matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 1 : Math.min(1, (wall - scoreStartedAt) / 1050)
+    const value = String(Math.round(s.result.finalScore * (1 - (1 - fraction) ** 2)))
+    if (counter && counter.textContent !== value) counter.textContent = value
+  }
   if (finished && (force || wall - statusReadAt > 750)) {
     statusReadAt = wall
     const pending = records.pending
@@ -578,7 +629,7 @@ function advanceClock(wall: number) {
   const dt = Math.max(0, (wall - lastClock) / 1000)
   lastClock = Math.max(wall, lastClock)
   if (s.phase !== 'active') return
-  const expired = !panel && hasOrderSpace(s) && s.offers.some((o) => o && o.expiresAt <= s.now + dt)
+  const expired = panel === 'dispatch' && hasOrderSpace(s) && s.offers.some((o) => o && o.expiresAt <= s.now + dt)
   const wasReturning = s.vehicle.phase === 'landing' || s.vehicle.flight?.mode === 'safeReturn'
   const lastOffer = s.nextOrderIndex
   effects(advanceTo(s, s.now + dt).effects)
@@ -602,7 +653,7 @@ function presentClock(wall: number) {
   const gap = (wall - lastFrame) / 1000
   const v = s.vehicle
   const departureAt = v.phase === 'boarding' ? v.completesAt :
-    v.autoBoard && v.completesAt !== null ? v.completesAt + BOARDING_SECONDS : null
+    v.autoBoard && v.completesAt !== null ? v.completesAt + boardingSeconds(s.firstDepartureAt) : null
   if (
     s.phase === 'active' &&
     gap > 0.25000001 &&
@@ -643,7 +694,7 @@ function frame(wall: number) {
   ) {
     motionInput.reading = panel === 'dispatch' || panel === 'route'
     motionInput.selected = panel === 'dispatch' && s.now - motionInput.acceptedAt < 0.4
-    if (ceremony) scene.portrait(s.phase === 'finished', motionInput.homeTime, s.rental.reindeerType)
+    if (ceremony) scene.portrait(s.phase === 'finished', motionInput.homeTime, s.rental.reindeerType, s.result?.quotaShortfall === 0)
     else scene.draw(
       s,
       home ? kind : s.rental.reindeerType,
@@ -829,6 +880,11 @@ function act(el: HTMLElement) {
     case 'retireNow':
       if (retiring) command({ type: 'retire' })
       break
+    case 'breakdown': {
+      const details = el.closest('details')
+      if (details) details.open = !details.open
+      break
+    }
     case 'again':
     case 'home':
       reset(a === 'again')

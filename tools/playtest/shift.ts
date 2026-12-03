@@ -35,9 +35,9 @@ export function stick(s: RunState, evadeFor: number, dt: number): Offset {
   const limit = (x: number) => Math.max(-1, Math.min(1, x))
   const a = s.attacks.current
   let height = 12
-  if (a && s.now < a.strikeAt) {
+  if (a && !a.theftAttempted && s.now < a.endsAt) {
     const climbed = 2.5 * Math.min(evadeFor, s.now - a.warnedAt + dt)
-    height = a.impact.y + (a.impact.y >= 12 ? -climbed : climbed)
+    height = a.impact.y + ((a.direction === 'above' || a.impact.y >= 12) ? -climbed : climbed)
   }
   return { lateral: limit(angle / (dt * Math.PI / 2)), vertical: limit((height - p.y) / (dt * 2.5)) }
 }
@@ -80,9 +80,9 @@ export function shift(rental: ReindeerType, hold: number, nearest: boolean) {
     send({ type: 'setTrace', payload: { points: plotStops(s, nearest), routeVersion: s.route.version } })
     route('confirmRoute')
     route('summon')
-    step(1)
+    step(s.vehicle.completesAt! - s.now)
     route('board')
-    step(1)
+    step(s.vehicle.completesAt! - s.now)
     while (s.phase === 'active' && String(s.vehicle.phase) !== 'warehouse') {
       const dt = 0.1
       if (s.vehicle.flight?.mode === 'delivery')

@@ -104,7 +104,7 @@ export type CollisionEpisode = {
 export type Attack = {
   attackId: Id
   n: number
-  direction: 'front'
+  direction: 'front' | 'frontLeft' | 'frontRight' | 'above'
   phase: 'telegraph' | 'lunge' | 'retreat'
   targetOrderId: Id
   targetParcelId: Id
@@ -119,7 +119,6 @@ export type AttackState = {
   sortieCount: number
   nextIndex: number
   eligibleSec: Sec
-  incoming?: Attack
   current: Attack | null
 }
 export type Receipt = Readonly<{
@@ -137,7 +136,7 @@ export type Accident = Readonly<{
   accidentId: Id
   at: Sec
   obstacleIds: readonly Id[]
-  penalty: 30
+  penalty: 30 | 50
 }>
 export type Theft = Readonly<{
   theftId: Id
@@ -146,7 +145,8 @@ export type Theft = Readonly<{
   orderId: Id
   parcelId: Id
   at: Sec
-  penalty: 90 | 250
+  secondsFromTakeoff?: Sec
+  penalty: 70 | 90 | 250
 }>
 export type ReturnQuote = Readonly<{
   routeVersion: number
@@ -220,6 +220,7 @@ export type Effect =
   | { type: 'delivered'; receipt: Receipt; vehiclePose: DeliveryPose }
   | { type: 'accident'; accident: Accident }
   | { type: 'attackWarning'; attack: Readonly<Attack> }
+  | { type: 'dodged' }
   | { type: 'stolen'; theft: Theft }
   | { type: 'cargoEmpty'; deliveredAll: boolean; stolenCount: number }
   | { type: 'quotaReached'; runId: Id }

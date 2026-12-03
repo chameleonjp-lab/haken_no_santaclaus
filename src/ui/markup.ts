@@ -1,4 +1,5 @@
-import { nextThreat, onAttackCourse } from '../domain/simulation'
+import { expectedContact } from '../domain/ambush'
+import { nextThreat } from '../domain/simulation'
 import { deliveryFee, DEPOT, HOUSE_BY_ID } from '../content/town'
 import { routeMap, updateFlightMap } from './route-map'
 import type { RoutePoint } from '../domain/types'
@@ -12,6 +13,7 @@ import {
   type Result,
 } from '../domain/game'
 import { records, type Prefs } from '../integration/ranking'
+import { pointsToNextAward } from '../domain/awards'
 import { awardName } from '../i18n/awards'
 import type { Key, Lang } from '../i18n'
 export type Tr = (key: Key) => string
@@ -124,7 +126,7 @@ export function home(t: Tr, name: string, choosing: boolean) {
     .join('')
   return (
     '<nav class="mast">' +
-    btn('lang', '◎　language', 'glass') +
+    btn('lang', '◎　' + esc(t('languageLabel')), 'glass') +
     btn(
       'settings',
       '⚙',
@@ -192,27 +194,31 @@ export function rankRows(
     : '<p class="muted">' + esc(t('empty')) + '</p>'
 }
 export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
+  const early = r.thefts.filter(theft => theft.secondsFromTakeoff !== undefined && theft.secondsFromTakeoff <= 10).length
+  const recap = early ? t('earlyThefts').replace('{all}', String(r.thefts.length)).replace('{n}', String(early)) :
+    t('shiftRecap').replace('{n}', String(r.delivered)).replace('{bonus}', String(r.speedPoints))
+  const remaining = pointsToNextAward(r.finalScore)
   const row = (k: Key, v: string | number) =>
     '<div><dt>' + esc(t(k)) + '</dt><dd>' + esc(v) + '</dd></div>'
   return (
     '<section class="paper result" aria-label="' + esc(t('results')) + '"><div class="result-summary"><h1 class="award">' +
     esc(awardName(lang, t, r.finalScore)) +
-    '</h1><div class="result-total">' + r.finalScore + ' <small>' + esc(t('score')) +
-    '</small></div></div><details class="result-details"><summary>' + esc(t('receipt')) +
-    '</summary><div class="ledger"><p>' + esc(t(r.rental.reindeerType)) + ' · ' +
-    esc(t('quota')) + ' ' + r.delivered + ' / 8</p><div class="actions">' + share(t, r) +
-    button('rank', 'ranking', t) + '</div><h2>' +
-    esc(t('ranking')) +
-    '</h2>' +
-    '<div class="result-ranks">' + ranks + '</div>' +
-    '<h2>' +
-    esc(t('receipt')) +
-    '</h2><dl>' +
+    '</h1><div class="result-total"><span data-score-count>' + r.finalScore + '</span>' + ' <small>' + esc(t('score')) +
+    '</small></div>' + (remaining === null ? '' : '<small>' + esc(t('nextAward').replace('{n}', String(remaining))) + '</small>') + '</div><details class="result-details" open><summary data-act="breakdown">' + esc(t('receipt')) +
+    '</summary><div class="ledger"><p class="shift-recap">' + esc(recap) + '</p><p>' + esc(t(r.rental.reindeerType)) + ' · ' +
+    esc(t('quota')) + ' ' + r.delivered + ' / 8</p>' +
+    '<dl class="points-ledger">' +
     row('base', r.basePoints) +
     row('bonus', r.speedPoints) +
     row('accident', r.accidents.length + ' (−' + r.accidentPenalty + ')') +
     row('stolen', r.thefts.length + ' (−' + r.theftPenalty + ')') +
     row('shortfall', r.quotaShortfall + ' (−' + r.quotaPenalty + ')') +
+    '</dl><div class="actions">' + share(t, r) +
+    button('rank', 'allRanks', t) + '</div><h2>' +
+    esc(t('ranking')) +
+    '</h2>' +
+    '<div class="result-ranks">' + ranks + '</div>' +
+    '<dl>' +
     row('total', r.evaluationTotal) +
     row('skipped', r.skippedSec.toFixed(1) + ' ' + t('seconds')) +
     row('best', records.getBest()?.finalScore ?? r.finalScore) +
@@ -259,8 +265,8 @@ export function dispatch(t: Tr, s: RunState) {
     const seconds = Math.ceil(distance / s.rental.forwardSpeed)
     return `<li class="dispatch-card">
       <span class="gift-tile" aria-hidden="true">${icons[o.gift]}</span>
-      <div class="request-copy"><div class="request-meta"><span>#${String(o.n + 1).padStart(3, '0')}</span><time data-exp="${o.expiresAt}">${Math.ceil(o.expiresAt - s.now)}s</time></div>
-      <h3>${esc(t(o.gift))}</h3><span class="request-trip">${readOrder(h.id, t)} · ${meters} m · ${seconds} s · ${deliveryFee(h)} pt</span></div>
+      <div class="request-copy"><div class="request-meta"><span>#${String(o.n + 1).padStart(3, '0')}</span><time data-exp="${o.expiresAt}">⏱ ${esc(t('offerLeft').replace('{n}', String(Math.ceil(o.expiresAt - s.now))))}</time></div>
+      <h3>${esc(t(o.gift))}</h3><span class="request-trip">${readOrder(h.id, t)} · ${meters} m · ${esc(t('flightEstimate').replace('{n}', String(seconds)))} · ${deliveryFee(h)} pt</span></div>
       ${button('accept', full ? 'capacityFull' : 'accept', t, 'terminal', `data-index="${i}" data-order="${esc(o.orderId)}"`, full)}</li>`
   }).join('')
   return `<ol class="dispatch-list">${offers}</ol>` + (waiting.length ?
@@ -269,19 +275,22 @@ export function dispatch(t: Tr, s: RunState) {
 export function dispatchFooter(t: Tr, s: RunState) {
   const waiting = waitingOrders(s).length
   const used = waiting + Object.values(s.orders).filter(o => o.phase === 'carrying').length
-  return `<footer class="dispatch-footer"><b>${esc(t('capacity'))}　${used} / ${s.rental.capacity}</b>` +
+  return `<footer class="dispatch-footer"><small data-claimed role="status"></small><b>${esc(t('capacity'))}　${used} / ${s.rental.capacity}</b>` +
     (waiting && s.vehicle.phase === 'warehouse' ? button('loadOrders','loadOrders',t,'primary') : '') + '</footer>'
 }
 export function attackWarning(t: Tr, s: RunState, terminal = false) {
   const warn = nextThreat(s)
   if (!warn) return ''
-  const message = '⚠ ' + esc(t('approach')) + ' · ' + esc(t(warn.direction)) +
-    ' <span data-strike="' + warn.strikeAt + '"></span><b data-danger></b>'
+  const arrow = { front: '↑', frontLeft: '↖', frontRight: '↗', above: '↓' }[warn.direction]
+  const eta = expectedContact(warn, s.rental.forwardSpeed, s.rental.reindeerType)
+  const message = '<b aria-hidden="true">' + arrow + '</b> ' + esc(t(warn.direction)) +
+    ' · <span data-approach>' + esc(t('approach')) + '</span> <span data-contact="' + eta +
+    '" data-end="' + warn.endsAt + '" data-strike="' + eta + '"></span>'
   return terminal
-    ? btn('close', message + '<strong>↩ ' + esc(t('resumeFlight')) + '</strong>', 'warning terminal-warning')
-    : '<aside class="warning" role="status">' + message + '<small>' + esc(t('dodgeGuide')) + '</small></aside>'
+    ? btn('close', message + '　↩', 'warning terminal-warning', 'title="' + esc(t('resumeFlight')) + '"')
+    : '<aside class="warning" role="status">' + message + '</aside>'
 }
-export function work(t: Tr, s: RunState) {
+export function work(t: Tr, s: RunState, flightHint?: Key) {
   const v = s.vehicle, f = v.flight, w = waitingOrders(s)
   const cargo = Object.values(s.orders).filter(o => o.phase === 'carrying')
   let action = ''
@@ -299,7 +308,7 @@ export function work(t: Tr, s: RunState) {
     action =
       btn(
         'skipReturn',
-        esc(t('skip')) + ' <span data-quote></span>',
+        '<span data-quote></span>',
         'primary',
       ) +
       button(
@@ -311,7 +320,7 @@ export function work(t: Tr, s: RunState) {
     ? button('route', f ? 'map' : 'cargo', t, 'terminal') : ''
   const dispatchButton = button('dispatch', 'orders', t, v.phase === 'warehouse' && !w.length && !cargo.length ? 'primary' : 'terminal')
   return (
-    '<header class="hud"><div><small>' +
+    '<div class="flight-status"><header class="hud"><div><small>' +
     esc(t('remaining')) +
     '</small><b data-clock>' +
     clock(s) +
@@ -325,7 +334,7 @@ export function work(t: Tr, s: RunState) {
     s.receipts.length +
     ' / 8</b></div>' +
     btn('pause', 'Ⅱ', 'pause', 'aria-label="' + esc(t('pause')) + '"') +
-    '</header>' +
+    '</header><aside data-delivery-notice role="status"></aside></div>' +
     attackWarning(t, s) +
     '<div class="work-bottom">' +
     (f?.mode === 'delivery' ? '<aside class="flight-nav">' + routeMap(s, s.route.trace, false, true) +
@@ -352,11 +361,11 @@ export function work(t: Tr, s: RunState) {
     w.length +
     ' / ' +
     s.rental.capacity +
-    '</b><small data-claimed role="status"></small></div><div class="controls">' +
+    '</b></div><div class="controls">' +
     (f?.mode === 'delivery'
       ? '<div class="stick" id="stick" role="group" aria-label="' +
         esc(t('evade')) +
-        '"><span>↑</span><i></i><strong>←　 →</strong><span>↓</span></div><small class="drive-help">' + esc(t('driveHint')) + '</small>'
+        '"><span>↑</span><i></i><strong>←　 →</strong><span>↓</span></div><small class="drive-help' + (flightHint ? ' first-guide' : '') + '">' + esc(t(flightHint ?? 'driveHint')) + '</small>'
       : '') +
     '<div class="work-actions">' +
     action +
@@ -370,22 +379,19 @@ export function updateTimes(t: Tr, s: RunState) {
     .forEach(
       (el) =>
         (el.textContent =
-          Math.max(0, Math.ceil(Number(el.dataset.exp) - s.now)) + 's'),
+          '⏱ ' + t('offerLeft').replace('{n}', String(Math.max(0, Math.ceil(Number(el.dataset.exp) - s.now))))),
     )
   const c = document.querySelector('[data-clock]')
   if (c) c.textContent = clock(s)
-  for (const a of document.querySelectorAll<HTMLElement>('[data-strike]'))
-    a.textContent =
-      Math.max(0, Number(a.dataset.strike) - s.now).toFixed(1) + 's'
-  const threat = nextThreat(s)
-  for (const danger of document.querySelectorAll<HTMLElement>('[data-danger]')) {
-    if (!threat || !s.vehicle.flight) continue
-    const inside = onAttackCourse(s, threat)
-    const label = (inside ? '⚠ ' : '✓ ') + t(inside ? 'inside' : 'outside')
-    if (danger.textContent !== label) {
-      danger.textContent = label
-      danger.parentElement!.classList.toggle('outside', !inside)
-    }
+  for (const timer of document.querySelectorAll<HTMLElement>('[data-strike]')) {
+    const contact = Number(timer.dataset.contact)
+    const passing = s.now >= contact
+    const until = passing ? Number(timer.dataset.end) : contact
+    timer.dataset.strike = String(until)
+    timer.textContent = Math.max(0, until - s.now).toFixed(1) + t('seconds')
+    const label = timer.parentElement!.querySelector('[data-approach]')!
+    const copy = t(passing ? 'enemyPassing' : 'approach')
+    if (label.textContent !== copy) label.textContent = copy
   }
   updateFlightMap(s)
   const q = document.querySelector('[data-quote]')
@@ -399,8 +405,10 @@ export function updateTimes(t: Tr, s: RunState) {
           unit,
           unitDisplay: 'short',
         }).format(Math.ceil(amount))
-      q.textContent =
-        duration(quote.durationSec, 'second')
+      const remaining = s.firstDepartureAt! + 360 - s.now
+      q.textContent = quote.durationSec >= remaining
+        ? t('cleared') + ' · ' + t('remaining') + ' ' + duration(remaining, 'second')
+        : t('skip').replace('{n}', duration(quote.durationSec, 'second'))
     } else {
       q.textContent = ''
     }
@@ -419,7 +427,7 @@ function guide(t: Tr) {
   return '<div data-guide><small>' + esc(t('nextPoint')) + '</small><b><i>↑</i> <output></output></b>' +
     '<span>' + esc(t('altitude')) + ' <strong data-altitude></strong></span></div>'
 }
-export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townView: boolean) {
+export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townView: boolean, firstGuide = false) {
   const edit = s.vehicle.phase === 'warehouse' && s.route.stops.length > 0
   const points = edit ? draft : s.route.trace
   const waiting = waitingOrders(s)
@@ -429,7 +437,7 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
       button('confirm','board',t,'primary','',true) + '</div>' : '') +
     '<div class="manifest-details">' +
     (edit && hasOrderSpace(s) ? button('dispatch', 'addOrder', t, 'terminal') : '') +
-    (edit ? '<p class="trace-hint">' + esc(t('traceHint')) + '</p>' : '') +
+    (edit ? '<p class="trace-hint' + (firstGuide ? ' first-guide' : '') + '">' + esc(t(firstGuide ? 'guideRoute' : 'traceHint')) + '</p>' : '') +
     (s.vehicle.flight?.mode === 'delivery' ? guide(t) : '') +
     '<ol class="stops">' + s.route.stops.map(stop =>
       '<li>' + (edit ? btn('traceHouse', esc(stop.houseId), 'house-chip',
@@ -437,7 +445,7 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
       '<div>' + stop.orderIds.map(id => {
         const o = s.orders[id]
         return icons[o.gift] + ' ' + esc(t(o.gift)) + ' #' + (o.n+1) +
-          ' · <span data-age="' + o.pickedUpAt + '"></span>'
+          (s.currentSortie ? ' · <span data-age="' + s.currentSortie.departedAt + '"></span>' : '')
       }).join('<br>') + '</div></li>'
     ).join('') + '</ol>' +
     (waiting.length ? '<h3>' + esc(t('waiting')) + '</h3>' : '') +

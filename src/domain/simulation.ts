@@ -13,10 +13,12 @@ import {
   RENTALS,
   samplePath,
 } from '../content/town'
-import { ATTACK_END, BOARDING_SECONDS, STRIKE_DELAY, LUNGE_DURATION, DANGER_RADIUS, RULES_VERSION, SCENARIO_ID, THEFT_PENALTY } from './rules'
+import { ATTACK_END, boardingSeconds, summonSeconds, STRIKE_DELAY, LUNGE_DURATION, RULES_VERSION, SCENARIO_ID, speedBonus, ACCIDENT_PENALTY, THEFT_PENALTY } from './rules'
+import { enemyContact } from './ambush'
 import { roofEntry, sweepContacts } from './geometry'
 import { distance, fly, heading, passedWaypoint, safeWaypoints, snappedTrace } from './manual-flight'
 import type {
+  Accident,
   Attack,
   Command,
   Effect,
@@ -87,7 +89,7 @@ function refill(s: RunState) {
         houseId: ORDER_HOUSES[s.nextHouseIndex],
         gift: GIFTS[n % GIFTS.length],
         openedAt: s.now,
-        expiresAt: clean(s.now + 8 + 2 * (n % 3)),
+        expiresAt: clean(s.now + 14 + 2 * (n % 3)),
       }
       s.nextHouseIndex = (s.nextHouseIndex + 1) % ORDER_HOUSES.length
     }
@@ -155,7 +157,7 @@ export function hasOrderSpace(s: RunState) {
 const theftTotal = (s: RunState) => s.thefts.reduce((sum, theft) => sum + theft.penalty, 0)
 export const liveScore = (s: RunState) =>
   s.receipts.reduce((v, r) => v + r.basePoints + r.speedPoints, 0) -
-  30 * s.accidents.length -
+  s.accidents.reduce((sum, a) => sum + a.penalty, 0) -
   theftTotal(s)
 function finish(s: RunState, reason: 'retired' | 'timeout', effects: Effect[]) {
   if (s.result) return
@@ -178,7 +180,7 @@ function finish(s: RunState, reason: 'retired' | 'timeout', effects: Effect[]) {
     basePoints: s.receipts.reduce((total, r) => total + r.basePoints, 0),
     speedPoints: s.receipts.reduce((v, r) => v + r.speedPoints, 0),
     accidents: [...s.accidents],
-    accidentPenalty: s.accidents.length * 30,
+    accidentPenalty: s.accidents.reduce((sum, a) => sum + a.penalty, 0),
     thefts: [...s.thefts],
     theftPenalty: theftTotal(s),
     quotaShortfall,
@@ -191,7 +193,6 @@ function finish(s: RunState, reason: 'retired' | 'timeout', effects: Effect[]) {
   }
   s.phase = 'finished'
   s.offers = [null, null, null]
-  s.attacks.incoming = undefined
   s.attacks.current = null
   effects.push({ type: 'finished', result: s.result })
 }
@@ -215,7 +216,6 @@ function empty(s: RunState, e: Effect[]) {
   f.safeWaypoints = safeWaypoints(s.vehicle.position, DEPOT)
   f.leg = { pathId: 'return', targetHouseId: null }
   s.route.version++
-  s.attacks.incoming = undefined
   s.attacks.current = null
   s.attacks.eligibleSec = 0
   const stolenCount = s.currentSortie!.parcelIds.filter(
@@ -239,7 +239,7 @@ function deliver(s: RunState, h: string, e: Effect[]) {
       o.pickedUpAt > s.now
     )
       continue
-    const elapsedSec = clean(s.now - o.pickedUpAt),
+    const elapsedSec = clean(s.now - s.currentSortie!.departedAt),
       receipt = {
         runId: s.runId!,
         orderId: o.orderId,
@@ -249,7 +249,7 @@ function deliver(s: RunState, h: string, e: Effect[]) {
         deliveredAt: s.now,
         elapsedSec,
         basePoints: deliveryFee(HOUSE_BY_ID.get(h)!),
-        speedPoints: Math.max(0, 60 - Math.floor(elapsedSec)),
+        speedPoints: speedBonus(elapsedSec),
       }
     o.phase = 'delivered'
     p.phase = 'delivered'
@@ -275,20 +275,12 @@ function projected(s: RunState, seconds: number): Vec3 {
   const travel = s.rental.forwardSpeed * Math.max(0, seconds)
   return { x: position.x + travel * forward.x, y: position.y, z: position.z + travel * forward.z }
 }
-export function projectedStrikePosition(s: RunState, attack: Readonly<Attack>) {
-  return projected(s, attack.strikeAt - s.now)
-}
-export function onAttackCourse(s: RunState, attack: Readonly<Attack>) {
-  return s.parcels[attack.targetParcelId]?.phase === 'carried' &&
-    distance(projectedStrikePosition(s, attack), attack.impact) <= DANGER_RADIUS + EPS
-}
 export function nextThreat(s: RunState) {
-  for (const attack of [s.attacks.current, s.attacks.incoming])
-    if (attack && !attack.theftAttempted && s.parcels[attack.targetParcelId]?.phase === 'carried') return attack
-  return null
+  const a = s.attacks.current
+  return a && !a.theftAttempted && s.parcels[a.targetParcelId]?.phase === 'carried' ? a : null
 }
 export function canScheduleAttack(s: RunState) {
-  if (s.vehicle.flight?.mode !== 'delivery' || !s.collision.armed || s.attacks.incoming) return false
+  if (s.vehicle.flight?.mode !== 'delivery' || !s.collision.armed || s.attacks.current) return false
   const impact = projected(s, STRIKE_DELAY)
   if (Math.max(Math.abs(impact.x), Math.abs(impact.z)) > TOWN_LIMIT) return false
   // Avoid warning through a tower or just before completing the current delivery.
@@ -300,17 +292,14 @@ export function canScheduleAttack(s: RunState) {
 // Eligible flight time before the first warning, then time between successive appearances.
 function warningDelay(s: RunState) {
   const count = s.attacks.sortieCount
-  return count === 0 ? 0.7 : [1.7, 1.9, 1.8][(count - 1) % 3]
+  return count === 0 ? 4 : [4, 5, 4.5][(count - 1) % 3]
 }
-function attacks(s: RunState, e: Effect[]) {
+function attacks(s: RunState, e: Effect[], contact?: Attack) {
   const f = s.vehicle.flight
   if (!f || f.mode !== 'delivery') return
   const a = s.attacks.current
   if (a) {
-    if (s.now >= a.endsAt - EPS) {
-      s.attacks.current = s.attacks.incoming ?? null
-      s.attacks.incoming = undefined
-    } else if (s.now >= a.strikeAt - EPS && !a.theftAttempted) {
+    if (contact === a && !a.theftAttempted) {
       a.theftAttempted = true
       a.phase = 'retreat'
       const p = s.parcels[a.targetParcelId],
@@ -319,8 +308,7 @@ function attacks(s: RunState, e: Effect[]) {
         p?.phase === 'carried' &&
         o?.phase === 'carrying' &&
         p.orderId === o.orderId &&
-        o.parcelId === p.parcelId &&
-        onAttackCourse(s, a)
+        o.parcelId === p.parcelId
       ) {
         p.phase = 'stolen'
         o.phase = 'stolen'
@@ -331,6 +319,7 @@ function attacks(s: RunState, e: Effect[]) {
           orderId: o.orderId,
           parcelId: p.parcelId,
           at: s.now,
+          secondsFromTakeoff: clean(s.now - s.currentSortie!.departedAt),
           penalty: THEFT_PENALTY,
         }
         s.thefts.push(theft)
@@ -339,21 +328,26 @@ function attacks(s: RunState, e: Effect[]) {
         syncTarget(s)
         empty(s, e)
       }
-    } else if (a.phase === 'telegraph' && s.now >= a.strikeAt - LUNGE_DURATION - EPS)
+    }
+    if (s.now >= a.endsAt - EPS) {
+      if (!a.theftAttempted && s.parcels[a.targetParcelId]?.phase === 'carried') e.push({ type: 'dodged' })
+      a.theftAttempted = true
+      s.attacks.current = null
+    } else if (s.now >= a.strikeAt - EPS) a.phase = 'retreat'
+    else if (a.phase === 'telegraph' && s.now >= a.strikeAt - LUNGE_DURATION - EPS)
       a.phase = 'lunge'
   }
   if (s.attacks.eligibleSec < warningDelay(s) - EPS || !canScheduleAttack(s)) return
   const candidates = carried(s).sort(
     (a, b) => a.pickedUpAt! - b.pickedUpAt! || a.n - b.n,
   )
-  const reserved = s.attacks.current?.theftAttempted ? undefined : s.attacks.current?.targetParcelId
-  const target = candidates.find(order => order.parcelId !== reserved) ?? candidates[0]
+  const target = candidates[0]
   if (!target) return
   const n = s.attacks.nextIndex++
   const attack = {
     attackId: s.runId + ':attack:' + n,
     n,
-    direction: 'front' as const,
+    direction: (['front', 'frontLeft', 'above', 'frontRight'] as const)[n % 4],
     phase: 'telegraph' as const,
     targetOrderId: target.orderId,
     targetParcelId: target.parcelId!,
@@ -364,8 +358,7 @@ function attacks(s: RunState, e: Effect[]) {
     endsAt: clean(s.now + ATTACK_END),
     theftAttempted: false,
   }
-  if (s.attacks.current) s.attacks.incoming = attack
-  else s.attacks.current = attack
+  s.attacks.current = attack
   s.attacks.sortieCount++
   s.attacks.eligibleSec = 0
   e.push({ type: 'attackWarning', attack: { ...attack } })
@@ -401,7 +394,7 @@ function vehicleEvent(s: RunState) {
       v.autoBoard = false
       v.phase = 'boarding'
       v.boardingStartedAt = s.now
-      v.completesAt = clean(s.now + BOARDING_SECONDS)
+      v.completesAt = clean(s.now + boardingSeconds(s.firstDepartureAt))
     } else v.phase = 'summoned'
   }
   else if (v.phase === 'landing') {
@@ -463,16 +456,15 @@ function collide(s: RunState, f: Flight, contacts: ReturnType<typeof sweepContac
   const simultaneous = contacts.filter(contact => contact.at <= hit.at + EPS)
   const obstacleIds = simultaneous.map(contact => contact.obstacleId)
   if (s.collision.armed) {
-    const accident = {
+    const accident: Accident = {
       accidentId: s.runId + ':accident:' + s.accidents.length,
-      at: s.now, obstacleIds, penalty: 30 as const,
+      at: s.now, obstacleIds, penalty: ACCIDENT_PENALTY,
     }
     s.accidents.push(accident)
     effects.push({ type: 'accident', accident })
     s.collision.armed = false
     s.collision.recoveringUntil = clean(s.now + 0.4)
     f.input = ZERO
-    s.attacks.incoming = undefined
     s.attacks.current = null
     s.attacks.eligibleSec = 0
   }
@@ -517,7 +509,7 @@ function move(s: RunState, f: Flight, to: number, effects: Effect[]) {
   let end = Math.min(to, (Math.floor(from * 60 + 1e-7) + 1) / 60)
   if (s.collision.clearSince !== null) end = Math.min(end, s.collision.clearSince + 0.5)
   const attack = s.attacks.current
-  const charging = s.collision.armed
+  const charging = s.collision.armed && !attack
   if (attack) {
     const boundary = attack.phase === 'telegraph' ? attack.strikeAt - LUNGE_DURATION
       : attack.phase === 'lunge' ? attack.strikeAt : attack.endsAt
@@ -533,7 +525,10 @@ function move(s: RunState, f: Flight, to: number, effects: Effect[]) {
   const house = HOUSE_BY_ID.get(f.leg.targetHouseId!)
   const fraction = house ? roofEntry(a, proposed.position, house) : null
   const roofAt = fraction === null ? Infinity : from + (end - from) * fraction
-  const eventTime = clean(Math.min(end, contacts[0]?.at ?? Infinity, roofAt))
+  const hit = attack && !attack.theftAttempted && s.parcels[attack.targetParcelId]?.phase === 'carried'
+    ? enemyContact(attack, from, end, s.vehicle, proposed, s.rental.reindeerType) : Infinity
+  const enemyAt = Number.isFinite(hit) ? from + (end - from) * hit : Infinity
+  const eventTime = clean(Math.min(end, contacts[0]?.at ?? Infinity, roofAt, enemyAt))
   const moved = eventTime === end ? proposed : predict(eventTime)
   f.distance += Math.hypot(moved.position.x - a.x, moved.position.z - a.z)
   f.offset = { lateral: 4 * f.input.lateral, vertical: moved.position.y - DEPOT.y }
@@ -552,7 +547,7 @@ function move(s: RunState, f: Flight, to: number, effects: Effect[]) {
   }
   if (house && roofAt <= s.now + EPS) deliver(s, house.id, effects)
   guide(s, f)
-  attacks(s, effects)
+  attacks(s, effects, enemyAt <= s.now + EPS ? attack ?? undefined : undefined)
 }
 
 export function advanceTo(state: RunState, toSec: number): Transition {
@@ -707,7 +702,7 @@ export function applyCommand(state: RunState, c: Command): Transition {
     case 'summon':
       if (warehouse && s.route.confirmed && routeValid(s)) {
         v.phase = 'summoning'
-        v.completesAt = clean(s.now + 1)
+        v.completesAt = clean(s.now + summonSeconds(s.firstDepartureAt))
       }
       break
     case 'backToWarehouse':
@@ -722,7 +717,7 @@ export function applyCommand(state: RunState, c: Command): Transition {
         v.phase = warehouse ? 'summoning' : 'boarding'
         v.autoBoard = warehouse
         v.boardingStartedAt = warehouse ? undefined : s.now
-        v.completesAt = clean(s.now + (warehouse ? 1 : BOARDING_SECONDS))
+        v.completesAt = clean(s.now + (warehouse ? summonSeconds(s.firstDepartureAt) : boardingSeconds(s.firstDepartureAt)))
       }
       break
     case 'setEvasion':

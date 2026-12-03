@@ -10,7 +10,7 @@ import { shiftMaximum } from '../../src/domain/awards'
 function upperBound(rental: Rental) {
   const choices = HOUSES.map(h => {
     const outbound = (Math.hypot(h.x - DEPOT.x, h.z - DEPOT.z) - 6) / rental.forwardSpeed
-    const points = rental.capacity * (deliveryFee(h) + Math.max(0, 60 - Math.floor(2 + outbound)))
+    const points = rental.capacity * (deliveryFee(h) + 3 * Math.max(0, 60 - Math.floor(outbound)))
     return { points, outbound, cycle: 2 * outbound + 3 }
   })
   const scoreLimit = Math.ceil(360 * Math.max(...choices.map(c => c.points / c.cycle)))
@@ -50,7 +50,8 @@ test('the full-shift ceiling is attainable with ordinary orders, flight, evasion
     }
     send({ type: 'setTrace', payload: { points: [DEPOT, { ...house, houseId: house.id }], routeVersion: s.route.version } })
     for (const type of ['confirmRoute','board'] as const) send({ type, payload: { routeVersion: s.route.version } })
-    advanceTo(s, s.now + 2)
+    advanceTo(s, s.vehicle.completesAt!)
+    advanceTo(s, s.vehicle.completesAt!)
     const departure = s.now
     const time = (Math.hypot(house.x - DEPOT.x, house.z - DEPOT.z) - 6) / s.rental.forwardSpeed
     const arrival = departure + time + 0.000001

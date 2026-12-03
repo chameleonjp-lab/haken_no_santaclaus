@@ -4,6 +4,7 @@ import { traceStops, act, expect, tap, test } from './fixture'
 test('T21 T23 T24 T28 languages, stored choices, private share and mobile controls', async ({
   game: p,
 }) => {
+  await expect(act(p, 'lang')).toContainText('言語')
   await p.locator('#name').fill('PrivateName')
   const link = new URL(
     (await p.getByTestId('share').getAttribute('href')) ?? '',
@@ -58,6 +59,7 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
   ]) {
     await p.setViewportSize(size)
     await tap(p, 'start')
+    await expect(p.locator('.first-guide')).toHaveCount(size.width === 402 ? 1 : 0)
     await expect(act(p, 'accept')).toHaveCount(3)
     for (const node of [...(await act(p, 'accept').all()), act(p, 'refreshOffers')]) {
       // All three live offers and their controls must already fit before scrolling.
@@ -85,11 +87,10 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
     await expect(p.locator('.result-total')).toContainText('0')
     await expect(p.locator('.award')).toHaveText(messages.th.awardRookie)
     const details = p.locator('.result-details')
-    await expect(details).not.toHaveAttribute('open', '')
+    await expect(details).toHaveAttribute('open', '')
     const replay = await act(p, 'again').boundingBox()
     expect(replay!.y + replay!.height).toBeLessThanOrEqual(size.height)
-    await details.locator('summary').click({ force: true })
-    await expect(details.locator('dl')).toBeVisible()
+    await expect(details.locator('.points-ledger > div')).toHaveCount(5)
     expect(await act(p, 'again').boundingBox()).toEqual(replay)
     await tap(p, 'again')
   }
@@ -104,7 +105,7 @@ test('T05 T16 T22 stale offer, held key, pause and reload', async ({
   const rect = (await offer.boundingBox())!
   await p.mouse.move(rect.x + 12, rect.y + 12)
   await p.mouse.down()
-  await p.clock.fastForward(8050)
+  await p.clock.fastForward(14050)
   await p.mouse.up()
   await expect(offer).not.toHaveAttribute('data-order', old!)
   await expect(act(p, 'pickup')).toHaveCount(0)
@@ -154,7 +155,7 @@ test('T21 T31 six accepted parcels, scrollable stops and route ordering', async 
   expect(bounds.width).toBeGreaterThanOrEqual(44)
   expect(bounds.height).toBeGreaterThanOrEqual(44)
   await tap(p, 'confirm')
-  await p.clock.fastForward(1000)
+  await p.clock.fastForward(1600)
   await expect(p.locator('.work-actions')).toContainText('乗車中')
 })
 
@@ -165,7 +166,7 @@ test('短い横画面で内訳を開いても結果のボタン全体が画面�
   await tap(game, 'pause')
   await tap(game, 'retire')
   await tap(game, 'retireNow')
-  await game.locator('.result-details summary').click({ force: true })
+  await expect(game.locator('.result-details')).toHaveAttribute('open', '')
   for (const action of ['again', 'home']) {
     const box = await act(game, action).boundingBox()
     expect(box!.y + box!.height).toBeLessThanOrEqual(320)

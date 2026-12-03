@@ -12,8 +12,8 @@ async function collectParcel(page: Page, slot = 0) {
 
 async function depart(page: Page) {
   await press(page, 'confirm')
-  await page.clock.fastForward(1100)
-  await page.clock.fastForward(700)
+  await page.clock.fastForward(1700)
+  await page.clock.fastForward(2100)
   await page.clock.fastForward(200)
   await page.clock.fastForward(200)
   await expect(page.locator('.flight-nav')).toBeVisible()
@@ -68,7 +68,7 @@ for (const [width, height] of [[568, 320], [700, 402]]) {
         await game.mouse.down()
         await expect(game.locator('#stick')).toBeVisible()
         await game.mouse.up()
-        for (let i = 0; i < 6; i++) await game.clock.fastForward(200)
+        for (let i = 0; i < 20; i++) await game.clock.fastForward(200)
         const warning = await fits(game.locator('.warning'), width, height)
         expect(warning.y + warning.height).toBeLessThanOrEqual(dock.y)
         await press(game, 'route')
@@ -237,7 +237,7 @@ test.describe('横画面の荷物一覧', () => {
     expect(await act(game, 'confirm').boundingBox()).toEqual(confirm)
     await traceStops(game)
     await press(game, 'confirm')
-    await game.clock.fastForward(1000)
+    await game.clock.fastForward(1600)
     await expect(game.locator('.work-actions')).toContainText(messages.ru.boarding)
   })
 })

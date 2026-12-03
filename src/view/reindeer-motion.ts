@@ -125,6 +125,7 @@ export interface DeerFrame {
   progress: number
   home: boolean
   watching?: boolean
+  celebrate?: boolean
   strideTime: number
   lateral: number
   vertical: number
@@ -183,8 +184,9 @@ export class ReindeerMotion {
     const rest = 1 - weight,
       breath = Math.sin((tau * f.time) / c.wait),
       swing = Math.sin(tau * f.time)
+    const hop = f.celebrate ? Math.max(0, Math.sin(f.time * 4)) ** 2 : 0
     this.root.position.y =
-      c.ground * this.root.scale.y -
+      c.ground * this.root.scale.y + .38 * hop -
       impulse * (this.kind === 'large' ? 0.03 : 0.02)
     const turn = (name: string, pitch: number, yaw = 0, roll = 0) => {
       if (sideFacing) this.pose.turn(name, -roll, yaw, pitch)
@@ -234,7 +236,7 @@ export class ReindeerMotion {
             f.alert * (i === 0 ? 6 : 3)),
       )
       const knee =
-        impulse * c.crouch +
+        12 * hop + impulse * c.crouch +
         settle * (this.kind === 'large' ? 12 : 6) +
         f.accident * 9
       const fore = f.vertical * c.fold * weight + f.accident * 8
