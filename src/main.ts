@@ -470,8 +470,11 @@ function paint(force = false) {
         if (board.innerHTML !== rows) board.innerHTML = rows
       }
     } else {
+      const activeControl = !panel && surface.contains(document.activeElement)
+        ? controlSelector(document.activeElement) : ''
       art.replaceChildren()
       surface.innerHTML = work(t, s)
+      if (activeControl) surface.querySelector<HTMLElement>(activeControl + ':enabled')?.focus({ preventScroll: true })
       stickVisual()
     }
   }

@@ -119,6 +119,7 @@ test.describe('キーボード操縦', () => {
     await game.clock.fastForward(200)
     expect(await heading()).toBeCloseTo(heldHeading, 6)
     await expect(altitude).toHaveText(heldAltitude!)
+    await expect(map).toBeFocused()
     await game.keyboard.press('Enter')
     await game.clock.fastForward(50)
     await expect(act(game, 'close')).toBeFocused()

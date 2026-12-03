@@ -135,7 +135,7 @@ test('描いた曲がり角は案内だけに使い、指で機首を曲げる',
   await board.scrollIntoViewIfNeeded()
   const path = await board.evaluate((el: SVGSVGElement) => {
     const target = el.querySelector<SVGCircleElement>('[data-map-house] circle')!
-    return [[0, 18], [0, 43], [target.cx.baseVal.value, target.cy.baseVal.value]].map(([x,z]) => {
+    return [[0, 18], [0, 33], [target.cx.baseVal.value, target.cy.baseVal.value]].map(([x,z]) => {
       const p = new DOMPoint(x,z).matrixTransform(el.getScreenCTM()!)
       return { x: p.x, y: p.y }
     })
@@ -146,10 +146,10 @@ test('描いた曲がり角は案内だけに使い、指で機首を曲げる',
   await game.mouse.up()
   await expect(act(game, 'confirm')).toBeDisabled()
   await game.mouse.click(path[2].x, path[2].y)
-  await expect(board.locator('.planned-line')).toHaveAttribute('points', /0,18 0,4[23] -54,57/)
+  await expect(board.locator('.planned-line')).toHaveAttribute('points', /0,18 0,3[234] -54,57/)
   await tap(game, 'confirm')
   await game.clock.fastForward(1000)
-  for (let i=0; i<19; i++) await game.clock.fastForward(200)
+  for (let i=0; i<15; i++) await game.clock.fastForward(200)
   const map = game.locator('.flight-nav')
   const pilot = map.locator('.map-pilot')
   const pose = () => pilot.evaluate(p => {
@@ -157,7 +157,7 @@ test('描いた曲がり角は案内だけに使い、指で機首を曲げる',
     return { x,z,bearing }
   })
   const before = await pose()
-  expect(before.z).toBeGreaterThan(43)
+  expect(before.z).toBeGreaterThan(33)
   expect(Math.abs(before.x)).toBeLessThan(2)
   expect(Math.abs(before.bearing)).toBeCloseTo(180, 0)
   await expect(map.locator('output')).toContainText(/\d+ m/)
