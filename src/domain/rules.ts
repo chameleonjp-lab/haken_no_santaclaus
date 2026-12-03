@@ -1,6 +1,8 @@
-export const RULES_VERSION = 'santa-manual-v5'
+export const RULES_VERSION = 'santa-manual-v6'
 export const SCENARIO_ID = 'christmas-blocks-v5'
-export const THEFT_PENALTY = 90
+export const THEFT_PENALTY = 70
+export const ACCIDENT_PENALTY = 50
+export const speedBonus = (seconds: number) => 3 * Math.max(0, 60 - Math.floor(seconds))
 export const BOARDING_SECONDS = 1
 
 export const ATTACK_SPEED = 1.3

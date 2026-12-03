@@ -13,11 +13,12 @@ import {
   RENTALS,
   samplePath,
 } from '../content/town'
-import { ATTACK_END, BOARDING_SECONDS, STRIKE_DELAY, LUNGE_DURATION, RULES_VERSION, SCENARIO_ID, THEFT_PENALTY } from './rules'
+import { ATTACK_END, BOARDING_SECONDS, STRIKE_DELAY, LUNGE_DURATION, RULES_VERSION, SCENARIO_ID, speedBonus, ACCIDENT_PENALTY, THEFT_PENALTY } from './rules'
 import { enemyContact } from './ambush'
 import { roofEntry, sweepContacts } from './geometry'
 import { distance, fly, heading, passedWaypoint, safeWaypoints, snappedTrace } from './manual-flight'
 import type {
+  Accident,
   Attack,
   Command,
   Effect,
@@ -156,7 +157,7 @@ export function hasOrderSpace(s: RunState) {
 const theftTotal = (s: RunState) => s.thefts.reduce((sum, theft) => sum + theft.penalty, 0)
 export const liveScore = (s: RunState) =>
   s.receipts.reduce((v, r) => v + r.basePoints + r.speedPoints, 0) -
-  30 * s.accidents.length -
+  s.accidents.reduce((sum, a) => sum + a.penalty, 0) -
   theftTotal(s)
 function finish(s: RunState, reason: 'retired' | 'timeout', effects: Effect[]) {
   if (s.result) return
@@ -179,7 +180,7 @@ function finish(s: RunState, reason: 'retired' | 'timeout', effects: Effect[]) {
     basePoints: s.receipts.reduce((total, r) => total + r.basePoints, 0),
     speedPoints: s.receipts.reduce((v, r) => v + r.speedPoints, 0),
     accidents: [...s.accidents],
-    accidentPenalty: s.accidents.length * 30,
+    accidentPenalty: s.accidents.reduce((sum, a) => sum + a.penalty, 0),
     thefts: [...s.thefts],
     theftPenalty: theftTotal(s),
     quotaShortfall,
@@ -248,7 +249,7 @@ function deliver(s: RunState, h: string, e: Effect[]) {
         deliveredAt: s.now,
         elapsedSec,
         basePoints: deliveryFee(HOUSE_BY_ID.get(h)!),
-        speedPoints: Math.max(0, 60 - Math.floor(elapsedSec)),
+        speedPoints: speedBonus(elapsedSec),
       }
     o.phase = 'delivered'
     p.phase = 'delivered'
@@ -453,9 +454,9 @@ function collide(s: RunState, f: Flight, contacts: ReturnType<typeof sweepContac
   const simultaneous = contacts.filter(contact => contact.at <= hit.at + EPS)
   const obstacleIds = simultaneous.map(contact => contact.obstacleId)
   if (s.collision.armed) {
-    const accident = {
+    const accident: Accident = {
       accidentId: s.runId + ':accident:' + s.accidents.length,
-      at: s.now, obstacleIds, penalty: 30 as const,
+      at: s.now, obstacleIds, penalty: ACCIDENT_PENALTY,
     }
     s.accidents.push(accident)
     effects.push({ type: 'accident', accident })

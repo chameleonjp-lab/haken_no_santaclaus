@@ -34,7 +34,7 @@ test('中型で遠い屋根に向かい、上を離した時刻と盗難を比�
     if (!stolen) assert.ok(Math.abs(s.vehicle.position.y - (12 + held * 2.5)) < 1e-8)
     assert.equal(s.thefts.length, stolen)
     send({ type: 'retire' })
-    assert.equal(s.result!.theftPenalty, stolen * 90)
-    assert.equal(s.result!.evaluationTotal, -640 - stolen * 90)
+    assert.equal(s.result!.theftPenalty, stolen * 70)
+    assert.equal(s.result!.evaluationTotal, -640 - stolen * 70)
   }
 })

@@ -210,7 +210,7 @@ function effects(list: readonly Effect[]) {
         break
       }
       case 'accident':
-        messages.push(t('accident') + '　−30')
+        messages.push(t('accident') + '　−' + e.accident.penalty)
         break
       case 'stolen':
         messages.push('⚠ ' + t('stolen') + '　−' + e.theft.penalty)

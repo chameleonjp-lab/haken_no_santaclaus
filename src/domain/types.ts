@@ -136,7 +136,7 @@ export type Accident = Readonly<{
   accidentId: Id
   at: Sec
   obstacleIds: readonly Id[]
-  penalty: 30
+  penalty: 30 | 50
 }>
 export type Theft = Readonly<{
   theftId: Id
@@ -145,7 +145,7 @@ export type Theft = Readonly<{
   orderId: Id
   parcelId: Id
   at: Sec
-  penalty: 90 | 250
+  penalty: 70 | 90 | 250
 }>
 export type ReturnQuote = Readonly<{
   routeVersion: number
