@@ -6,7 +6,7 @@ import {
 } from '../../src/domain/game'
 import { clearance, DEPOT, GIFTS, HOUSES, HOUSE_BY_ID, OBSTACLES, ORDER_HOUSES } from '../../src/content/town'
 import { roofEntry, sweepContacts } from '../../src/domain/geometry'
-import { onAttackCourse } from '../../src/domain/simulation'
+import { nextThreat, onAttackCourse } from '../../src/domain/simulation'
 import { plotStops, shift, stick } from '../../tools/playtest/shift'
 
 const ready = { scene: true, input: true, content: true }
@@ -563,6 +563,7 @@ test('T33 T34 the empty notice counts just this sortie and never redirects an at
   advanceTo(s, attack.strikeAt - 0.005)
   assert.equal(s.orders[first].phase, 'delivered')
   s.vehicle.position = attack.impact
+  assert.equal(onAttackCourse(s, attack), false)
   advanceTo(s, attack.strikeAt)
   assert.equal(attack.theftAttempted, true)
   assert.equal(s.orders[second].phase, 'carrying')
@@ -570,4 +571,25 @@ test('T33 T34 the empty notice counts just this sortie and never redirects an at
   s.vehicle.position = { x: secondHouse.x, y: 12, z: secondHouse.z }
   const events = advanceTo(s, s.now + 0.1).effects
   assert.ok(events.some(e => e.type === 'cargoEmpty' && e.deliveredAll && e.stolenCount === 0))
+})
+
+test('overlapping attackers lock separate cargo and both can steal in straight flight', () => {
+  const s = run('large')
+  const firstOrder = accept(s, 1), nextOrder = accept(s, 2)
+  pack(s, firstOrder)
+  pack(s, nextOrder)
+  plot(s, [DEPOT, { x: 210, z: 190 }, ...s.route.stops.map(stop => roof(stop.houseId))])
+  depart(s)
+  advanceTo(s, 4.4)
+  const first = s.attacks.current!, next = s.attacks.incoming!
+  assert.equal(nextThreat(s), first)
+  assert.equal(first.targetOrderId, firstOrder)
+  assert.equal(next.targetOrderId, nextOrder)
+  advanceTo(s, first.strikeAt)
+  assert.deepEqual(s.thefts.map(hit => hit.orderId), [firstOrder])
+  assert.equal(nextThreat(s), next)
+  advanceTo(s, next.strikeAt)
+  assert.deepEqual(s.thefts.map(hit => hit.orderId), [firstOrder, nextOrder])
+  assert.equal(s.vehicle.flight!.mode, 'safeReturn')
+  assert.equal(nextThreat(s), null)
 })

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import type { ReindeerType, DeliveryPose } from '../domain/types'
+import type { ReindeerType, Vec3 } from '../domain/types'
 import motionUrl from 'virtual:human-motion-url'
 import type { HumanMotion, HumanFrame } from './human-motion'
 import {
@@ -230,21 +230,15 @@ export class DeliveryModels {
 
   cargoCenterAt(
     slot: number,
-    pose: DeliveryPose,
-    bank: number,
+    position: Vec3,
+    rotation: T.Quaternion,
     target: T.Vector3,
   ) {
-    const tilt = new T.Euler(
-      0,
-      Math.atan2(pose.forward.x, pose.forward.z),
-      bank,
-      'YXZ',
-    )
-    target.copy(this.centers[slot]).applyEuler(tilt)
+    target.copy(this.centers[slot]).applyQuaternion(rotation)
     return target.set(
-      target.x + pose.position.x,
-      target.y + pose.position.y,
-      target.z + pose.position.z,
+      target.x + position.x,
+      target.y + position.y,
+      target.z + position.z,
     )
   }
   cargoCenter(slot: number, target: T.Vector3) {

@@ -13,7 +13,7 @@ import {
   RENTALS,
   samplePath,
 } from '../content/town'
-import { ATTACK_END, STRIKE_DELAY, LUNGE_DURATION, DANGER_RADIUS, RULES_VERSION, SCENARIO_ID, THEFT_PENALTY } from './rules'
+import { ATTACK_END, BOARDING_SECONDS, STRIKE_DELAY, LUNGE_DURATION, DANGER_RADIUS, RULES_VERSION, SCENARIO_ID, THEFT_PENALTY } from './rules'
 import { roofEntry, sweepContacts } from './geometry'
 import { distance, fly, heading, passedWaypoint, safeWaypoints, snappedTrace } from './manual-flight'
 import type {
@@ -279,7 +279,13 @@ export function projectedStrikePosition(s: RunState, attack: Readonly<Attack>) {
   return projected(s, attack.strikeAt - s.now)
 }
 export function onAttackCourse(s: RunState, attack: Readonly<Attack>) {
-  return distance(projectedStrikePosition(s, attack), attack.impact) <= DANGER_RADIUS + EPS
+  return s.parcels[attack.targetParcelId]?.phase === 'carried' &&
+    distance(projectedStrikePosition(s, attack), attack.impact) <= DANGER_RADIUS + EPS
+}
+export function nextThreat(s: RunState) {
+  for (const attack of [s.attacks.current, s.attacks.incoming])
+    if (attack && !attack.theftAttempted && s.parcels[attack.targetParcelId]?.phase === 'carried') return attack
+  return null
 }
 export function canScheduleAttack(s: RunState) {
   if (s.vehicle.flight?.mode !== 'delivery' || !s.collision.armed || s.attacks.incoming) return false
@@ -337,9 +343,11 @@ function attacks(s: RunState, e: Effect[]) {
       a.phase = 'lunge'
   }
   if (s.attacks.eligibleSec < warningDelay(s) - EPS || !canScheduleAttack(s)) return
-  const target = carried(s).sort(
+  const candidates = carried(s).sort(
     (a, b) => a.pickedUpAt! - b.pickedUpAt! || a.n - b.n,
-  )[0]
+  )
+  const reserved = s.attacks.current?.theftAttempted ? undefined : s.attacks.current?.targetParcelId
+  const target = candidates.find(order => order.parcelId !== reserved) ?? candidates[0]
   if (!target) return
   const n = s.attacks.nextIndex++
   const attack = {
@@ -393,7 +401,7 @@ function vehicleEvent(s: RunState) {
       v.autoBoard = false
       v.phase = 'boarding'
       v.boardingStartedAt = s.now
-      v.completesAt = clean(s.now + 1)
+      v.completesAt = clean(s.now + BOARDING_SECONDS)
     } else v.phase = 'summoned'
   }
   else if (v.phase === 'landing') {
@@ -714,7 +722,7 @@ export function applyCommand(state: RunState, c: Command): Transition {
         v.phase = warehouse ? 'summoning' : 'boarding'
         v.autoBoard = warehouse
         v.boardingStartedAt = warehouse ? undefined : s.now
-        v.completesAt = clean(s.now + 1)
+        v.completesAt = clean(s.now + (warehouse ? 1 : BOARDING_SECONDS))
       }
       break
     case 'setEvasion':

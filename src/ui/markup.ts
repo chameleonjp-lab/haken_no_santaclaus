@@ -1,4 +1,4 @@
-import { onAttackCourse } from '../domain/simulation'
+import { nextThreat, onAttackCourse } from '../domain/simulation'
 import { deliveryFee, DEPOT, HOUSE_BY_ID } from '../content/town'
 import { routeMap, updateFlightMap } from './route-map'
 import type { RoutePoint } from '../domain/types'
@@ -255,7 +255,7 @@ export function dispatch(t: Tr, s: RunState) {
     if (!o) return ''
     const h = HOUSE_BY_ID.get(o.houseId)!
     const distance = Math.hypot(h.x - DEPOT.x, h.z - DEPOT.z)
-    const meters = Math.round(distance)
+    const meters = Math.floor(distance)
     const seconds = Math.ceil(distance / s.rental.forwardSpeed)
     return `<li class="dispatch-card">
       <span class="gift-tile" aria-hidden="true">${icons[o.gift]}</span>
@@ -273,8 +273,8 @@ export function dispatchFooter(t: Tr, s: RunState) {
     (waiting && s.vehicle.phase === 'warehouse' ? button('loadOrders','loadOrders',t,'primary') : '') + '</footer>'
 }
 export function attackWarning(t: Tr, s: RunState, terminal = false) {
-  const warn = s.attacks.current
-  if (!warn || warn.phase === 'retreat') return ''
+  const warn = nextThreat(s)
+  if (!warn) return ''
   const message = '⚠ ' + esc(t('approach')) + ' · ' + esc(t(warn.direction)) +
     ' <span data-strike="' + warn.strikeAt + '"></span><b data-danger></b>'
   return terminal
@@ -377,9 +377,10 @@ export function updateTimes(t: Tr, s: RunState) {
   for (const a of document.querySelectorAll<HTMLElement>('[data-strike]'))
     a.textContent =
       Math.max(0, Number(a.dataset.strike) - s.now).toFixed(1) + 's'
+  const threat = nextThreat(s)
   for (const danger of document.querySelectorAll<HTMLElement>('[data-danger]')) {
-    if (!s.attacks.current || !s.vehicle.flight) continue
-    const inside = onAttackCourse(s, s.attacks.current)
+    if (!threat || !s.vehicle.flight) continue
+    const inside = onAttackCourse(s, threat)
     const label = (inside ? '⚠ ' : '✓ ') + t(inside ? 'inside' : 'outside')
     if (danger.textContent !== label) {
       danger.textContent = label

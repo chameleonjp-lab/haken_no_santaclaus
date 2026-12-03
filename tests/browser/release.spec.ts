@@ -144,3 +144,18 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await p.clock.fastForward(16)
   await expect(p.locator('[data-panel=route] .stops li')).toHaveCount(1)
 })
+
+test('自動召喚から離陸をまたぐ7秒の描画中断では荷物と勤務時間を保つ', async ({ game }) => {
+  await tap(game, 'start')
+  await act(game, 'accept').nth(2).tap({ force: true })
+  await traceStops(game)
+  await tap(game, 'confirm')
+  await game.clock.fastForward(7000)
+  await expect(game.getByRole('dialog')).toContainText('画面の更新が途切れた')
+  await expect(game.locator('[data-clock]')).toHaveText('06:00')
+  await expect(game.locator('.cargo b')).toContainText('運搬中 1')
+  await tap(game, 'resume')
+  for (let i = 0; i < 11; i++) await game.clock.fastForward(200)
+  await expect(game.locator('.flight-nav')).toBeVisible()
+  await expect(game.locator('.warning')).toHaveCount(0)
+})

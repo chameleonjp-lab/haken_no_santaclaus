@@ -2,7 +2,7 @@ import type {
   RunState,
   ReindeerType,
   Attack,
-  DeliveryPose,
+  Vec3,
 } from '../domain/types'
 
 export const unit = (x: number) => Math.max(0, Math.min(1, x))
@@ -111,7 +111,7 @@ export class MotionCues {
   acceptedAt = -Infinity
   confirmedAt = -Infinity
   warning?: Readonly<Attack>
-  deliveries = new Map<string, { pose: DeliveryPose; bank: number }>()
+  deliveries = new Map<string, { position: Vec3; yaw: number; bank: number }>()
   reset() {
     this.reading = this.selected = false
     this.acceptedAt = this.confirmedAt = -Infinity

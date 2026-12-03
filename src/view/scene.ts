@@ -1,4 +1,4 @@
-import { onAttackCourse, projectedStrikePosition } from '../domain/simulation'
+import { nextThreat, onAttackCourse, projectedStrikePosition } from '../domain/simulation'
 import { BLOCKS } from '../content/town'
 import { ATTACK_SPEED, DANGER_RADIUS } from '../domain/rules'
 import * as T from 'three'
@@ -919,12 +919,10 @@ export class NightScene {
       this.selected +=
         (Number(cues.selected) - this.selected) * Math.min(1, elapsed / 0.12)
     }
-    this.workTime = t
     this.lastVertical = offsetY
     const headingYaw = rig.rotation.y
-    if (!fly || !Number.isFinite(elapsed) || elapsed > 0.5) this.sledYaw = headingYaw
-    const yawError = Math.atan2(Math.sin(headingYaw - this.sledYaw), Math.cos(headingYaw - this.sledYaw))
-    if (fly && elapsed > 0) this.sledYaw += yawError * -Math.expm1(-elapsed / 0.38)
+    this.sledYaw = fly ? this.sledYawAt(t, headingYaw) : headingYaw
+    this.workTime = t
     if (fly) rig.rotation.y = this.sledYaw
     const leadYaw = fly ? Math.atan2(Math.sin(headingYaw - this.sledYaw), Math.cos(headingYaw - this.sledYaw)) : 0
     if (fly && !steady) rig.rotation.z = this.lateral * 0.12
@@ -1135,6 +1133,12 @@ export class NightScene {
       }
     }
   }
+  sledYawAt(at: number, heading: number) {
+    const elapsed = at - this.workTime
+    if (!Number.isFinite(elapsed) || elapsed > 0.5) return heading
+    const error = Math.atan2(Math.sin(heading - this.sledYaw), Math.cos(heading - this.sledYaw))
+    return this.sledYaw + error * -Math.expm1(-Math.max(0, elapsed) / 0.38)
+  }
   bankAt(at: number, offsetX: number, kind: ReindeerType) {
     const dt = at - this.workTime
     if (dt <= 0 || !Number.isFinite(dt)) return this.lateral * 0.12
@@ -1165,15 +1169,10 @@ export class NightScene {
       if (slot === undefined) continue
       const launch = cues.deliveries.get(receipt.parcelId)
       if (launch) {
-        this.cast.cargoCenterAt(slot, launch.pose, launch.bank, d.from)
         d.rotation.setFromEuler(
-          this.parcelTilt.set(
-            0,
-            Math.atan2(launch.pose.forward.x, launch.pose.forward.z),
-            launch.bank,
-            'YXZ',
-          ),
+          this.parcelTilt.set(0, launch.yaw, launch.bank, 'YXZ'),
         )
+        this.cast.cargoCenterAt(slot, launch.position, d.rotation, d.from)
       } else {
         this.cast.cargoCenter(slot, d.from)
         d.rotation.copy(this.cast.rig.quaternion)
@@ -1211,7 +1210,8 @@ export class NightScene {
   private enemy(s: RunState, cues: MotionCues) {
     const active = s.attacks.current
     const incoming = s.attacks.incoming
-    this.dangerRing.visible = !!s.vehicle.flight && !!active && !active.theftAttempted
+    const threat = nextThreat(s)
+    this.dangerRing.visible = !!s.vehicle.flight && !!threat
     for (const latest of [active ?? cues.warning, incoming]) {
       if (!latest || !this.foes.length) continue
       const foe = this.foes[latest.n % this.foes.length]
@@ -1226,19 +1226,19 @@ export class NightScene {
       const present = !!a && (a === active || a === incoming || !!withdrawing) && !!s.vehicle.flight
       if (!present && foe.root.visible) foe.motion.stop()
       foe.root.visible = present
-      if (present && a) this.drawFoe(s, foe, a, stolen)
+      if (present && a) this.drawFoe(s, foe, a, stolen, a === threat)
     }
   }
-  private drawFoe(s: RunState, foe: FoeActor, a: Attack, stolen: boolean) {
+  private drawFoe(s: RunState, foe: FoeActor, a: Attack, stolen: boolean, showRing: boolean) {
     const u = s.now - a.strikeAt, age = 2 + u * ATTACK_SPEED
     const inside = onAttackCourse(s, a)
-    foe.motion.setDanger(u < 0 ? inside : stolen)
+    foe.motion.setDanger(u < 0 && inside)
     foe.motion.pose(age, stolen)
     foe.gift.visible = stolen && u >= 0
     const center = this.dangerWorld.set(a.impact.x, a.impact.y, a.impact.z)
     const dir = this.foeDirection.set(a.fromForward.x, 0, a.fromForward.z)
 
-    if (this.dangerRing.visible && a === s.attacks.current) {
+    if (showRing) {
       this.dangerRing.position.copy(center)
       this.dangerRing.rotation.y = Math.atan2(dir.x, dir.z)
       this.dangerRing.material.opacity = 0.75 + 0.23 * Math.cos(age * 12)

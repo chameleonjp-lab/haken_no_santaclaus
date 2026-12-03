@@ -175,3 +175,18 @@ test('描いた曲がり角は案内だけに使い、指で機首を曲げる',
   await game.clock.fastForward(200)
   expect((await pose()).bearing).toBeCloseTo(steered.bearing, 3)
 })
+
+test('追加受注した配達先は、描き終えたルートの続きに足せる', async ({ game }) => {
+  await tap(game, 'start')
+  await tap(game, 'accept')
+  await traceStops(game)
+  const line = game.locator('[data-trace-board] .planned-line')
+  const original = await line.getAttribute('points')
+  await game.getByRole('dialog').locator('[data-act=dispatch]').tap()
+  await act(game, 'accept').nth(1).tap({ force: true })
+  await expect(line).toHaveAttribute('points', original!)
+  await expect(act(game, 'confirm')).toBeDisabled()
+  await game.locator('[data-act=traceHouse][aria-pressed=false]').tap()
+  await expect(act(game, 'confirm')).toBeEnabled()
+  expect((await line.getAttribute('points'))!.startsWith(original + ' ')).toBe(true)
+})

@@ -1,6 +1,8 @@
 import { HomeClock, MotionCues } from './view/motion-state'
 import './ui/styles.css'
 import { HOUSE_BY_ID } from './content/town'
+import { BOARDING_SECONDS } from './domain/rules'
+import { nextThreat } from './domain/simulation'
 import type { RoutePoint } from './domain/types'
 import { addTracePoint, boardPoint, markVisits, startTrace } from './ui/route-map'
 import {
@@ -185,9 +187,11 @@ function effects(list: readonly Effect[]) {
       case 'attackWarning':
         motionInput.warning = e.attack
         break
-      case 'delivered':
+      case 'delivered': {
+        const heading = Math.atan2(e.vehiclePose.forward.x, e.vehiclePose.forward.z)
         motionInput.deliveries.set(e.receipt.parcelId, {
-          pose: e.vehiclePose,
+          position: e.vehiclePose.position,
+          yaw: scene?.sledYawAt(e.receipt.deliveredAt, heading) ?? heading,
           bank: prefs.steady
             ? 0
             : (scene?.bankAt(
@@ -204,6 +208,7 @@ function effects(list: readonly Effect[]) {
             (e.receipt.basePoints + e.receipt.speedPoints),
         )
         break
+      }
       case 'accident':
         messages.push(t('accident') + '　−30')
         break
@@ -277,10 +282,12 @@ function openReservedRoute() {
   }
 }
 function loadWaitingOrders() {
+  const extendDraft = draftRun === s.runId && draftVersion === s.route.version
   for (const order of Object.values(s.orders)) {
     if (order.phase === 'awaitingPickup')
       command({ type: 'receiveParcel', payload: { orderId: order.orderId } })
   }
+  if (extendDraft) draftVersion = s.route.version
 }
 function setPanel(p: string) {
   cancelStroke()
@@ -410,6 +417,7 @@ function statusStamp() {
     s.accidents.length,
     s.attacks.current?.attackId,
     s.attacks.current?.phase,
+    nextThreat(s)?.attackId,
   ].join('|')
 }
 function controlSelector(control: Element | null) {
@@ -582,7 +590,7 @@ function inputAt(wall: number, apply: () => void) {
   const v = s.vehicle
   if (
     s.phase === 'active' &&
-    (v.flight?.mode === 'delivery' || v.phase === 'boarding')
+    (v.flight?.mode === 'delivery' || v.phase === 'boarding' || v.autoBoard)
   ) {
     pendingInputs.push({ wall, apply })
     return
@@ -593,12 +601,13 @@ function inputAt(wall: number, apply: () => void) {
 function presentClock(wall: number) {
   const gap = (wall - lastFrame) / 1000
   const v = s.vehicle
+  const departureAt = v.phase === 'boarding' ? v.completesAt :
+    v.autoBoard && v.completesAt !== null ? v.completesAt + BOARDING_SECONDS : null
   if (
     s.phase === 'active' &&
     gap > 0.25000001 &&
     (v.flight?.mode === 'delivery' ||
-      (v.phase === 'boarding' &&
-        s.now + (wall - lastClock) / 1000 >= (v.completesAt ?? Infinity)))
+      (departureAt !== null && s.now + (wall - lastClock) / 1000 >= departureAt))
   ) {
     pause(true)
     lastClock = wall
