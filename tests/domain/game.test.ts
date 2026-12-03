@@ -73,11 +73,11 @@ test('T01 T03 T04 T05 T06 readiness, expired offers, duplicate commands, capacit
   assert.equal(s.now, 0)
   startRun(s, 'test', 'small', ready)
   const old = s.offers[0]!
-  advanceTo(s, 8)
+  advanceTo(s, old.expiresAt)
   cmd(s, { type: 'acceptOffer', payload: { slotIndex: 0, orderId: old.orderId } })
   assert.equal(Object.keys(s.orders).length, 0)
   const first = s.offers[0]!
-  const acceptOnce = { id: 'once', runId: 'test', at: 8, type: 'acceptOffer' as const,
+  const acceptOnce = { id: 'once', runId: 'test', at: old.expiresAt, type: 'acceptOffer' as const,
     payload: { slotIndex: 0 as const, orderId: first.orderId } }
   applyCommand(s, acceptOnce)
   const index = s.nextOrderIndex
@@ -88,7 +88,7 @@ test('T01 T03 T04 T05 T06 readiness, expired offers, duplicate commands, capacit
   assert.equal(Object.keys(s.orders).length, 2)
   cmd(s, { type: 'pause' })
   advanceTo(s, 300)
-  assert.equal(s.now, 8)
+  assert.equal(s.now, old.expiresAt)
   cmd(s, { type: 'resume' })
   advanceTo(s, 360)
   assert.equal(s.phase, 'active')
@@ -124,9 +124,10 @@ test('All 200 unique roofs can appear on the terminal before timeout; the gift c
       for (const o of s.offers) {
         seen.add(o!.houseId)
         assert.equal(o!.gift, GIFTS[o!.n % GIFTS.length])
-        near(o!.expiresAt - o!.openedAt, 8 + 2 * (o!.n % 3))
+        near(o!.expiresAt - o!.openedAt, 14 + 2 * (o!.n % 3))
       }
-      advanceTo(s, Math.min(...s.offers.map(o => o!.expiresAt)))
+      if (s.nextOrderIndex % 2) cmd(s, { type: 'refreshOffers' })
+      else advanceTo(s, Math.min(...s.offers.map(o => o!.expiresAt)))
     }
   }
   assert.equal(HOUSES.length, 200)

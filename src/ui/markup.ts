@@ -259,8 +259,8 @@ export function dispatch(t: Tr, s: RunState) {
     const seconds = Math.ceil(distance / s.rental.forwardSpeed)
     return `<li class="dispatch-card">
       <span class="gift-tile" aria-hidden="true">${icons[o.gift]}</span>
-      <div class="request-copy"><div class="request-meta"><span>#${String(o.n + 1).padStart(3, '0')}</span><time data-exp="${o.expiresAt}">${Math.ceil(o.expiresAt - s.now)}s</time></div>
-      <h3>${esc(t(o.gift))}</h3><span class="request-trip">${readOrder(h.id, t)} · ${meters} m · ${seconds} s · ${deliveryFee(h)} pt</span></div>
+      <div class="request-copy"><div class="request-meta"><span>#${String(o.n + 1).padStart(3, '0')}</span><time data-exp="${o.expiresAt}">⏱ ${esc(t('offerLeft').replace('{n}', String(Math.ceil(o.expiresAt - s.now))))}</time></div>
+      <h3>${esc(t(o.gift))}</h3><span class="request-trip">${readOrder(h.id, t)} · ${meters} m · ${esc(t('flightEstimate').replace('{n}', String(seconds)))} · ${deliveryFee(h)} pt</span></div>
       ${button('accept', full ? 'capacityFull' : 'accept', t, 'terminal', `data-index="${i}" data-order="${esc(o.orderId)}"`, full)}</li>`
   }).join('')
   return `<ol class="dispatch-list">${offers}</ol>` + (waiting.length ?
@@ -370,7 +370,7 @@ export function updateTimes(t: Tr, s: RunState) {
     .forEach(
       (el) =>
         (el.textContent =
-          Math.max(0, Math.ceil(Number(el.dataset.exp) - s.now)) + 's'),
+          '⏱ ' + t('offerLeft').replace('{n}', String(Math.max(0, Math.ceil(Number(el.dataset.exp) - s.now))))),
     )
   const c = document.querySelector('[data-clock]')
   if (c) c.textContent = clock(s)

@@ -89,7 +89,7 @@ function refill(s: RunState) {
         houseId: ORDER_HOUSES[s.nextHouseIndex],
         gift: GIFTS[n % GIFTS.length],
         openedAt: s.now,
-        expiresAt: clean(s.now + 8 + 2 * (n % 3)),
+        expiresAt: clean(s.now + 14 + 2 * (n % 3)),
       }
       s.nextHouseIndex = (s.nextHouseIndex + 1) % ORDER_HOUSES.length
     }

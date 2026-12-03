@@ -130,7 +130,9 @@
     "addOrder": "追加で受注",
     "awardTiers": "粉雪の配達員/煙突の案内人/鐘楼の御者/雪道の熟練者/聖夜の航海士/北風の騎士/星空の守り手/極光の達人/聖夜の伝説",
     "frontLeft": "左前",
-    "frontRight": "右前"
+    "frontRight": "右前",
+    "offerLeft": "あと{n}秒",
+    "flightEstimate": "約{n}秒で到着"
   },
   "en": {
     "title": "Santa on Shift",
@@ -263,7 +265,9 @@
     "addOrder": "Add an order",
     "awardTiers": "Snow courier/Chimney guide/Bell tower driver/Snow trail expert/Christmas navigator/North wind rider/Starlight guardian/Aurora master/Christmas legend",
     "frontLeft": "Front left",
-    "frontRight": "Front right"
+    "frontRight": "Front right",
+    "offerLeft": "{n}s left",
+    "flightEstimate": "~{n}s flight"
   },
   "es": {
     "title": "Santa de turno",
@@ -396,7 +400,9 @@
     "addOrder": "Añadir pedido",
     "awardTiers": "Correo de nieve/Guía de chimeneas/Cochero de campanas/Experto en nieve/Navegante navideño/Jinete del norte/Guardián estelar/Maestro de auroras/Leyenda navideña",
     "frontLeft": "Delante a la izquierda",
-    "frontRight": "Delante a la derecha"
+    "frontRight": "Delante a la derecha",
+    "offerLeft": "Quedan {n} s",
+    "flightEstimate": "Vuelo de ~{n} s"
   },
   "pt-BR": {
     "title": "Papai Noel de Plantão",
@@ -529,7 +535,9 @@
     "addOrder": "Adicionar pedido",
     "awardTiers": "Entregador da neve/Guia das chaminés/Cocheiro dos sinos/Especialista da neve/Navegador natalino/Cavaleiro do norte/Guardião estelar/Mestre das auroras/Lenda do Natal",
     "frontLeft": "Frente à esquerda",
-    "frontRight": "Frente à direita"
+    "frontRight": "Frente à direita",
+    "offerLeft": "Restam {n} s",
+    "flightEstimate": "Voo de ~{n} s"
   },
   "zh-Hans": {
     "title": "圣诞老人值夜班",
@@ -662,7 +670,9 @@
     "addOrder": "追加订单",
     "awardTiers": "初雪信使/烟囱向导/钟楼车手/雪道能手/圣夜领航员/北风骑士/星光守卫/极光大师/圣夜传奇",
     "frontLeft": "左前方",
-    "frontRight": "右前方"
+    "frontRight": "右前方",
+    "offerLeft": "剩{n}秒",
+    "flightEstimate": "约{n}秒到达"
   },
   "fr": {
     "title": "Le Père Noël de service",
@@ -795,7 +805,9 @@
     "addOrder": "Ajouter une commande",
     "awardTiers": "Courrier des neiges/Guide des cheminées/Cocher du clocher/As des pistes/Pilote de Noël/Cavalier du nord/Gardien des étoiles/Maître des aurores/Légende de Noël",
     "frontLeft": "Avant gauche",
-    "frontRight": "Avant droit"
+    "frontRight": "Avant droit",
+    "offerLeft": "Encore {n} s",
+    "flightEstimate": "Vol ≈ {n} s"
   },
   "de": {
     "title": "Weihnachtsmann im Einsatz",
@@ -928,7 +940,9 @@
     "addOrder": "Auftrag hinzufügen",
     "awardTiers": "Schneebote/Kaminführer/Glockenkutscher/Schneepfadprofi/Weihnachtsnavigator/Nordwindreiter/Sternenhüter/Polarlichtmeister/Weihnachtslegende",
     "frontLeft": "Vorne links",
-    "frontRight": "Vorne rechts"
+    "frontRight": "Vorne rechts",
+    "offerLeft": "Noch {n} s",
+    "flightEstimate": "Flug ca. {n} s"
   },
   "ko": {
     "title": "산타의 야간 근무",
@@ -1061,7 +1075,9 @@
     "addOrder": "주문 추가",
     "awardTiers": "눈꽃 배달원/굴뚝 길잡이/종탑 마부/눈길 전문가/성탄 항해사/북풍 기사/별빛 수호자/오로라 명인/성탄의 전설",
     "frontLeft": "왼쪽 앞",
-    "frontRight": "오른쪽 앞"
+    "frontRight": "오른쪽 앞",
+    "offerLeft": "{n}초 남음",
+    "flightEstimate": "약 {n}초 비행"
   },
   "ru": {
     "title": "Санта на смене",
@@ -1194,7 +1210,9 @@
     "addOrder": "Добавить заказ",
     "awardTiers": "Снежный курьер/Проводник у труб/Звонкий ямщик/Знаток снегов/Зимний штурман/Северный всадник/Хранитель звёзд/Мастер сияния/Легенда Рождества",
     "frontLeft": "Спереди слева",
-    "frontRight": "Спереди справа"
+    "frontRight": "Спереди справа",
+    "offerLeft": "Ещё {n} с",
+    "flightEstimate": "Полёт ≈ {n} с"
   },
   "it": {
     "title": "Babbo Natale di turno",
@@ -1327,7 +1345,9 @@
     "addOrder": "Aggiungi ordine",
     "awardTiers": "Corriere della neve/Guida dei camini/Cocchiere delle campane/Esperto delle nevi/Navigatore di Natale/Cavaliere del nord/Custode stellare/Maestro delle aurore/Leggenda di Natale",
     "frontLeft": "Davanti a sinistra",
-    "frontRight": "Davanti a destra"
+    "frontRight": "Davanti a destra",
+    "offerLeft": "Restano {n} s",
+    "flightEstimate": "Volo di ~{n} s"
   },
   "zh-Hant": {
     "title": "聖誕老人值夜班",
@@ -1460,7 +1480,9 @@
     "addOrder": "追加訂單",
     "awardTiers": "初雪信使/煙囪嚮導/鐘樓車手/雪道高手/聖夜領航員/北風騎士/星光守衛/極光大師/聖夜傳奇",
     "frontLeft": "左前方",
-    "frontRight": "右前方"
+    "frontRight": "右前方",
+    "offerLeft": "剩{n}秒",
+    "flightEstimate": "約{n}秒抵達"
   },
   "id": {
     "title": "Sinterklas Jaga Malam",
@@ -1593,7 +1615,9 @@
     "addOrder": "Tambah pesanan",
     "awardTiers": "Kurir salju/Pemandu cerobong/Kusir lonceng/Ahli jalur salju/Navigator Natal/Penunggang angin utara/Penjaga bintang/Maestro aurora/Legenda Natal",
     "frontLeft": "Kiri depan",
-    "frontRight": "Kanan depan"
+    "frontRight": "Kanan depan",
+    "offerLeft": "Sisa {n} dtk",
+    "flightEstimate": "Terbang ~{n} dtk"
   },
   "tr": {
     "title": "Noel Baba Görevde",
@@ -1726,7 +1750,9 @@
     "addOrder": "Sipariş ekle",
     "awardTiers": "Kar kuryesi/Baca rehberi/Çan sürücüsü/Kar yolu ustası/Noel kılavuzu/Kuzey süvarisi/Yıldız koruyucusu/Kutup ışığı ustası/Noel efsanesi",
     "frontLeft": "Sol ön",
-    "frontRight": "Sağ ön"
+    "frontRight": "Sağ ön",
+    "offerLeft": "{n} sn kaldı",
+    "flightEstimate": "Uçuş ~{n} sn"
   },
   "vi": {
     "title": "Ông già Noel trực đêm",
@@ -1859,7 +1885,9 @@
     "addOrder": "Nhận thêm đơn",
     "awardTiers": "Sứ giả tuyết/Hướng dẫn ống khói/Phu xe tháp chuông/Tay lái đường tuyết/Hoa tiêu Giáng sinh/Kỵ sĩ gió bắc/Người giữ ánh sao/Bậc thầy cực quang/Huyền thoại Giáng sinh",
     "frontLeft": "Chếch trái",
-    "frontRight": "Chếch phải"
+    "frontRight": "Chếch phải",
+    "offerLeft": "Còn {n} giây",
+    "flightEstimate": "Bay ~{n} giây"
   },
   "th": {
     "title": "ซานต้าเข้ากะ",
@@ -1992,6 +2020,8 @@
     "addOrder": "รับงานเพิ่ม",
     "awardTiers": "ผู้ส่งของหิมะ/ผู้นำทางปล่องไฟ/สารถีหอระฆัง/ผู้ชำนาญทางหิมะ/ต้นหนคริสต์มาส/อัศวินลมเหนือ/ผู้พิทักษ์แสงดาว/จ้าวแห่งแสงเหนือ/ตำนานคริสต์มาส",
     "frontLeft": "เฉียงซ้าย",
-    "frontRight": "เฉียงขวา"
+    "frontRight": "เฉียงขวา",
+    "offerLeft": "เหลือ {n} วิ",
+    "flightEstimate": "บินประมาณ {n} วิ"
   }
 }
