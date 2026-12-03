@@ -5,9 +5,9 @@ import { act, expect, test, traceStops } from './fixture'
 const press = (page: Page, action: string) => act(page, action).first().click({ force: true })
 
 async function collectParcel(page: Page, slot = 0) {
-  if (!await page.locator('[data-panel="dispatch"]').count()) await press(page, 'dispatch')
+  if (!await page.locator('[data-panel="dispatch"]').count()) await page.locator('[data-act=dispatch]:visible').last().click({ force: true })
   await act(page, 'accept').nth(slot).click({ force: true })
-  await press(page, 'loadOrders')
+  await expect(page.locator('[data-panel=route]')).toBeVisible()
 }
 
 async function depart(page: Page) {
@@ -37,7 +37,6 @@ for (const [width, height] of [[568, 320], [700, 402]]) {
         await expect(game.locator('html')).toHaveAttribute('lang', locale)
         await press(game, 'start')
         await collectParcel(game, 2)
-        await press(game, 'route')
         const board = game.locator('[data-trace-board]')
         const map = await fits(board, width, height)
         expect(map.width).toBeGreaterThan(height * 0.69)
@@ -69,7 +68,7 @@ for (const [width, height] of [[568, 320], [700, 402]]) {
         await game.mouse.down()
         await expect(game.locator('#stick')).toBeVisible()
         await game.mouse.up()
-        for (let i = 0; i < 12; i++) await game.clock.fastForward(200)
+        for (let i = 0; i < 6; i++) await game.clock.fastForward(200)
         const warning = await fits(game.locator('.warning'), width, height)
         expect(warning.y + warning.height).toBeLessThanOrEqual(dock.y)
         await press(game, 'route')
@@ -89,7 +88,6 @@ test.describe('キーボード操縦', () => {
     await press(game, 'close')
     await press(game, 'start')
     await collectParcel(game, 2)
-    await press(game, 'route')
     await traceStops(game)
     await depart(game)
 
@@ -97,7 +95,7 @@ test.describe('キーボード操縦', () => {
     await map.focus()
     await game.keyboard.press('Enter')
     await game.clock.fastForward(50)
-    await expect(act(game, 'close')).toBeFocused()
+    await expect(game.getByRole('button', { name: '閉じる', exact: true })).toBeFocused()
     const altitude = game.locator('.flight-nav [data-altitude]')
     await game.keyboard.down('w')
     await game.clock.fastForward(200)
@@ -121,16 +119,16 @@ test.describe('キーボード操縦', () => {
     await game.clock.fastForward(200)
     expect(await heading()).toBeCloseTo(heldHeading, 6)
     await expect(altitude).toHaveText(heldAltitude!)
+    await expect(map).toBeFocused()
     await game.keyboard.press('Enter')
     await game.clock.fastForward(50)
-    await expect(act(game, 'close')).toBeFocused()
+    await expect(game.getByRole('button', { name: '閉じる', exact: true })).toBeFocused()
   })
 })
 
 test('倉庫で引き終えた線を回転と地図の開き直し後も使える', async ({ game }) => {
   await press(game, 'start')
   await collectParcel(game)
-  await press(game, 'route')
   const board = game.locator('[data-trace-board]'), line = board.locator('.planned-line')
   await board.scrollIntoViewIfNeeded()
   async function location(x: number, z: number) {
@@ -202,11 +200,13 @@ test('倉庫で引き終えた線を回転と地図の開き直し後も使え�
   await game.mouse.up()
   await expect(act(game, 'confirm')).toBeEnabled()
   await expect(line).toHaveAttribute('points', new RegExp('^' + completed + ' '))
+  const firstRoute = (await line.getAttribute('points'))!
   await press(game, 'close')
   await collectParcel(game)
-  await press(game, 'route')
-  await expect(line).toHaveAttribute('points', '0,18')
+  await expect(line).toHaveAttribute('points', firstRoute)
   await expect(act(game, 'confirm')).toBeDisabled()
+  await press(game, 'clearTrace')
+  await expect(line).toHaveAttribute('points', '0,18')
   await act(game, 'traceHouse').first().click()
   await expect(line).not.toHaveAttribute('points', '0,18')
   await press(game, 'close')
@@ -218,7 +218,6 @@ test('倉庫で引き終えた線を回転と地図の開き直し後も使え�
   await press(game, 'start')
   await collectParcel(game)
   await collectParcel(game)
-  await press(game, 'route')
   await expect(line).toHaveAttribute('points', '0,18')
 })
 
@@ -229,7 +228,6 @@ test.describe('横画面の荷物一覧', () => {
     await expect(act(game, 'start')).toBeEnabled()
     await press(game, 'start')
     for (let i = 0; i < 6; i++) await collectParcel(game)
-    await press(game, 'route')
     const board = game.locator('[data-trace-board]')
     const before = await board.boundingBox()
     const confirm = await act(game, 'confirm').boundingBox()

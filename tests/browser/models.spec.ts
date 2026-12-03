@@ -117,8 +117,7 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   const waiting = await head()
   await game.clock.fastForward(200)
   expect(await head()).not.toEqual(waiting)
-  await tap(game, 'loadOrders')
-  await game.clock.fastForward(400)
+  await game.clock.fastForward(200)
   const contact = await game.evaluate(() => ({
     palm: window.motionPoint('CourierPalm')!,
     parcel: window.motionPoint('HandoffParcel')!,
@@ -135,7 +134,6 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   const closed = await grasp()
   await game.clock.fastForward(200)
   expect(await grasp()).not.toEqual(closed)
-  await tap(game, 'route')
   await traceStops(game)
   await tap(game, 'confirm')
   await game.clock.fastForward(1100)

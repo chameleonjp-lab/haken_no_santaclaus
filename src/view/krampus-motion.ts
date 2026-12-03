@@ -4,6 +4,7 @@ import { attackPose, pulse, ramp } from './motion-state'
 
 // Sample the authored actions from the warning clock, including after a dropped frame.
 export class KrampusMotion {
+  private rim = { value: new T.Color(0xff202e) }
   private accents: PoseRig
   private mixer: T.AnimationMixer
   private actions = new Map<string, T.AnimationAction>()
@@ -20,6 +21,22 @@ export class KrampusMotion {
   readonly gripSocket: T.Vector3
   readonly strikeSocket: T.Vector3
   constructor(root: T.Object3D, clips: T.AnimationClip[]) {
+    // Use the animated surface normal so the luminous edge follows fingers and limbs.
+    const materials = new Set<T.MeshStandardMaterial>()
+    root.traverse(node => {
+      if (!(node instanceof T.Mesh)) return
+      for (const material of Array.isArray(node.material) ? node.material : [node.material])
+        if (material instanceof T.MeshStandardMaterial) materials.add(material)
+    })
+    for (const material of materials) {
+      material.onBeforeCompile = shader => {
+        shader.uniforms.threatRim = this.rim
+        shader.fragmentShader = 'uniform vec3 threatRim;\n' + shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          'outgoingLight += 3.0 * threatRim * smoothstep(0.45, 0.94, 1.0 - abs(dot(normal, normalize(vViewPosition))));\n#include <opaque_fragment>',
+        )
+      }
+    }
     this.accents = new PoseRig(root)
     this.mixer = new T.AnimationMixer(root)
     for (const clip of clips) {
@@ -95,6 +112,9 @@ export class KrampusMotion {
     this.accents.turn('UpperArm_L', -22 * snarl, 0, -26 * recoil)
     this.accents.turn('Forearm_L', -19 * snarl - 24 * recoil)
     this.accents.turn('Sack', 0, 0, 10 * snarl - 13 * recoil)
+  }
+  setDanger(danger: boolean) {
+    this.rim.value.setHex(danger ? 0xff172d : 0x2784ff)
   }
   stop() {
     this.accents.reset()

@@ -39,8 +39,7 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   ).toBe(false)
   await tap(p, 'start')
   await tap(p, 'accept')
-  await tap(p, 'loadOrders')
-  await tap(p, 'route')
+  await expect(p.locator('[data-panel=route]')).toBeVisible()
   await traceStops(p)
   await tap(p, 'confirm')
   await p.clock.fastForward(1100)
@@ -56,8 +55,8 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await expect(p.locator('[data-setting="low"]')).toBeVisible()
   await expect(act(p, 'resume')).toBeVisible()
   await tap(p, 'resume')
-  // Stop just before the first 2-second HUD tick measured from takeoff.
-  for (let i = 0; i < 6; i++) await p.clock.fastForward(250)
+  // Preserve enough time to dodge the first reach after both pause checks.
+  await p.clock.fastForward(200)
   const lastClock = await p.locator('[data-clock]').innerText()
   const lastOffers = await act(p, 'accept').evaluateAll((buttons) =>
     buttons.map((b) => b.getAttribute('data-order')),
@@ -142,4 +141,21 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await expect(act(p, 'sightsee')).toBeVisible()
   await tap(p, 'skipReturn')
   await expect(act(p, 'skipReturn')).toHaveCount(0)
+  await p.clock.fastForward(16)
+  await expect(p.locator('[data-panel=route] .stops li')).toHaveCount(1)
+})
+
+test('自動召喚から離陸をまたぐ7秒の描画中断では荷物と勤務時間を保つ', async ({ game }) => {
+  await tap(game, 'start')
+  await act(game, 'accept').nth(2).tap({ force: true })
+  await traceStops(game)
+  await tap(game, 'confirm')
+  await game.clock.fastForward(7000)
+  await expect(game.getByRole('dialog')).toContainText('画面の更新が途切れた')
+  await expect(game.locator('[data-clock]')).toHaveText('06:00')
+  await expect(game.locator('.cargo b')).toContainText('運搬中 1')
+  await tap(game, 'resume')
+  for (let i = 0; i < 11; i++) await game.clock.fastForward(200)
+  await expect(game.locator('.flight-nav')).toBeVisible()
+  await expect(game.locator('.warning')).toHaveCount(0)
 })

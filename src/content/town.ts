@@ -45,6 +45,10 @@ export const GIFTS: Gift[] = [
   'ball',
 ]
 export const DEPOT = point(0, 18)
+// Only depot-to-address distance earns points. Detours do not change the fee.
+export function deliveryFee(house: { x: number; z: number }) {
+  return 100 + Math.floor(Math.hypot(house.x - DEPOT.x, house.z - DEPOT.z))
+}
 export const LOOP = ['W', 'V1', 'V2', 'V3', 'V4'] as const
 const nodes: Record<string, Vec3> = {
   W: DEPOT,

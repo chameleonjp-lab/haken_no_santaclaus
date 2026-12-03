@@ -88,6 +88,7 @@ export type Vehicle = {
     | 'boarding'
     | 'flying'
     | 'landing'
+  autoBoard?: boolean
   boardingStartedAt?: Sec
   completesAt: Sec | null
   position: Vec3
@@ -118,6 +119,7 @@ export type AttackState = {
   sortieCount: number
   nextIndex: number
   eligibleSec: Sec
+  incoming?: Attack
   current: Attack | null
 }
 export type Receipt = Readonly<{
@@ -128,7 +130,7 @@ export type Receipt = Readonly<{
   pickedUpAt: Sec
   deliveredAt: Sec
   elapsedSec: Sec
-  basePoints: 100
+  basePoints: number
   speedPoints: number
 }>
 export type Accident = Readonly<{

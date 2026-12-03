@@ -17,6 +17,7 @@ const currentResult = (result: Result) => result.rulesVersion === RULES_VERSION 
 
 function supportedPair(rules: unknown, scenario: unknown) {
   return (rules === RULES_VERSION && scenario === SCENARIO_ID) ||
+    (rules === 'santa-manual-v4' && scenario === 'christmas-blocks-v4') ||
     (rules === 'santa-manual-v3' && scenario === 'christmas-blocks-v3') ||
     (rules === LEGACY_RULES && scenario === LEGACY_SCENARIO) ||
     (rules === 'santa-autopilot-v2' && scenario === 'christmas-flight-v2')

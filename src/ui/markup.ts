@@ -1,5 +1,5 @@
-import { onAttackCourse } from '../domain/simulation'
-import { DEPOT, HOUSE_BY_ID } from '../content/town'
+import { nextThreat, onAttackCourse } from '../domain/simulation'
+import { deliveryFee, DEPOT, HOUSE_BY_ID } from '../content/town'
 import { routeMap, updateFlightMap } from './route-map'
 import type { RoutePoint } from '../domain/types'
 import {
@@ -12,7 +12,8 @@ import {
   type Result,
 } from '../domain/game'
 import { records, type Prefs } from '../integration/ranking'
-import type { Key } from '../i18n'
+import { awardName } from '../i18n/awards'
+import type { Key, Lang } from '../i18n'
 export type Tr = (key: Key) => string
 export const esc = (s: unknown) =>
   String(s ?? '').replace(
@@ -81,13 +82,9 @@ export const close = (t: Tr) =>
   btn('close', '×', 'icon', 'aria-label="' + esc(t('close')) + '"')
 const readOrder = (id: string, t: Tr) => esc(t('house')) + ' ' + esc(id)
 function clock(s: RunState) {
-  const sec = s.firstDepartureAt === null ? 0 : s.now - s.firstDepartureAt
-  const m = Math.min(1440, 1260 + Math.floor(sec / 2))
-  return (
-    String(Math.floor(m / 60)).padStart(2, '0') +
-    ':' +
-    String(m % 60).padStart(2, '0')
-  )
+  const elapsed = s.firstDepartureAt === null ? 0 : s.now - s.firstDepartureAt
+  const left = Math.max(0, Math.ceil(360 - elapsed))
+  return [Math.floor(left / 60), left % 60].map(n => String(n).padStart(2, '0')).join(':')
 }
 export function homeArt(t: Tr) {
   const title =
@@ -194,12 +191,12 @@ export function rankRows(
         '</ol>'
     : '<p class="muted">' + esc(t('empty')) + '</p>'
 }
-export function result(t: Tr, r: Result, ranks: string) {
+export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
   const row = (k: Key, v: string | number) =>
     '<div><dt>' + esc(t(k)) + '</dt><dd>' + esc(v) + '</dd></div>'
   return (
     '<section class="paper result" aria-label="' + esc(t('results')) + '"><div class="result-summary"><h1 class="award">' +
-    esc(t(r.delivered >= 8 ? 'awardStar' : r.delivered > 0 ? 'awardCourier' : 'awardRookie')) +
+    esc(awardName(lang, t, r.finalScore)) +
     '</h1><div class="result-total">' + r.finalScore + ' <small>' + esc(t('score')) +
     '</small></div></div><details class="result-details"><summary>' + esc(t('receipt')) +
     '</summary><div class="ledger"><p>' + esc(t(r.rental.reindeerType)) + ' · ' +
@@ -258,12 +255,12 @@ export function dispatch(t: Tr, s: RunState) {
     if (!o) return ''
     const h = HOUSE_BY_ID.get(o.houseId)!
     const distance = Math.hypot(h.x - DEPOT.x, h.z - DEPOT.z)
-    const meters = Math.round(distance)
+    const meters = Math.floor(distance)
     const seconds = Math.ceil(distance / s.rental.forwardSpeed)
     return `<li class="dispatch-card">
       <span class="gift-tile" aria-hidden="true">${icons[o.gift]}</span>
       <div class="request-copy"><div class="request-meta"><span>#${String(o.n + 1).padStart(3, '0')}</span><time data-exp="${o.expiresAt}">${Math.ceil(o.expiresAt - s.now)}s</time></div>
-      <h3>${esc(t(o.gift))}</h3><span class="request-trip">${readOrder(h.id, t)} · ${meters} m · ${seconds} s</span></div>
+      <h3>${esc(t(o.gift))}</h3><span class="request-trip">${readOrder(h.id, t)} · ${meters} m · ${seconds} s · ${deliveryFee(h)} pt</span></div>
       ${button('accept', full ? 'capacityFull' : 'accept', t, 'terminal', `data-index="${i}" data-order="${esc(o.orderId)}"`, full)}</li>`
   }).join('')
   return `<ol class="dispatch-list">${offers}</ol>` + (waiting.length ?
@@ -276,8 +273,8 @@ export function dispatchFooter(t: Tr, s: RunState) {
     (waiting && s.vehicle.phase === 'warehouse' ? button('loadOrders','loadOrders',t,'primary') : '') + '</footer>'
 }
 export function attackWarning(t: Tr, s: RunState, terminal = false) {
-  const warn = s.attacks.current
-  if (!warn || warn.phase === 'retreat') return ''
+  const warn = nextThreat(s)
+  if (!warn) return ''
   const message = '⚠ ' + esc(t('approach')) + ' · ' + esc(t(warn.direction)) +
     ' <span data-strike="' + warn.strikeAt + '"></span><b data-danger></b>'
   return terminal
@@ -315,7 +312,7 @@ export function work(t: Tr, s: RunState) {
   const dispatchButton = button('dispatch', 'orders', t, v.phase === 'warehouse' && !w.length && !cargo.length ? 'primary' : 'terminal')
   return (
     '<header class="hud"><div><small>' +
-    esc(t('clock')) +
+    esc(t('remaining')) +
     '</small><b data-clock>' +
     clock(s) +
     '</b></div><div><small>' +
@@ -380,9 +377,10 @@ export function updateTimes(t: Tr, s: RunState) {
   for (const a of document.querySelectorAll<HTMLElement>('[data-strike]'))
     a.textContent =
       Math.max(0, Number(a.dataset.strike) - s.now).toFixed(1) + 's'
+  const threat = nextThreat(s)
   for (const danger of document.querySelectorAll<HTMLElement>('[data-danger]')) {
-    if (!s.attacks.current || !s.vehicle.flight) continue
-    const inside = onAttackCourse(s, s.attacks.current)
+    if (!threat || !s.vehicle.flight) continue
+    const inside = onAttackCourse(s, threat)
     const label = (inside ? '⚠ ' : '✓ ') + t(inside ? 'inside' : 'outside')
     if (danger.textContent !== label) {
       danger.textContent = label
@@ -402,11 +400,7 @@ export function updateTimes(t: Tr, s: RunState) {
           unitDisplay: 'short',
         }).format(Math.ceil(amount))
       q.textContent =
-        duration(quote.durationSec, 'second') +
-        ' · ' +
-        t('clock') +
-        ' ' +
-        duration(quote.durationSec / 2, 'minute')
+        duration(quote.durationSec, 'second')
     } else {
       q.textContent = ''
     }
@@ -434,6 +428,7 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
     (edit ? '<div class="trace-actions">' + button('toggleMap', townView ? 'fitStops' : 'wholeTown', t) + button('clearTrace','redraw',t) +
       button('confirm','board',t,'primary','',true) + '</div>' : '') +
     '<div class="manifest-details">' +
+    (edit && hasOrderSpace(s) ? button('dispatch', 'addOrder', t, 'terminal') : '') +
     (edit ? '<p class="trace-hint">' + esc(t('traceHint')) + '</p>' : '') +
     (s.vehicle.flight?.mode === 'delivery' ? guide(t) : '') +
     '<ol class="stops">' + s.route.stops.map(stop =>

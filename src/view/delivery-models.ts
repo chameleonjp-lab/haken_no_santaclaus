@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import type { ReindeerType, DeliveryPose } from '../domain/types'
+import type { ReindeerType, Vec3 } from '../domain/types'
 import motionUrl from 'virtual:human-motion-url'
 import type { HumanMotion, HumanFrame } from './human-motion'
 import {
@@ -208,6 +208,7 @@ export class DeliveryModels {
   parkRental(kind: ReindeerType, time: number, towardCamera: number) {
     this.showRental(kind)
     const animal = this.deer.get(kind)
+    if (animal) animal.root.position.set(0, 0, 3.36)
     if (animal) animal.root.rotation.y = rentals[kind].yaw + towardCamera - this.rig.rotation.y
     if (animal) animal.update({ phase: 'summoned', progress: 1, time, home: false, strideTime: 0, lateral: 0, vertical: 0, alert: 0, accident: 0, watching: true })
     this.syncReins()
@@ -229,31 +230,27 @@ export class DeliveryModels {
 
   cargoCenterAt(
     slot: number,
-    pose: DeliveryPose,
-    bank: number,
+    position: Vec3,
+    rotation: T.Quaternion,
     target: T.Vector3,
   ) {
-    const tilt = new T.Euler(
-      0,
-      Math.atan2(pose.forward.x, pose.forward.z),
-      bank,
-      'YXZ',
-    )
-    target.copy(this.centers[slot]).applyEuler(tilt)
+    target.copy(this.centers[slot]).applyQuaternion(rotation)
     return target.set(
-      target.x + pose.position.x,
-      target.y + pose.position.y,
-      target.z + pose.position.z,
+      target.x + position.x,
+      target.y + position.y,
+      target.z + position.z,
     )
   }
   cargoCenter(slot: number, target: T.Vector3) {
     return this.rig.localToWorld(target.copy(this.centers[slot]))
   }
 
-  pose(human: HumanFrame, deer: DeerFrame, slots: readonly (string | null)[]) {
+  pose(human: HumanFrame, deer: DeerFrame, slots: readonly (string | null)[], leadYaw = 0) {
     const animal = this.active && this.deer.get(this.active)
     if (animal && this.rig.visible) {
-      animal.root.rotation.y = rentals[animal.kind].yaw
+      animal.root.position.x = Math.sin(leadYaw) * 3.36
+      animal.root.position.z = Math.cos(leadYaw) * 3.36
+      animal.root.rotation.y = rentals[animal.kind].yaw + leadYaw
       animal.update(deer)
       this.syncReins()
     }

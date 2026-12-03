@@ -1,6 +1,8 @@
 import { HomeClock, MotionCues } from './view/motion-state'
 import './ui/styles.css'
 import { HOUSE_BY_ID } from './content/town'
+import { BOARDING_SECONDS } from './domain/rules'
+import { nextThreat } from './domain/simulation'
 import type { RoutePoint } from './domain/types'
 import { addTracePoint, boardPoint, markVisits, startTrace } from './ui/route-map'
 import {
@@ -185,9 +187,11 @@ function effects(list: readonly Effect[]) {
       case 'attackWarning':
         motionInput.warning = e.attack
         break
-      case 'delivered':
+      case 'delivered': {
+        const heading = Math.atan2(e.vehiclePose.forward.x, e.vehiclePose.forward.z)
         motionInput.deliveries.set(e.receipt.parcelId, {
-          pose: e.vehiclePose,
+          position: e.vehiclePose.position,
+          yaw: scene?.sledYawAt(e.receipt.deliveredAt, heading) ?? heading,
           bank: prefs.steady
             ? 0
             : (scene?.bankAt(
@@ -204,6 +208,7 @@ function effects(list: readonly Effect[]) {
             (e.receipt.basePoints + e.receipt.speedPoints),
         )
         break
+      }
       case 'accident':
         messages.push(t('accident') + '　−30')
         break
@@ -268,6 +273,21 @@ async function fetchPage(offset: number) {
     rankStatus = 'error'
   }
   paint(true)
+}
+function openReservedRoute() {
+  if (s.phase === 'active' && s.vehicle.phase === 'warehouse' &&
+      Object.values(s.orders).some(order => order.phase === 'awaitingPickup')) {
+    loadWaitingOrders()
+    setPanel('route')
+  }
+}
+function loadWaitingOrders() {
+  const extendDraft = draftRun === s.runId && draftVersion === s.route.version
+  for (const order of Object.values(s.orders)) {
+    if (order.phase === 'awaitingPickup')
+      command({ type: 'receiveParcel', payload: { orderId: order.orderId } })
+  }
+  if (extendDraft) draftVersion = s.route.version
 }
 function setPanel(p: string) {
   cancelStroke()
@@ -397,6 +417,7 @@ function statusStamp() {
     s.accidents.length,
     s.attacks.current?.attackId,
     s.attacks.current?.phase,
+    nextThreat(s)?.attackId,
   ].join('|')
 }
 function controlSelector(control: Element | null) {
@@ -450,15 +471,18 @@ function paint(force = false) {
     } else if (finished && s.result) {
       art.replaceChildren()
       if (!surface.querySelector('.result')) {
-        surface.innerHTML = result(t, s.result, rankRows(t, topRows, topStatus))
+        surface.innerHTML = result(t, lang, s.result, rankRows(t, topRows, topStatus))
       } else {
         const board = surface.querySelector('.result-ranks')!
         const rows = rankRows(t, topRows, topStatus)
         if (board.innerHTML !== rows) board.innerHTML = rows
       }
     } else {
+      const activeControl = !panel && surface.contains(document.activeElement)
+        ? controlSelector(document.activeElement) : ''
       art.replaceChildren()
       surface.innerHTML = work(t, s)
+      if (activeControl) surface.querySelector<HTMLElement>(activeControl + ':enabled')?.focus({ preventScroll: true })
       stickVisual()
     }
   }
@@ -555,8 +579,10 @@ function advanceClock(wall: number) {
   lastClock = Math.max(wall, lastClock)
   if (s.phase !== 'active') return
   const expired = !panel && hasOrderSpace(s) && s.offers.some((o) => o && o.expiresAt <= s.now + dt)
+  const wasReturning = s.vehicle.phase === 'landing' || s.vehicle.flight?.mode === 'safeReturn'
   const lastOffer = s.nextOrderIndex
   effects(advanceTo(s, s.now + dt).effects)
+  if (wasReturning) openReservedRoute()
   if (s.phase === 'active' && panel === 'dispatch' && lastOffer !== s.nextOrderIndex) bells.ring('refresh', .4)
   if (expired && hasOrderSpace(s)) claimedUntil = wall + 2500
 }
@@ -564,7 +590,7 @@ function inputAt(wall: number, apply: () => void) {
   const v = s.vehicle
   if (
     s.phase === 'active' &&
-    (v.flight?.mode === 'delivery' || v.phase === 'boarding')
+    (v.flight?.mode === 'delivery' || v.phase === 'boarding' || v.autoBoard)
   ) {
     pendingInputs.push({ wall, apply })
     return
@@ -575,12 +601,13 @@ function inputAt(wall: number, apply: () => void) {
 function presentClock(wall: number) {
   const gap = (wall - lastFrame) / 1000
   const v = s.vehicle
+  const departureAt = v.phase === 'boarding' ? v.completesAt :
+    v.autoBoard && v.completesAt !== null ? v.completesAt + BOARDING_SECONDS : null
   if (
     s.phase === 'active' &&
     gap > 0.25000001 &&
     (v.flight?.mode === 'delivery' ||
-      (v.phase === 'boarding' &&
-        s.now + (wall - lastClock) / 1000 >= (v.completesAt ?? Infinity)))
+      (departureAt !== null && s.now + (wall - lastClock) / 1000 >= departureAt))
   ) {
     pause(true)
     lastClock = wall
@@ -723,10 +750,15 @@ function act(el: HTMLElement) {
       }
       break
     case 'accept':
+      if (s.orders[d.order!]) break
       command({
         type: 'acceptOffer',
         payload: { slotIndex: Number(d.index) as 0 | 1 | 2, orderId: d.order! },
       })
+      if (s.vehicle.phase !== 'warehouse' || !s.orders[d.order!]) break
+      // Warehouse acceptance and pending in-flight reservations load together.
+      loadWaitingOrders()
+      setPanel('route')
       break
     case 'refreshOffers':
       command({ type: 'refreshOffers' })
@@ -734,11 +766,8 @@ function act(el: HTMLElement) {
     case 'pickup':
     case 'loadOrders':
       if (s.vehicle.phase === 'warehouse') {
-        for (const order of Object.values(s.orders)) {
-          if (order.phase === 'awaitingPickup')
-            command({ type: 'receiveParcel', payload: { orderId: order.orderId } })
-        }
-        setPanel('')
+        loadWaitingOrders()
+        setPanel('route')
       }
       break
     case 'toggleMap':
@@ -773,7 +802,10 @@ function act(el: HTMLElement) {
     case 'sightsee':
     case 'returnNormally':
       command({ type: a, payload: rv })
-      if (a === 'skipReturn') lastClock = performance.now()
+      if (a === 'skipReturn') {
+        lastClock = performance.now()
+        openReservedRoute()
+      }
       break
     case 'pause':
       pause()
