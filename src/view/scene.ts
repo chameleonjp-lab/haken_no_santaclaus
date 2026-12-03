@@ -3,7 +3,6 @@ import { onAttackCourse } from '../domain/simulation'
 import { BLOCKS } from '../content/town'
 import { ATTACK_SPEED } from '../domain/rules'
 import * as T from 'three'
-import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 import {
   CargoSlots,
   pulse,
@@ -565,18 +564,8 @@ export class NightScene {
         s.cast.loadHumanMotion(),
         s.cast.loadSleigh(),
         loadModel('krampus').then(g => {
-          // A retreat can overlap the next approach. Share geometry but animate separate bones.
-          const second = cloneSkeleton(g.scene)
-          const copies = new Map<T.Material, T.Material>()
-          second.traverse(node => {
-            if (!(node instanceof T.Mesh)) return
-            const copy = (material: T.Material) => {
-              if (!copies.has(material)) copies.set(material, material.clone())
-              return copies.get(material)!
-            }
-            node.material = Array.isArray(node.material) ? node.material.map(copy) : copy(node.material)
-          })
-          for (const model of [g.scene, second]) {
+          const model = g.scene
+          {
             const root = new T.Group(), gift = new T.Group()
             root.add(model)
             const motion = new KrampusMotion(model, g.animations)
@@ -1182,19 +1171,18 @@ export class NightScene {
   }
   private enemy(s: RunState, cues: MotionCues) {
     const active = s.attacks.current
-    const incoming = s.attacks.incoming
-    for (const latest of [active ?? cues.warning, incoming]) {
+    for (const latest of [active ?? cues.warning]) {
       if (!latest || !this.foes.length) continue
       const foe = this.foes[latest.n % this.foes.length]
       if (foe.attack?.attackId !== latest.attackId) foe.contact.set(0, 0, 0)
-      if (latest === active || latest === incoming || foe.attack?.attackId !== latest.attackId) foe.attack = latest
+      if (latest === active || foe.attack?.attackId !== latest.attackId) foe.attack = latest
     }
     for (const foe of this.foes) {
       const a = foe.attack
       const stolen = !!a && s.thefts.at(-1)?.attackId === a.attackId
       const withdrawing = a && (a.theftAttempted || stolen) &&
         s.now < a.strikeAt + 1 / ATTACK_SPEED && (s.accidents.at(-1)?.at ?? -Infinity) < a.strikeAt
-      const present = !!a && (a === active || a === incoming || !!withdrawing) && !!s.vehicle.flight
+      const present = !!a && (a === active || !!withdrawing) && !!s.vehicle.flight
       if (!present && foe.root.visible) foe.motion.stop()
       foe.root.visible = present
       if (present && a) this.drawFoe(s, foe, a, stolen)

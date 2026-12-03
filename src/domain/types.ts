@@ -119,7 +119,6 @@ export type AttackState = {
   sortieCount: number
   nextIndex: number
   eligibleSec: Sec
-  incoming?: Attack
   current: Attack | null
 }
 export type Receipt = Readonly<{

@@ -370,7 +370,7 @@ test('T33 T34 fixed frontal threats lock the oldest package and attempt theft on
     pack(s, older)
     plot(s)
     depart(s)
-    advanceTo(s, 2.7)
+    advanceTo(s, s.now + 4)
     const a = s.attacks.current!
     assert.equal(a.targetOrderId, older) // same pickup time, smaller n wins
     assert.equal(a.direction, 'front')
@@ -506,19 +506,19 @@ test('T03 T30 manual steering can reach quota with each rental and emits the quo
   }
 })
 
-test('Warnings start at 0.7 seconds and repeat twice as often even while the previous arm is reaching', () => {
+test('Each departure has four safe seconds and each attacker leaves before another warning', () => {
   const s = run('large')
   pack(s, accept(s, 1))
   plot(s, [DEPOT, { x: 210, z: 190 }, roof(s.route.stops[0].houseId)])
   depart(s)
   let warnings: number[] = []
-  while (s.now < 8.6) {
+  while (s.now < 20) {
     const a = s.attacks.current
     control(s, 0, a && !a.theftAttempted ? (a.impact.y <= 13 ? 1 : -1) : 0)
     for (const e of advanceTo(s, s.now + .05).effects)
       if (e.type === 'attackWarning') warnings.push(e.attack.warnedAt)
   }
-  for (const [index, elapsed] of [0.7, 2.4, 4.3, 6.1].entries()) near(warnings[index], 2 + elapsed)
+  for (const [index, elapsed] of [4, 4 + 2.28 + 4, 4 + 2.28 + 4 + 2.28 + 5].entries()) near(warnings[index], 2 + elapsed)
   assert.equal(s.thefts.length, 0)
 })
 
@@ -555,9 +555,10 @@ test('T33 T34 the empty notice counts just this sortie and never redirects an at
   const secondHouse = HOUSE_BY_ID.get(s.orders[second].houseId)!
   plot(s, [DEPOT, { x: 160, z: DEPOT.z }, roof(firstHouse.id), roof(secondHouse.id)])
   depart(s)
-  advanceTo(s, s.now + 0.7)
+  advanceTo(s, s.now + 4)
   const attack = s.attacks.current!
   assert.equal(attack.targetOrderId, first)
+  control(s, 0, 1)
   advanceTo(s, attack.strikeAt - 0.01)
   s.vehicle.position = { x: firstHouse.x, y: 12, z: firstHouse.z }
   advanceTo(s, attack.strikeAt - 0.005)
@@ -573,21 +574,22 @@ test('T33 T34 the empty notice counts just this sortie and never redirects an at
   assert.ok(events.some(e => e.type === 'cargoEmpty' && e.deliveredAll && e.stolenCount === 0))
 })
 
-test('overlapping attackers lock separate cargo and both can steal in straight flight', () => {
+test('Straight flight can lose successive parcels, with a quiet interval between attacks', () => {
   const s = run('large')
   const firstOrder = accept(s, 1), nextOrder = accept(s, 2)
   pack(s, firstOrder)
   pack(s, nextOrder)
   plot(s, [DEPOT, { x: 210, z: 190 }, ...s.route.stops.map(stop => roof(stop.houseId))])
   depart(s)
-  advanceTo(s, 4.4)
-  const first = s.attacks.current!, next = s.attacks.incoming!
-  assert.equal(nextThreat(s), first)
+  advanceTo(s, s.now + 4)
+  const first = nextThreat(s)!
   assert.equal(first.targetOrderId, firstOrder)
-  assert.equal(next.targetOrderId, nextOrder)
-  advanceTo(s, first.strikeAt)
+  advanceTo(s, first.endsAt)
   assert.deepEqual(s.thefts.map(hit => hit.orderId), [firstOrder])
-  assert.equal(nextThreat(s), next)
+  assert.equal(nextThreat(s), null)
+  advanceTo(s, s.now + 4)
+  const next = nextThreat(s)!
+  assert.equal(next.targetOrderId, nextOrder)
   advanceTo(s, next.strikeAt)
   assert.deepEqual(s.thefts.map(hit => hit.orderId), [firstOrder, nextOrder])
   assert.equal(s.vehicle.flight!.mode, 'safeReturn')

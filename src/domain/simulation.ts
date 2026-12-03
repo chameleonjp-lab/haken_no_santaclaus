@@ -192,7 +192,6 @@ function finish(s: RunState, reason: 'retired' | 'timeout', effects: Effect[]) {
   }
   s.phase = 'finished'
   s.offers = [null, null, null]
-  s.attacks.incoming = undefined
   s.attacks.current = null
   effects.push({ type: 'finished', result: s.result })
 }
@@ -216,7 +215,6 @@ function empty(s: RunState, e: Effect[]) {
   f.safeWaypoints = safeWaypoints(s.vehicle.position, DEPOT)
   f.leg = { pathId: 'return', targetHouseId: null }
   s.route.version++
-  s.attacks.incoming = undefined
   s.attacks.current = null
   s.attacks.eligibleSec = 0
   const stolenCount = s.currentSortie!.parcelIds.filter(
@@ -284,12 +282,11 @@ export function onAttackCourse(s: RunState, attack: Readonly<Attack>) {
     distance(projectedStrikePosition(s, attack), attack.impact) <= DANGER_RADIUS + EPS
 }
 export function nextThreat(s: RunState) {
-  for (const attack of [s.attacks.current, s.attacks.incoming])
-    if (attack && !attack.theftAttempted && s.parcels[attack.targetParcelId]?.phase === 'carried') return attack
-  return null
+  const a = s.attacks.current
+  return a && !a.theftAttempted && s.parcels[a.targetParcelId]?.phase === 'carried' ? a : null
 }
 export function canScheduleAttack(s: RunState) {
-  if (s.vehicle.flight?.mode !== 'delivery' || !s.collision.armed || s.attacks.incoming) return false
+  if (s.vehicle.flight?.mode !== 'delivery' || !s.collision.armed || s.attacks.current) return false
   const impact = projected(s, STRIKE_DELAY)
   if (Math.max(Math.abs(impact.x), Math.abs(impact.z)) > TOWN_LIMIT) return false
   // Avoid warning through a tower or just before completing the current delivery.
@@ -301,7 +298,7 @@ export function canScheduleAttack(s: RunState) {
 // Eligible flight time before the first warning, then time between successive appearances.
 function warningDelay(s: RunState) {
   const count = s.attacks.sortieCount
-  return count === 0 ? 0.7 : [1.7, 1.9, 1.8][(count - 1) % 3]
+  return count === 0 ? 4 : [4, 5, 4.5][(count - 1) % 3]
 }
 function attacks(s: RunState, e: Effect[], contact?: Attack) {
   const f = s.vehicle.flight
@@ -309,8 +306,7 @@ function attacks(s: RunState, e: Effect[], contact?: Attack) {
   const a = s.attacks.current
   if (a) {
     if (s.now >= a.endsAt - EPS) {
-      s.attacks.current = s.attacks.incoming ?? null
-      s.attacks.incoming = undefined
+      s.attacks.current = null
     } else if ((contact === a || s.now >= a.strikeAt - EPS) && !a.theftAttempted) {
       a.theftAttempted = true
       a.phase = 'retreat'
@@ -347,8 +343,7 @@ function attacks(s: RunState, e: Effect[], contact?: Attack) {
   const candidates = carried(s).sort(
     (a, b) => a.pickedUpAt! - b.pickedUpAt! || a.n - b.n,
   )
-  const reserved = s.attacks.current?.theftAttempted ? undefined : s.attacks.current?.targetParcelId
-  const target = candidates.find(order => order.parcelId !== reserved) ?? candidates[0]
+  const target = candidates[0]
   if (!target) return
   const n = s.attacks.nextIndex++
   const attack = {
@@ -365,8 +360,7 @@ function attacks(s: RunState, e: Effect[], contact?: Attack) {
     endsAt: clean(s.now + ATTACK_END),
     theftAttempted: false,
   }
-  if (s.attacks.current) s.attacks.incoming = attack
-  else s.attacks.current = attack
+  s.attacks.current = attack
   s.attacks.sortieCount++
   s.attacks.eligibleSec = 0
   e.push({ type: 'attackWarning', attack: { ...attack } })
@@ -473,7 +467,6 @@ function collide(s: RunState, f: Flight, contacts: ReturnType<typeof sweepContac
     s.collision.armed = false
     s.collision.recoveringUntil = clean(s.now + 0.4)
     f.input = ZERO
-    s.attacks.incoming = undefined
     s.attacks.current = null
     s.attacks.eligibleSec = 0
   }
@@ -518,7 +511,7 @@ function move(s: RunState, f: Flight, to: number, effects: Effect[]) {
   let end = Math.min(to, (Math.floor(from * 60 + 1e-7) + 1) / 60)
   if (s.collision.clearSince !== null) end = Math.min(end, s.collision.clearSince + 0.5)
   const attack = s.attacks.current
-  const charging = s.collision.armed
+  const charging = s.collision.armed && !attack
   if (attack) {
     const boundary = attack.phase === 'telegraph' ? attack.strikeAt - LUNGE_DURATION
       : attack.phase === 'lunge' ? attack.strikeAt : attack.endsAt
