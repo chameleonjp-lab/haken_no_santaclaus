@@ -1,5 +1,4 @@
 import { expectedContact } from '../domain/ambush'
-
 import { deliveryFee, DEPOT, HOUSE_BY_ID } from '../content/town'
 import { routeMap, updateFlightMap } from './route-map'
 import type { RoutePoint } from '../domain/types'
@@ -286,10 +285,10 @@ export function attackWarning(t: Tr, s: RunState, terminal = false) {
   const message = warnings.map(warn => {
     const arrow = { front: '↑', frontLeft: '↖', frontRight: '↗', above: '↓' }[warn.direction]
     const eta = expectedContact(warn, s.rental.forwardSpeed, s.rental.reindeerType)
-    return '<b aria-hidden="true">' + arrow + '</b> ' + esc(t(warn.direction)) +
+    return '<span class="threat-row"><b aria-hidden="true">' + arrow + '</b> ' + esc(t(warn.direction)) +
       ' · <span data-approach>' + esc(t('approach')) + '</span> <span data-contact="' + eta +
-      '" data-end="' + warn.endsAt + '" data-strike="' + eta + '"></span>'
-  }).map(row => '<span class="threat-row">' + row + '</span>').join('')
+      '" data-end="' + warn.endsAt + '" data-strike="' + eta + '"></span></span>'
+  }).join('')
   return terminal
     ? btn('close', message + '　↩', 'warning terminal-warning', 'title="' + esc(t('resumeFlight')) + '"')
     : '<aside class="warning" role="status">' + message + '</aside>'

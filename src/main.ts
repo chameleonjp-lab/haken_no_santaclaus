@@ -229,7 +229,6 @@ function effects(list: readonly Effect[]) {
         records.onStart(e.runId, s.rental)
         break
       case 'attackWarning':
-        motionInput.warning = e.attack
         if (!krampusSeen && s.phase === 'active') {
           clearInput()
           resumePanel = ''
@@ -264,6 +263,7 @@ function effects(list: readonly Effect[]) {
         incidents.push(t('accident') + '　−' + e.accident.penalty)
         break
       case 'stolen':
+        motionInput.lastTheft = e.attack
         incident = 'stolen'
         incidents.push('⚠ ' + t('stolen') + '　−' + e.theft.penalty)
         break

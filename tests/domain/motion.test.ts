@@ -104,7 +104,7 @@ test('描画を作り直しても最後の盗難の退去だけを引き継ぎ�
     endsAt: 3,
     theftAttempted: false,
   }
-  cues.warning = warning
+  cues.lastTheft = warning
   s.thefts.push({
     theftId: 't',
     attackId: warning.attackId,
@@ -117,12 +117,12 @@ test('描画を作り直しても最後の盗難の退去だけを引き継ぎ�
   s.vehicle.flight = { mode: 'safeReturn', distance: 20 } as NonNullable<
     typeof s.vehicle.flight
   >
-  assert.equal(leavingWithLastParcel(s, cues.warning), true)
+  assert.equal(leavingWithLastParcel(s, cues.lastTheft), true)
   s.vehicle.flight.mode = 'delivery'
-  assert.equal(leavingWithLastParcel(s, cues.warning), false)
+  assert.equal(leavingWithLastParcel(s, cues.lastTheft), false)
   s.vehicle.flight.mode = 'safeReturn'
   s.accidents.push({ accidentId: 'r:a', at: 2.1, obstacleIds: [], penalty: 30 })
-  assert.equal(leavingWithLastParcel(s, cues.warning), false)
+  assert.equal(leavingWithLastParcel(s, cues.lastTheft), false)
   cues.reset()
-  assert.equal(leavingWithLastParcel(s, cues.warning), false)
+  assert.equal(leavingWithLastParcel(s, cues.lastTheft), false)
 })

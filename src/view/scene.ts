@@ -11,6 +11,7 @@ import {
   gaitTime,
   mountTravel,
   MotionCues,
+  leavingWithLastParcel,
 } from './motion-state'
 import { KrampusMotion } from './krampus-motion'
 import { DeliveryModels, loadModel, releaseObjects } from './delivery-models'
@@ -1066,7 +1067,7 @@ export class NightScene {
     this.cameraAim.lerp(aim, blend)
     this.camera.lookAt(this.cameraAim)
     this.camera.updateMatrixWorld()
-    this.enemy(s)
+    this.enemy(s, cues)
     this.readyFrame = false
     this.renderer.render(this.scene, this.camera)
   }
@@ -1209,11 +1210,13 @@ export class NightScene {
       }
     }
   }
-  private enemy(s: RunState) {
+  private enemy(s: RunState, cues: MotionCues) {
+    const last = cues.lastTheft
+    if (last && leavingWithLastParcel(s, last)) this.foes[last.n % this.foes.length].attack = last
     for (const a of s.attacks.active) this.foes[a.n % this.foes.length].attack = a
     for (const foe of this.foes) {
       const a = foe.attack
-      const stolen = !!a && s.thefts.some(t => t.attackId === a.attackId)
+      const stolen = !!a && a.theftAttempted && s.thefts.some(t => t.attackId === a.attackId)
       const withdrawing = a && stolen && s.now < a.endsAt && (s.accidents.at(-1)?.at ?? -Infinity) < a.warnedAt
       const present = !!a && (s.attacks.active.includes(a) || !!withdrawing) && !!s.vehicle.flight
       if (!present && foe.root.visible) foe.motion.stop()

@@ -323,7 +323,7 @@ function attacks(s: RunState, e: Effect[], contact?: Attack) {
           penalty: THEFT_PENALTY,
         }
         s.thefts.push(theft)
-        e.push({ type: 'stolen', theft })
+        e.push({ type: 'stolen', theft, attack: { ...a } })
         refreshRoute(s)
         // Two attackers can aim at the same last parcel. A later hit can only take a box still on board.
         const remaining = s.route.stops.at(-1)?.orderIds.at(-1)
