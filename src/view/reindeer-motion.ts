@@ -134,6 +134,7 @@ export interface DeerFrame {
 }
 export class ReindeerMotion {
   readonly chest: T.Object3D
+  readonly foreShoulder: T.Object3D
   private pose: PoseRig
   private mixer: T.AnimationMixer
   private gait: T.AnimationAction
@@ -145,6 +146,8 @@ export class ReindeerMotion {
   ) {
     this.pose = new PoseRig(root)
     this.chest = this.pose.bone('Chest')
+    const rigConfig = rigs[this.kind]
+    this.foreShoulder = this.pose.bone(rigConfig.shoulder + rigConfig.side[0])
     this.mixer = new T.AnimationMixer(root)
     this.gait = this.mixer.clipAction(clip).play()
     root.updateWorldMatrix(true, true)

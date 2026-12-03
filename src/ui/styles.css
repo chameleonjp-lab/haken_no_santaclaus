@@ -987,7 +987,6 @@ dd {
 [data-claimed]:empty { display: none; }
 .cargo { flex-wrap: wrap; }
 #toast { white-space: pre-line; }
-#toast[data-event="stolen"] { border-left: 6px solid #a83d32; }
 #toast[data-event="delivered"] { border-left: 6px solid #25775e; }
 #toast[data-event="quotaReached"] { border: 3px double #9c7320; }
 
@@ -1121,7 +1120,6 @@ dd {
 #shell[inert] .warning { visibility: hidden; }
 
 .dispatch-footer [data-act="loadOrders"] { margin-inline-start: auto; }
-.dispatch-footer [data-claimed]:empty { display: none; }
 #toast[data-event="accident"], #toast[data-event="stolen"] {
   left: 50%;
   top: var(--deer-height, 50%);

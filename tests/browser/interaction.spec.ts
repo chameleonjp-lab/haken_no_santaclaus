@@ -3,9 +3,15 @@ import { traceStops, act, expect, tap, test } from './fixture'
 test('更新は空き注文だけを入れ替え、受注済みのプレゼントを保持する', async ({ game }) => {
   await tap(game, 'start')
   await expect(game.locator('#surface [data-act="accept"]')).toHaveCount(0)
+  const route = game.getByRole('button', { name: 'ルート選択' })
+  await expect(route).toBeDisabled()
+  const footer = (await game.locator('.dispatch-footer').boundingBox())!
+  const button = (await route.boundingBox())!
+  expect(footer.x + footer.width - button.x - button.width).toBeLessThan(18)
   const accepted = await game.locator('.dispatch-card h3').first().innerText()
   await tap(game, 'accept')
   await expect(game.locator('.accepted-list')).toContainText(accepted)
+  await expect(route).toBeEnabled()
   const orders = () => act(game, 'accept').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-order')))
   const before = await orders()
   await tap(game, 'refreshOffers')

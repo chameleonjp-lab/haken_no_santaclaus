@@ -1,3 +1,4 @@
+import { deliveryView, frameEnemyEntry } from './flight-framing'
 import { approachAxis, enemyHand } from '../domain/ambush'
 import { BLOCKS } from '../content/town'
 import { ATTACK_SPEED, summonSeconds } from '../domain/rules'
@@ -26,6 +27,8 @@ type FoeActor = {
   motion: KrampusMotion
   gift: T.Group
   attack?: Attack
+  entryId?: string
+  entryOffset: T.Vector3
 }
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -572,7 +575,7 @@ export class NightScene {
             motion.socket.add(gift)
             root.visible = false
             s.scene.add(root)
-            s.foes.push({ root, motion, gift })
+            s.foes.push({ root, motion, gift, entryOffset: V() })
           }
         }),
       ])
@@ -1004,7 +1007,6 @@ export class NightScene {
       }
     }
     this.deliveryEffects(s, cues)
-    this.enemy(s, cues)
     const eye = this.eye,
       aim = this.aim
     if (home) {
@@ -1027,10 +1029,7 @@ export class NightScene {
       eye.y += 58
     } else if (flight?.mode === 'delivery') {
       const glow = receipt && !steady && !s.attacks.current ? pulse(t - receipt.deliveredAt, .18, .88) : 0
-      eye.copy(rig.position).addScaledVector(forward, -8 + .55 * glow)
-      eye.y += 5
-      aim.copy(rig.position).addScaledVector(forward, 5)
-      aim.y += 2.5
+      deliveryView(rig.position, forward, glow, eye, aim)
     } else if (fly || v.phase === 'boarding' || v.phase === 'landing') {
       const follow = fly ? 1 : clamp01(rig.position.y / 12)
       eye
@@ -1060,6 +1059,8 @@ export class NightScene {
     this.camera.position.lerp(eye, blend)
     this.cameraAim.lerp(aim, blend)
     this.camera.lookAt(this.cameraAim)
+    this.camera.updateMatrixWorld()
+    this.enemy(s, cues)
     this.readyFrame = false
     this.renderer.render(this.scene, this.camera)
   }
@@ -1226,6 +1227,13 @@ export class NightScene {
     const dir = this.foeDirection.set(axis.x, axis.y, axis.z)
     const hand = enemyHand(a, s.now)
     const goal = this.aim.set(hand.x, hand.y, hand.z)
+    const elapsed = s.now - a.warnedAt
+    if (foe.entryId !== a.attackId) {
+      foe.entryId = a.attackId
+      frameEnemyEntry(this.camera, goal, foe.entryOffset)
+    }
+    // All rentals are still far outside contact range during the opening 0.8 seconds.
+    goal.addScaledVector(foe.entryOffset, 1 - ramp(.25, .8, elapsed))
     const slot = this.cargo.origin(a.targetParcelId)
     if (stolen && slot !== undefined) this.cast.showMovingBox(slot, foe.gift)
     foe.root.rotation.set(0, Math.atan2(-dir.x, -dir.z), 0)

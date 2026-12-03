@@ -265,7 +265,7 @@ export class DeliveryModels {
 
   deerShoulder(target: T.Vector3) {
     const animal = this.active && this.deer.get(this.active)
-    return animal?.shoulder(0, target)
+    return animal?.foreShoulder.getWorldPosition(target)
   }
 
   private syncReins() {

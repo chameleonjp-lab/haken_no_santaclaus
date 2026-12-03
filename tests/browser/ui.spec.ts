@@ -113,6 +113,8 @@ test('T05 T16 T22 stale offer, held key, pause and reload', async ({
   await p.keyboard.down('1')
   await p.keyboard.down('1')
   await p.keyboard.up('1')
+  await expect(p.locator('[data-panel=dispatch] .accepted-list li')).toHaveCount(1)
+  await tap(p, 'loadOrders')
   await expect(p.locator('[data-panel=route] .stops li')).toHaveCount(1)
   await tap(p, 'close')
   await tap(p, 'pause')
