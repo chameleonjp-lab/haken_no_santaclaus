@@ -6,6 +6,7 @@ import {
 } from '../../src/domain/game'
 import { clearance, DEPOT, GIFTS, HOUSES, HOUSE_BY_ID, OBSTACLES, ORDER_HOUSES } from '../../src/content/town'
 import { roofEntry, sweepContacts } from '../../src/domain/geometry'
+import { enemyHand } from '../../src/domain/ambush'
 import { nextThreat } from '../../src/domain/simulation'
 import { plotStops, shift, stick } from '../../tools/playtest/shift'
 
@@ -182,7 +183,7 @@ test('T02 T10 T11 T17 T32 direct flight at all rental speeds delivers on roof en
     const expectedAt = s.now + (Math.hypot(to.x - DEPOT.x, to.z - DEPOT.z) - 6) / s.rental.forwardSpeed
     const events = []
     while (s.now < expectedAt + 0.009) {
-      const a = s.attacks.current
+      const a = nextThreat(s)
       control(s, 0, a && !a.theftAttempted ? (a.impact.y > 14 ? -1 : 1) : 0)
       events.push(...advanceTo(s, Math.min(expectedAt + 0.01, s.now + 0.05)).effects)
     }
@@ -287,7 +288,7 @@ test('T14 a playable tower collision freezes for 0.4 seconds, rebounds and rearm
   // Evade the earlier frontal attack while staying below the tower roof.
   const hitAt = s.now + (DEPOT.z - obstacle.z - 7.25) / s.rental.forwardSpeed
   while (s.now < hitAt + 0.009) {
-    const a = s.attacks.current
+    const a = nextThreat(s)
     control(s, 0, a && !a.theftAttempted ? (a.impact.y >= 14 ? -1 : 1) : 0)
     advanceTo(s, Math.min(hitAt + 0.01, s.now + .025))
   }
@@ -376,7 +377,7 @@ test('T33 T34 approaching threats lock the last scheduled package and attempt th
     plot(s)
     depart(s)
     advanceTo(s, s.now + 4)
-    const a = s.attacks.current!
+    const a = nextThreat(s)!
     assert.equal(a.targetOrderId, older) // last stop on this route
     assert.equal(a.direction, 'front')
     assert.deepEqual(a.fromForward, s.vehicle.forward)
@@ -509,21 +510,23 @@ test('T03 T30 manual steering can reach quota with each rental and emits the quo
   }
 })
 
-test('Each departure has four safe seconds and each attacker leaves before another warning', () => {
+test('Each departure has four safe seconds, then enemies appear twice as often and overlap', () => {
   const s = run('large')
   pack(s, accept(s, 1))
   plot(s, [DEPOT, { x: 210, z: 190 }, roof(s.route.stops[0].houseId)])
   depart(s)
   const warnings: number[] = []
+  let peak = 0
   while (s.now < 25) {
-    const a = s.attacks.current
-    control(s, 0, a && !a.theftAttempted ? (a.impact.y <= 13 ? 1 : -1) : 0)
+    peak = Math.max(peak, s.attacks.active.length)
+    control(s, .9, 0)
     for (const e of advanceTo(s, s.now + .05).effects)
       if (e.type === 'attackWarning') warnings.push(e.attack.warnedAt)
   }
+  assert.equal(peak, 2)
   near(warnings[0], s.firstDepartureAt! + 4)
   for (const [i, oldRest] of [4, 5, 4.5].entries())
-    near(warnings[i + 1] - warnings[i], (2.2 + 1/1.3 + oldRest) / 2)
+    near(warnings[i + 1] - warnings[i], (2.2 + 1/1.3 + oldRest) / 4)
   assert.equal(s.thefts.length, 0)
 })
 
@@ -561,7 +564,7 @@ test('T33 T34 the empty notice counts just this sortie and never redirects an at
   plot(s, [DEPOT, { x: 160, z: DEPOT.z }, roof(firstHouse.id), roof(secondHouse.id)])
   depart(s)
   advanceTo(s, s.now + 4)
-  const attack = s.attacks.current!
+  const attack = nextThreat(s)!
   assert.equal(attack.targetOrderId, second)
   control(s, 0, 1)
   advanceTo(s, attack.strikeAt - 0.01)
@@ -578,7 +581,7 @@ test('T33 T34 the empty notice counts just this sortie and never redirects an at
   assert.ok(events.some(e => e.type === 'cargoEmpty' && e.deliveredAll && e.stolenCount === 0))
 })
 
-test('Straight flight can lose successive parcels, with a quiet interval between attacks', () => {
+test('Straight flight can lose successive parcels to overlapping attackers', () => {
   const s = run('large')
   const firstOrder = accept(s, 1), nextOrder = accept(s, 2)
   pack(s, firstOrder)
@@ -590,8 +593,7 @@ test('Straight flight can lose successive parcels, with a quiet interval between
   assert.equal(first.targetOrderId, nextOrder)
   advanceTo(s, first.endsAt)
   assert.deepEqual(s.thefts.map(hit => hit.orderId), [nextOrder])
-  assert.equal(nextThreat(s), null)
-  advanceTo(s, first.warnedAt + (first.endsAt - first.warnedAt + 4) / 2)
+  assert.ok(nextThreat(s)!.warnedAt < first.endsAt)
   const next = nextThreat(s)!
   assert.equal(next.targetOrderId, firstOrder)
   advanceTo(s, next.strikeAt)
@@ -631,29 +633,35 @@ test('通過中も接触の可能性がある間は警告を保ち、安全に�
     assert.equal(nextThreat(s)?.attackId, foe.attackId)
     assert.ok(!approach.effects.some(e => e.type === 'dodged'))
     if (intercept) {
-      s.vehicle.position = { x: foe.impact.x - 6.8, y: foe.impact.y + .9, z: foe.impact.z + 1.8 }
+      const cross = enemyHand(foe, foe.strikeAt + .4)
+      s.vehicle.position = { x: cross.x - .4 * s.rental.forwardSpeed, y: cross.y - .82, z: cross.z }
       s.vehicle.forward = { x: 1, y: 0, z: 0 }
       control(s)
     }
     const pass = advanceTo(s, foe.endsAt + .01)
     assert.equal(s.thefts.length, Number(intercept))
     assert.equal(pass.effects.filter(e => e.type === 'dodged').length, Number(!intercept))
-    assert.equal(nextThreat(s), null)
+    assert.notEqual(nextThreat(s)?.attackId, foe.attackId)
   }
 })
 
-test('旋回に合わせて敵が接近方向を変え、最後の突進中の回避を追い直さない', () => {
-  const s = straight('medium', 2)
-  advanceTo(s, s.now + 4)
-  const foe = nextThreat(s)!
-  control(s, .5, .3)
-  advanceTo(s, foe.warnedAt + 1.5)
-  const correction = foe.pursuit!
-  assert.ok(Math.hypot(correction.to.x, correction.to.z) > 5)
-  assert.ok(correction.to.y > 0)
-  control(s, -1, 0)
-  advanceTo(s, foe.strikeAt)
-  assert.deepEqual(foe.pursuit, correction)
+test('出現後に旋回・昇降しても4方向とも最後まで同じ直線を同じ速さで進む', () => {
+  for (let direction = 0; direction < 4; direction++) {
+    const s = straight('medium', 2)
+    s.attacks.nextIndex = direction
+    advanceTo(s, s.now + 4)
+    const foe = nextThreat(s)!
+    const start = enemyHand(foe, s.now)
+    const step = enemyHand(foe, s.now + 1)
+    for (const [elapsed, turn, climb] of [[.5, 1, 1], [1.5, -1, .5], [2.2, 1, -1], [2.85, 0, 0]]) {
+      control(s, turn, climb)
+      advanceTo(s, foe.warnedAt + elapsed)
+      const observed = enemyHand(foe, s.now)
+      for (const axis of ['x','y','z'] as const)
+        near(observed[axis], start[axis] + elapsed * (step[axis] - start[axis]))
+    }
+    assert.ok(s.thefts.every(hit => hit.attackId !== foe.attackId))
+  }
 })
 
 test('受注と逆の順でルートを確定しても最後の家から盗み、次の家は案内し続ける', () => {
@@ -667,4 +675,39 @@ test('受注と逆の順でルートを確定しても最後の家から盗み�
   assert.deepEqual(s.thefts.map(hit => hit.orderId), [ids[0]])
   assert.equal(s.vehicle.flight!.leg.targetHouseId, first.houseId)
   assert.deepEqual(s.route.stops.map(stop => stop.houseId), [first.houseId, middle.houseId])
+})
+
+test('塔の中と町外から敵を出さず、安全な向きに変えたら同じ方向番号で出す', () => {
+  for (const [z, heading] of [[-50, -1], [197, 1]]) {
+    const s = straight('medium', 2)
+    s.vehicle.position = { x: 0, y: 12, z }
+    s.vehicle.forward = { x: 0, y: 0, z: heading }
+    s.attacks.eligibleSec = 4
+    advanceTo(s, s.now + .01)
+    assert.equal(s.attacks.active.length, 0)
+    assert.equal(s.attacks.nextIndex, 0)
+    s.vehicle.forward = { x: 1, y: 0, z: 0 }
+    advanceTo(s, s.now + .01)
+    assert.equal(nextThreat(s)?.direction, 'front')
+  }
+})
+
+test('2体が同じ時刻に触れたら、その時刻で盗難をまとめて確定し、最後の荷物から順に数える', () => {
+  const s = run('large')
+  const orders = [accept(s, 1), accept(s, 2)]
+  for (const order of orders) pack(s, order)
+  plot(s, [DEPOT, { x: 210, z: 190 }, ...s.route.stops.map(stop => roof(stop.houseId))])
+  depart(s)
+  advanceTo(s, s.now + 4)
+  const first = nextThreat(s)!
+  const reference = structuredClone(s)
+  advanceTo(reference, first.strikeAt)
+  const hitAt = reference.thefts[0].at
+  s.attacks.active.push({ ...first, n: 1, attackId: 'simultaneous' })
+  const result = advanceTo(s, hitAt)
+  assert.deepEqual(result.effects.filter(e => e.type === 'stolen').map(e => e.theft.orderId), [...orders].reverse())
+  assert.deepEqual(s.thefts.map(x => x.at), [hitAt, hitAt])
+  assert.equal(result.effects.filter(e => e.type === 'cargoEmpty').length, 1)
+  advanceTo(s, hitAt + .01)
+  assert.equal(s.thefts.length, 2)
 })

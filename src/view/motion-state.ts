@@ -110,12 +110,12 @@ export class MotionCues {
   homeTime = 0
   acceptedAt = -Infinity
   confirmedAt = -Infinity
-  warning?: Readonly<Attack>
+  lastTheft?: Readonly<Attack>
   deliveries = new Map<string, { position: Vec3; yaw: number; bank: number }>()
   reset() {
     this.reading = this.selected = false
     this.acceptedAt = this.confirmedAt = -Infinity
-    this.warning = undefined
+    this.lastTheft = undefined
     this.deliveries.clear()
   }
 }
@@ -130,7 +130,7 @@ export function leavingWithLastParcel(
     !!theft &&
     theft.attackId === a.attackId &&
     s.now >= theft.at &&
-    s.now < theft.at + 1 &&
+    s.now < a.endsAt &&
     !!flight &&
     flight.mode !== 'delivery' &&
     (s.accidents.at(-1)?.at ?? -Infinity) < theft.at

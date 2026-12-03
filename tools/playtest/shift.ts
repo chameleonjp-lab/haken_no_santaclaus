@@ -1,3 +1,4 @@
+import { nextThreat } from '../../src/domain/simulation'
 // Drive the same route and steering commands as a player. The assumed delays are not human measurements.
 import { fileURLToPath } from 'node:url'
 import { DEPOT, HOUSE_BY_ID } from '../../src/content/town'
@@ -33,7 +34,7 @@ export function stick(s: RunState, evadeFor: number, dt: number): Offset {
   const dx = next.x - p.x, dz = next.z - p.z
   const angle = Math.atan2(forward.x * dz - forward.z * dx, forward.x * dx + forward.z * dz)
   const limit = (x: number) => Math.max(-1, Math.min(1, x))
-  const a = s.attacks.current
+  const a = nextThreat(s)
   let height = 12
   if (a && !a.theftAttempted && s.now < a.endsAt) {
     const climbed = 2.5 * Math.min(evadeFor, s.now - a.warnedAt + dt)

@@ -5,6 +5,7 @@ declare global {
   interface Window {
     firstEnemyPixel?: { x: number; y: number }
     deerPixelY?: number
+    maxVisibleEnemies?: number
   }
 }
 
@@ -19,14 +20,17 @@ for (const event of ['stolen', 'accident'] as const) {
         if (!scene.isScene) return
         scene.onBeforeRender = (_renderer, _scene, camera: Camera) => {
           const box = document.querySelector('canvas')!.getBoundingClientRect()
+          let enemies = 0
           scene.traverseVisible((o: Object3D) => {
             if (o.name !== 'GrabSocket_R' && o.name !== 'ShoulderL' && o.name !== 'ForeShoulderL') return
             const point = o.getWorldPosition(o.position.clone()).project(camera)
             const y = box.top + (1 - point.y) * box.height / 2
-            if (o.name === 'GrabSocket_R')
+            if (o.name === 'GrabSocket_R') {
+              enemies++
               window.firstEnemyPixel ??= { x: box.left + (point.x + 1) * box.width / 2, y }
-            else window.deerPixelY = y
+            } else window.deerPixelY = y
           })
+          window.maxVisibleEnemies = Math.max(window.maxVisibleEnemies ?? 0, enemies)
         }
       })
     })
@@ -54,10 +58,12 @@ for (const event of ['stolen', 'accident'] as const) {
     await tap(page, 'confirm')
     await page.clock.fastForward(3800)
     const notice = page.locator('#toast.visible[data-event="' + event + '"]')
+    let maxWarnings = 0
     for (let i = 0; i < 100 && !await notice.count(); i++) {
       if (event === 'accident' && await page.locator('.warning').count()) await page.keyboard.down('ArrowUp')
       else await page.keyboard.up('ArrowUp')
       await page.clock.fastForward(100)
+      if (event === 'stolen') maxWarnings = Math.max(maxWarnings, await page.locator('.warning [data-contact]').count())
     }
     await expect(notice).toContainText(event === 'stolen' ? '−70' : '−50')
     const actual = (await notice.boundingBox())!, viewport = page.viewportSize()!
@@ -65,6 +71,8 @@ for (const event of ['stolen', 'accident'] as const) {
     const shoulder = await page.evaluate(() => window.deerPixelY)
     expect(Math.abs(actual.y + actual.height / 2 - shoulder!)).toBeLessThan(2)
     if (event === 'stolen') {
+      expect(maxWarnings).toBe(2)
+      expect(await page.evaluate(() => window.maxVisibleEnemies)).toBe(2)
       const first = await page.evaluate(() => window.firstEnemyPixel!)
       expect(first.x).toBeGreaterThan(0)
       expect(first.x).toBeLessThan(viewport.width)
