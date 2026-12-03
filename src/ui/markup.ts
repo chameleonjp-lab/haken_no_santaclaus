@@ -198,10 +198,17 @@ export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
   return (
     '<section class="paper result" aria-label="' + esc(t('results')) + '"><div class="result-summary"><h1 class="award">' +
     esc(awardName(lang, t, r.finalScore)) +
-    '</h1><div class="result-total">' + r.finalScore + ' <small>' + esc(t('score')) +
-    '</small></div></div><details class="result-details"><summary>' + esc(t('receipt')) +
+    '</h1><div class="result-total"><span data-score-count>' + r.finalScore + '</span>' + ' <small>' + esc(t('score')) +
+    '</small></div></div><details class="result-details" open><summary data-act="breakdown">' + esc(t('receipt')) +
     '</summary><div class="ledger"><p>' + esc(t(r.rental.reindeerType)) + ' · ' +
-    esc(t('quota')) + ' ' + r.delivered + ' / 8</p><div class="actions">' + share(t, r) +
+    esc(t('quota')) + ' ' + r.delivered + ' / 8</p>' +
+    '<dl class="points-ledger">' +
+    row('base', r.basePoints) +
+    row('bonus', r.speedPoints) +
+    row('accident', r.accidents.length + ' (−' + r.accidentPenalty + ')') +
+    row('stolen', r.thefts.length + ' (−' + r.theftPenalty + ')') +
+    row('shortfall', r.quotaShortfall + ' (−' + r.quotaPenalty + ')') +
+    '</dl><div class="actions">' + share(t, r) +
     button('rank', 'ranking', t) + '</div><h2>' +
     esc(t('ranking')) +
     '</h2>' +
@@ -209,11 +216,6 @@ export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
     '<h2>' +
     esc(t('receipt')) +
     '</h2><dl>' +
-    row('base', r.basePoints) +
-    row('bonus', r.speedPoints) +
-    row('accident', r.accidents.length + ' (−' + r.accidentPenalty + ')') +
-    row('stolen', r.thefts.length + ' (−' + r.theftPenalty + ')') +
-    row('shortfall', r.quotaShortfall + ' (−' + r.quotaPenalty + ')') +
     row('total', r.evaluationTotal) +
     row('skipped', r.skippedSec.toFixed(1) + ' ' + t('seconds')) +
     row('best', records.getBest()?.finalScore ?? r.finalScore) +

@@ -1107,3 +1107,13 @@ dd {
 .flight-status { width: min(620px,100%); }
 [data-delivery-notice] { background: #fff1cf; color: #174538; padding: 3px 8px; border-inline-start: 4px solid #a57837; }
 [data-delivery-notice]:empty { display: none; }
+
+.points-ledger { margin: 5px 0; }
+@keyframes score-line { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .points-ledger > div { animation: score-line .22s both; }
+  .points-ledger > :nth-child(2) { animation-delay: .15s; }
+  .points-ledger > :nth-child(3) { animation-delay: .30s; }
+  .points-ledger > :nth-child(4) { animation-delay: .45s; }
+  .points-ledger > :nth-child(5) { animation-delay: .60s; }
+}

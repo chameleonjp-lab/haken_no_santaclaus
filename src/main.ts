@@ -109,6 +109,7 @@ const down = new Map<
   keys = new Set<string>()
 // Commands received between flight frames are provisional until the next frame is visible.
 const pendingInputs: { wall: number; apply: () => void }[] = []
+let scoreStartedAt = 0
 let statusReadAt = -Infinity
 let deliveryNotice = ''
 let deliveryNoticeAt = 0
@@ -509,6 +510,7 @@ function paint(force = false) {
     } else if (finished && s.result) {
       art.replaceChildren()
       if (!surface.querySelector('.result')) {
+        scoreStartedAt = performance.now()
         surface.innerHTML = result(t, lang, s.result, rankRows(t, topRows, topStatus))
       } else {
         const board = surface.querySelector('.result-ranks')!
@@ -604,6 +606,13 @@ function paint(force = false) {
     }
   }
   const wall = performance.now()
+  if (finished && s.result) {
+    const counter = surface.querySelector<HTMLElement>('[data-score-count]')
+    const fraction = prefs.steady || matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 1 : Math.min(1, (wall - scoreStartedAt) / 1050)
+    const value = String(Math.round(s.result.finalScore * (1 - (1 - fraction) ** 2)))
+    if (counter && counter.textContent !== value) counter.textContent = value
+  }
   if (finished && (force || wall - statusReadAt > 750)) {
     statusReadAt = wall
     const pending = records.pending
@@ -872,6 +881,11 @@ function act(el: HTMLElement) {
     case 'retireNow':
       if (retiring) command({ type: 'retire' })
       break
+    case 'breakdown': {
+      const details = el.closest('details')
+      if (details) details.open = !details.open
+      break
+    }
     case 'again':
     case 'home':
       reset(a === 'again')
