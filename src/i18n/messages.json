@@ -137,7 +137,8 @@
     "guideEvade": "矢印は敵が来る方向。触れる前に旋回か昇降でよけよう。",
     "guideFly": "空いた所を押したまま左右で旋回、上下で昇降。矢印キーでも操縦できます。",
     "guideRoute": "倉庫から光る家まで指で線を引いたら「出発」を押そう。",
-    "allRanks": "すべての順位を見る"
+    "allRanks": "すべての順位を見る",
+    "nextAward": "次の称号まであと{n}点"
   },
   "en": {
     "title": "Santa on Shift",
@@ -277,7 +278,8 @@
     "guideEvade": "The arrow shows the enemy’s side. Turn or change height before contact.",
     "guideFly": "Hold open space and drag to turn or change height. Arrow keys work too.",
     "guideRoute": "Trace from the depot to each glowing house, then press Depart.",
-    "allRanks": "View all places"
+    "allRanks": "View all places",
+    "nextAward": "{n} points to the next title"
   },
   "es": {
     "title": "Santa de turno",
@@ -417,7 +419,8 @@
     "guideEvade": "La flecha indica de dónde viene. Gira o cambia de altura.",
     "guideFly": "Arrastra en un espacio libre o usa las flechas para girar y cambiar de altura.",
     "guideRoute": "Traza desde el almacén hasta cada casa iluminada y pulsa Salir.",
-    "allRanks": "Ver todos los puestos"
+    "allRanks": "Ver todos los puestos",
+    "nextAward": "Faltan {n} puntos para el próximo título"
   },
   "pt-BR": {
     "title": "Papai Noel de Plantão",
@@ -557,7 +560,8 @@
     "guideEvade": "A seta indica de onde vem. Vire ou mude de altura.",
     "guideFly": "Arraste numa área livre ou use as setas para virar e mudar de altura.",
     "guideRoute": "Trace do depósito até cada casa iluminada e toque em Partir.",
-    "allRanks": "Ver todas as posições"
+    "allRanks": "Ver todas as posições",
+    "nextAward": "Faltam {n} pontos para o próximo título"
   },
   "zh-Hans": {
     "title": "圣诞老人值夜班",
@@ -697,7 +701,8 @@
     "guideEvade": "箭头指示敌人来向。转弯或升降躲开。",
     "guideFly": "按住空白处拖动，或用方向键转向和升降。",
     "guideRoute": "从仓库划线到每座发光的房子，然后点击出发。",
-    "allRanks": "查看全部名次"
+    "allRanks": "查看全部名次",
+    "nextAward": "距下一称号还差{n}分"
   },
   "fr": {
     "title": "Le Père Noël de service",
@@ -837,7 +842,8 @@
     "guideEvade": "La flèche indique sa provenance. Virez ou changez d’altitude.",
     "guideFly": "Glissez dans un espace libre ou utilisez les flèches pour virer et changer d’altitude.",
     "guideRoute": "Tracez un chemin du dépôt à chaque maison éclairée, puis partez.",
-    "allRanks": "Voir toutes les places"
+    "allRanks": "Voir toutes les places",
+    "nextAward": "Encore {n} points pour le prochain titre"
   },
   "de": {
     "title": "Weihnachtsmann im Einsatz",
@@ -977,7 +983,8 @@
     "guideEvade": "Der Pfeil zeigt die Herkunft. Drehe ab oder ändere die Höhe.",
     "guideFly": "Ziehe auf einer freien Stelle oder steuere Richtung und Höhe mit den Pfeiltasten.",
     "guideRoute": "Ziehe vom Lager zu jedem leuchtenden Haus und starte.",
-    "allRanks": "Alle Plätze ansehen"
+    "allRanks": "Alle Plätze ansehen",
+    "nextAward": "Noch {n} Punkte bis zum nächsten Titel"
   },
   "ko": {
     "title": "산타의 야간 근무",
@@ -1117,7 +1124,8 @@
     "guideEvade": "화살표는 적이 오는 방향입니다. 방향이나 높이를 바꾸세요.",
     "guideFly": "빈 곳을 눌러 끌거나 방향키로 방향과 높이를 바꾸세요.",
     "guideRoute": "창고에서 빛나는 집까지 선을 그린 뒤 출발하세요.",
-    "allRanks": "전체 순위 보기"
+    "allRanks": "전체 순위 보기",
+    "nextAward": "다음 칭호까지 {n}점"
   },
   "ru": {
     "title": "Санта на смене",
@@ -1257,7 +1265,8 @@
     "guideEvade": "Стрелка показывает, откуда летит враг. Смените курс или высоту.",
     "guideFly": "Ведите по свободному месту или используйте стрелки, чтобы менять курс и высоту.",
     "guideRoute": "Проведите линию от склада к каждому светящемуся дому и вылетайте.",
-    "allRanks": "Все места"
+    "allRanks": "Все места",
+    "nextAward": "До следующего звания: {n} очк."
   },
   "it": {
     "title": "Babbo Natale di turno",
@@ -1397,7 +1406,8 @@
     "guideEvade": "La freccia indica da dove arriva. Gira o cambia quota.",
     "guideFly": "Trascina su uno spazio libero o usa le frecce per virare e cambiare quota.",
     "guideRoute": "Traccia dal deposito a ogni casa illuminata, poi parti.",
-    "allRanks": "Vedi tutte le posizioni"
+    "allRanks": "Vedi tutte le posizioni",
+    "nextAward": "Mancano {n} punti al prossimo titolo"
   },
   "zh-Hant": {
     "title": "聖誕老人值夜班",
@@ -1537,7 +1547,8 @@
     "guideEvade": "箭頭指示敵人來向。轉彎或升降避開。",
     "guideFly": "按住空白處拖曳，或用方向鍵轉向和升降。",
     "guideRoute": "從倉庫畫線到每棟發光的房子，再按出發。",
-    "allRanks": "查看全部名次"
+    "allRanks": "查看全部名次",
+    "nextAward": "距下一稱號還差{n}分"
   },
   "id": {
     "title": "Sinterklas Jaga Malam",
@@ -1677,7 +1688,8 @@
     "guideEvade": "Panah menunjukkan asal musuh. Belok atau ubah ketinggian.",
     "guideFly": "Seret di tempat kosong atau pakai tombol panah untuk berbelok dan naik turun.",
     "guideRoute": "Tarik garis dari gudang ke setiap rumah bercahaya, lalu berangkat.",
-    "allRanks": "Lihat semua posisi"
+    "allRanks": "Lihat semua posisi",
+    "nextAward": "Kurang {n} poin ke gelar berikutnya"
   },
   "tr": {
     "title": "Noel Baba Görevde",
@@ -1817,7 +1829,8 @@
     "guideEvade": "Ok düşmanın geldiği yönü gösterir. Dön veya irtifanı değiştir.",
     "guideFly": "Boş alanda sürükle veya ok tuşlarıyla yön ve yüksekliği değiştir.",
     "guideRoute": "Depodan ışıklı evlerin her birine çizgi çekip yola çık.",
-    "allRanks": "Tüm sıraları gör"
+    "allRanks": "Tüm sıraları gör",
+    "nextAward": "Sonraki unvana {n} puan"
   },
   "vi": {
     "title": "Ông già Noel trực đêm",
@@ -1957,7 +1970,8 @@
     "guideEvade": "Mũi tên chỉ phía địch tới. Đổi hướng hoặc độ cao.",
     "guideFly": "Kéo ở chỗ trống hoặc dùng phím mũi tên để đổi hướng và độ cao.",
     "guideRoute": "Vẽ từ kho tới từng ngôi nhà phát sáng, rồi nhấn khởi hành.",
-    "allRanks": "Xem mọi vị trí"
+    "allRanks": "Xem mọi vị trí",
+    "nextAward": "Còn {n} điểm đến danh hiệu tiếp theo"
   },
   "th": {
     "title": "ซานต้าเข้ากะ",
@@ -2097,6 +2111,7 @@
     "guideEvade": "ลูกศรบอกด้านที่ศัตรูมา ให้เลี้ยวหรือเปลี่ยนความสูง",
     "guideFly": "ลากในพื้นที่ว่างหรือใช้ปุ่มลูกศรเพื่อเลี้ยวและปรับความสูง",
     "guideRoute": "ลากเส้นจากคลังไปยังบ้านที่ส่องแสงทุกหลัง แล้วกดออกเดินทาง",
-    "allRanks": "ดูทุกอันดับ"
+    "allRanks": "ดูทุกอันดับ",
+    "nextAward": "อีก {n} คะแนนถึงฉายาถัดไป"
   }
 }

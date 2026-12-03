@@ -13,6 +13,7 @@ import {
   type Result,
 } from '../domain/game'
 import { records, type Prefs } from '../integration/ranking'
+import { pointsToNextAward } from '../domain/awards'
 import { awardName } from '../i18n/awards'
 import type { Key, Lang } from '../i18n'
 export type Tr = (key: Key) => string
@@ -193,13 +194,14 @@ export function rankRows(
     : '<p class="muted">' + esc(t('empty')) + '</p>'
 }
 export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
+  const remaining = pointsToNextAward(r.finalScore)
   const row = (k: Key, v: string | number) =>
     '<div><dt>' + esc(t(k)) + '</dt><dd>' + esc(v) + '</dd></div>'
   return (
     '<section class="paper result" aria-label="' + esc(t('results')) + '"><div class="result-summary"><h1 class="award">' +
     esc(awardName(lang, t, r.finalScore)) +
     '</h1><div class="result-total"><span data-score-count>' + r.finalScore + '</span>' + ' <small>' + esc(t('score')) +
-    '</small></div></div><details class="result-details" open><summary data-act="breakdown">' + esc(t('receipt')) +
+    '</small></div>' + (remaining === null ? '' : '<small>' + esc(t('nextAward').replace('{n}', String(remaining))) + '</small>') + '</div><details class="result-details" open><summary data-act="breakdown">' + esc(t('receipt')) +
     '</summary><div class="ledger"><p>' + esc(t(r.rental.reindeerType)) + ' · ' +
     esc(t('quota')) + ' ' + r.delivered + ' / 8</p>' +
     '<dl class="points-ledger">' +
