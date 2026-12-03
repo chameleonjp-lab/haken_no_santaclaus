@@ -33,12 +33,6 @@ export type Order = {
   parcelId: Id | null
   pickedUpAt: Sec | null
 }
-export type PackageLabel = Readonly<{
-  packageId: Id
-  orderId: Id
-  houseId: Id
-  gift: Gift
-}>
 export type Parcel = {
   parcelId: Id
   orderId: Id
@@ -227,14 +221,14 @@ export type Effect =
   | { type: 'quotaReached'; runId: Id }
   | { type: 'returnSkipped'; record: ReturnSkip }
   | { type: 'finished'; result: Result }
-  | { type: 'notice'; messageKey: string; orderId?: Id }
 export type Transition = Readonly<{
   state: RunState
   effects: readonly Effect[]
 }>
 export type CommandBody =
+  | { type: 'refreshOffers' }
   | { type: 'acceptOffer'; payload: { slotIndex: SlotIndex; orderId: Id } }
-  | { type: 'receiveParcel'; payload: { orderId: Id; packageId: Id } }
+  | { type: 'receiveParcel'; payload: { orderId: Id } }
   | {
       type: 'setTrace'
       payload: { points: readonly RoutePoint[]; routeVersion: number }

@@ -26,7 +26,8 @@ import {
   home,
   homeArt,
   manifest,
-  pickup,
+  dispatch,
+  dispatchFooter,
   rankRows,
   result,
   settings,
@@ -64,8 +65,6 @@ let lang = detect(prefs.lang, navigator.languages),
 let scene: NightScene | undefined,
   readiness = 'loading',
   panel = '',
-  chosen = '',
-  which = '',
   binding = '',
   retiring = false
 let page = 0,
@@ -87,7 +86,8 @@ let signature = '',
 let draft: RoutePoint[] = startTrace()
 let draftRun: string | null = null
 let draftVersion = -1
-let resumeRouteEditor = false
+let resumePanel = ''
+let townView = false
 let tracePointer: number | null = null
 let strokeStart = 0
 let joyOriginX = 0, joyOriginY = 0
@@ -178,10 +178,6 @@ function effects(list: readonly Effect[]) {
       case 'attackWarning':
         motionInput.warning = e.attack
         break
-      case 'notice':
-        if (e.messageKey === 'wrongPackage') motionInput.wrongAt = s.now
-        say(t('wrong'))
-        break
       case 'delivered':
         motionInput.deliveries.set(e.receipt.parcelId, {
           pose: e.vehiclePose,
@@ -270,6 +266,7 @@ async function fetchPage(offset: number) {
 function setPanel(p: string) {
   cancelStroke()
   if (p === 'route' && (draftRun !== s.runId || draftVersion !== s.route.version)) {
+    townView = false
     draftRun = s.runId
     draftVersion = s.route.version
     draft = s.route.trace.length ? s.route.trace.map(pt => ({ ...pt })) : startTrace()
@@ -288,8 +285,6 @@ function setPanel(p: string) {
   }
   panel = p
   binding = ''
-  chosen = ''
-  which = ''
   retiring = false
   down.clear()
   if (p === 'rank') void fetchPage(0)
@@ -297,7 +292,7 @@ function setPanel(p: string) {
 }
 function pause(gap = false) {
   if (s.phase !== 'active') return
-  resumeRouteEditor = panel === 'route' && s.vehicle.phase === 'warehouse' && s.route.stops.length > 0
+  resumePanel = panel === 'dispatch' || (panel === 'route' && s.vehicle.phase === 'warehouse') ? panel : ''
   clearInput()
   pausedForGap = gap
   command({ type: 'pause' })
@@ -340,10 +335,10 @@ function modalBody() {
         settings(t, prefs) +
         (binding ? '<p role="status">⌨　' + esc(binding) + ' …</p>' : '')
       )
-    case 'pickup':
-      return pickup(t, s, chosen, which)
+    case 'dispatch':
+      return dispatch(t, s)
     case 'route':
-      return manifest(t, s, draft)
+      return manifest(t, s, draft, townView)
     case 'pause':
       return retiring
         ? '<p>' +
@@ -390,7 +385,7 @@ function statusStamp() {
     s.vehicle.flight?.mode,
     s.route.version,
     s.route.confirmed,
-    s.nextOrderIndex,
+    Object.keys(s.orders).length,
     s.receipts.length,
     s.thefts.length,
     s.accidents.length,
@@ -440,8 +435,8 @@ function paint(force = false) {
   const modKey = [
     key,
     panel,
-    chosen,
-    which,
+    panel === 'dispatch' ? s.nextOrderIndex : '',
+    townView,
     binding,
     retiring,
     page,
@@ -451,6 +446,7 @@ function paint(force = false) {
     panelSignature = modKey
     const samePanel = Boolean(panel) && renderedPanel === panel
     const selected = samePanel ? controlSelector(document.activeElement) : ''
+    const slot = samePanel && document.activeElement instanceof HTMLElement ? document.activeElement.dataset.index : undefined
     const detailsScroll = samePanel ? layer.querySelector('.manifest-details')?.scrollTop ?? 0 : 0
     const scroll = samePanel
       ? layer.querySelector('.dialog-body')?.scrollTop ?? 0
@@ -464,7 +460,7 @@ function paint(force = false) {
                 settings: 'settings',
                 help: 'help',
                 route: 'route',
-                pickup: 'match',
+                dispatch: 'orders',
                 pause: 'paused',
                 rank: 'ranking',
               } as Record<string, Key>
@@ -474,10 +470,11 @@ function paint(force = false) {
       ? '<div class="shade"><section class="dialog" data-panel="' + panel + '" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><header><h2 id="dialog-title">' +
         esc(title) +
         '</h2>' +
+        (panel === 'dispatch' ? button('refreshOffers', 'refreshOffers', t, 'refresh-orders') : '') +
         (panel === 'pause' ? '' : close(t)) +
         '</header><div class="dialog-body">' +
         modalBody() +
-        '</div></section></div>'
+        '</div>' + (panel === 'dispatch' ? dispatchFooter(t, s) : '') + '</section></div>'
       : ''
     if (panel === 'route') refreshTrace()
     shell.inert = !!panel
@@ -488,7 +485,8 @@ function paint(force = false) {
     if (panel) {
       const target =
         (selected && layer.querySelector<HTMLElement>(selected + ':enabled')) ||
-        (panel === 'pickup' && layer.querySelector<HTMLElement>('[data-act="receive"]')) ||
+        (slot !== undefined && (layer.querySelector<HTMLElement>(`[data-index="${CSS.escape(slot)}"]:enabled`) ||
+          layer.querySelector<HTMLElement>('[data-act="loadOrders"]'))) ||
         layer.querySelector<HTMLElement>('button:enabled')
       target?.focus({ preventScroll: true })
     } else if (renderedPanel) {
@@ -578,8 +576,8 @@ function frame(wall: number) {
     !document.hidden &&
     (!home || wall - lastTiming > 42)
   ) {
-    motionInput.reading = panel === 'pickup' || panel === 'route'
-    motionInput.selected = !!chosen
+    motionInput.reading = panel === 'dispatch' || panel === 'route'
+    motionInput.selected = panel === 'dispatch' && s.now - motionInput.acceptedAt < 0.4
     scene.draw(
       s,
       home ? kind : s.rental.reindeerType,
@@ -597,7 +595,6 @@ function guardedIdentity(el: HTMLElement) {
   const a = el.dataset.act
   const live = s.phase === 'active' || s.phase === 'paused'
   const versioned = [
-    'summon',
     'board',
     'backToWarehouse',
     'skipReturn',
@@ -606,8 +603,8 @@ function guardedIdentity(el: HTMLElement) {
     'traceHouse',
     'clearTrace',
     'confirm',
-    'receive',
-    'box',
+    'pickup',
+    'loadOrders',
   ]
   return [
     a,
@@ -636,7 +633,7 @@ function act(el: HTMLElement) {
     case 'help':
     case 'settings':
     case 'rank':
-    case 'pickup':
+    case 'dispatch':
     case 'route':
       setPanel(a)
       break
@@ -676,6 +673,7 @@ function act(el: HTMLElement) {
         )
         window.scrollTo(0, 0)
         shell.focus({ preventScroll: true })
+        setPanel('dispatch')
       }
       break
     case 'accept':
@@ -684,22 +682,22 @@ function act(el: HTMLElement) {
         payload: { slotIndex: Number(d.index) as 0 | 1 | 2, orderId: d.order! },
       })
       break
-    case 'pickOrder':
-      which = d.order!
-      chosen = ''
+    case 'refreshOffers':
+      command({ type: 'refreshOffers' })
       break
-    case 'box':
-      which = d.order!
-      chosen = d.value!
-      break
-    case 'receive':
-      command({
-        type: 'receiveParcel',
-        payload: { orderId: d.order!, packageId: d.value! },
-      })
-      chosen = ''
-      if (!Object.values(s.orders).some((o) => o.phase === 'awaitingPickup'))
+    case 'pickup':
+    case 'loadOrders':
+      if (s.vehicle.phase === 'warehouse') {
+        for (const order of Object.values(s.orders)) {
+          if (order.phase === 'awaitingPickup')
+            command({ type: 'receiveParcel', payload: { orderId: order.orderId } })
+        }
         setPanel('')
+      }
+      break
+    case 'toggleMap':
+      cancelStroke()
+      townView = !townView
       break
     case 'traceHouse': {
       cancelStroke()
@@ -717,10 +715,12 @@ function act(el: HTMLElement) {
       command({ type: 'setTrace', payload: { ...rv, points: draft.map(p => ({ ...p })) } })
       if (s.route.version !== rv.routeVersion) {
         command({ type: 'confirmRoute', payload: { routeVersion: s.route.version } })
-        if (s.route.confirmed) setPanel('')
+        if (s.route.confirmed) {
+          command({ type: 'summon', payload: { routeVersion: s.route.version } })
+          setPanel('')
+        }
       }
       break
-    case 'summon':
     case 'board':
     case 'backToWarehouse':
     case 'skipReturn':
@@ -740,8 +740,8 @@ function act(el: HTMLElement) {
       command({ type: 'resume' })
       bells.unlock()
       lastClock = lastFrame = performance.now()
-      setPanel(resumeRouteEditor ? 'route' : '')
-      resumeRouteEditor = false
+      setPanel(resumePanel)
+      resumePanel = ''
       break
     case 'retire':
       retiring = true
@@ -798,14 +798,17 @@ function refreshTrace() {
   for (const chip of layer.querySelectorAll<HTMLElement>('[data-act="traceHouse"]'))
     chip.setAttribute('aria-pressed', String(visited.has(chip.dataset.house!)))
 }
-function extendTrace(point: RoutePoint) {
-  addTracePoint(draft, point, s.route.stops.map(stop => stop.houseId))
+function extendTrace(point: RoutePoint, radius = 8) {
+  addTracePoint(draft, point, s.route.stops.map(stop => stop.houseId), radius)
   refreshTrace()
 }
 function traceAt(e: PointerEvent) {
   const board = layer.querySelector<SVGSVGElement>('[data-trace-board]')
   const point = board && boardPoint(board, e.clientX, e.clientY)
-  if (point) extendTrace(point)
+  if (board && point) {
+    const width = board.getBoundingClientRect().width
+    if (width > 0) extendTrace(point, Math.max(8, 22 * board.viewBox.baseVal.width / width))
+  }
 }
 function stickVisual() {
   const pad = surface.querySelector<HTMLElement>('#stick')
@@ -845,11 +848,6 @@ document.addEventListener('pointerdown', (e) => {
     return
   }
   const b = node.closest<HTMLElement>('[data-act]')
-  if (b?.dataset.act === 'pickup' && e.pointerType === 'touch') {
-    // The synthesized mouse press would land on the newly opened dialog.
-    e.preventDefault()
-    b.focus({ preventScroll: true })
-  }
   if (
     b &&
     !Array.from(down.values()).some((x) => x.identity === guardedIdentity(b))
@@ -955,25 +953,14 @@ document.addEventListener('keydown', (e) => {
     }
     return
   }
-  if (panel === 'pickup' && e.repeat && (e.code === prefs.keys.primary || e.key === 'Enter')) {
-    e.preventDefault()
-    return
-  }
-  if (
-    panel === 'pickup' &&
-    binding === '' &&
-    e.code === prefs.keys.primary &&
-    !e.repeat &&
-    (e.target === document.body ||
-      e.target === shell ||
-      (e.target instanceof HTMLButtonElement &&
-        (e.target.dataset.act === 'receive' ||
-          (e.target.dataset.act === 'box' && e.target.getAttribute('aria-pressed') === 'true'))))
-  ) {
-    e.preventDefault()
-    const receive = layer.querySelector<HTMLElement>('[data-act="receive"]')
-    if (receive) submitButton(receive)
-    return
+  if (panel === 'dispatch') {
+    const index = ['accept1','accept2','accept3'].findIndex(key => prefs.keys[key] === e.code)
+    if (index >= 0) {
+      e.preventDefault()
+      const offer = layer.querySelector<HTMLElement>(`[data-act="accept"][data-index="${index}"]`)
+      if (!e.repeat && offer) submitButton(offer)
+      return
+    }
   }
   if (panel && e.code === 'Escape') {
     e.preventDefault()
@@ -996,14 +983,10 @@ document.addEventListener('keydown', (e) => {
     evade()
   } else if (key === 'list') setPanel('route')
   else {
-    const selector = key.startsWith('accept')
-      ? '[data-act="accept"][data-index="' + (Number(key.slice(-1)) - 1) + '"]'
-      : key === 'primary'
-        ? '[data-act="pickup"],[data-act="summon"],[data-act="board"]'
-        : ''
+    const selector = key === 'primary' ? '.work-actions .primary' : ''
     if (selector) {
       const b = surface.querySelector<HTMLElement>(selector)
-      if (b) submitButton(b)
+      if (b && b.dataset.act !== 'skipReturn') submitButton(b)
     }
   }
 })

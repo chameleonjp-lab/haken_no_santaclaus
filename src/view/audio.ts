@@ -3,7 +3,6 @@ import type { Effect } from '../domain/types'
 type Cue = { notes: number[]; wave: OscillatorType; bell?: boolean }
 const cues: Partial<Record<Effect['type'], Cue>> = {
   started: { notes: [392, 523], wave: 'triangle' },
-  notice: { notes: [294, 262], wave: 'triangle' },
   attackWarning: { notes: [349, 330], wave: 'triangle' },
   delivered: { notes: [659, 988], wave: 'sine', bell: true },
   accident: { notes: [220, 156], wave: 'triangle' },

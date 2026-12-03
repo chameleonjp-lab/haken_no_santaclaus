@@ -191,6 +191,23 @@ export class ReindeerMotion {
       if (sideFacing) this.pose.turn(name, -roll, yaw, pitch)
       else this.pose.turn(name, pitch, yaw, roll)
     }
+    const cycle = f.time % (2 * c.wait)
+    const gesture = pulse(cycle, c.wait * 0.42, c.wait)
+    const stride = Math.sin(tau * this.gait.time / this.gait.getClip().duration)
+    // Each rental has a distinct waiting gesture and a visible accent in flight.
+    if (this.kind === 'small') {
+      turn('Head', -12 * gesture, 19 * Math.sin(tau * f.time / 3.2), 6 * gesture)
+      turn('EarL', 0, 14 * gesture)
+      turn('TailTip', 0, 13 * Math.sin(tau * f.time / 0.8))
+    } else if (this.kind === 'medium') {
+      turn(c.neck, 12 * gesture + 4 * weight * stride)
+      turn('Head', 7 * gesture, -12 * gesture)
+      turn('TailBase', 0, 10 * Math.sin(tau * f.time / 2.4))
+    } else {
+      turn(c.neck, -8 * gesture, 17 * Math.sin(tau * f.time / 5))
+      turn('Head', -6 * gesture + 3 * weight * stride, 0, 6 * gesture)
+      turn('TailBase', 0, -9 * Math.sin(tau * f.time / 2.8))
+    }
     // The standing bind pose aligns the four soles. Keep the chest still on the ground.
     turn(
       'Chest',

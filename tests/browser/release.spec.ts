@@ -39,16 +39,10 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   ).toBe(false)
   await tap(p, 'start')
   await tap(p, 'accept')
-  await tap(p, 'pickup')
-  const target = (await p.locator('.match-target').innerText())
-    .replace(/^#\d+\s*/, '')
-    .trim()
-  await act(p, 'box').filter({ hasText: target }).tap({ force: true })
-  await tap(p, 'receive')
+  await tap(p, 'loadOrders')
   await tap(p, 'route')
   await traceStops(p)
   await tap(p, 'confirm')
-  await tap(p, 'summon')
   await p.clock.fastForward(1100)
   await tap(p, 'board')
   await p.clock.fastForward(900)
@@ -72,7 +66,7 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   const lastCargo = await p.locator('.cargo b').innerText()
   await p.evaluate(() => window.dispatchEvent(new Event('hold-test-frame')))
   await p.clock.fastForward(100)
-  await tap(p, 'accept')
+  await tap(p, 'dispatch')
   await p.locator('#shell').focus()
   await p.keyboard.press('2')
   await p.keyboard.down('ArrowLeft')
@@ -104,51 +98,24 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
       .evaluate((el) => getComputedStyle(el).transform),
   ).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)
   await p.locator('#shell').focus()
+  await tap(p, 'dispatch')
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await p.clock.fastForward(50)
+  await expect(p.getByRole('dialog')).toBeVisible()
   await p.keyboard.press('3')
-  await expect(p.locator('.cargo b')).toHaveText(lastCargo)
   await p.clock.fastForward(50)
   await expect(p.locator('.cargo b')).toContainText(/1.*1.*4/)
-  await expect(p.locator('[data-clock]')).not.toHaveText(lastClock)
+  await tap(p, 'refreshOffers')
+  await p.clock.fastForward(20)
+  await tap(p, 'close')
+  await p.clock.fastForward(20)
   if (browserName === 'chromium') {
     const touch = await context.newCDPSession(p)
-    const offer = act(p, 'accept').first(),
-      box = (await offer.boundingBox())!
-    const previous = await offer.getAttribute('data-order')
-    const first = {
-      id: 1,
-      x: origin.x + 20,
-      y: origin.y + 40,
-    }
-    const second = {
-      id: 2,
-      x: box.x + box.width * 0.5,
-      y: box.y + box.height * 0.5,
-    }
-    await touch.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [first],
-    })
-    await touch.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [first, second],
-    })
-    await touch.send('Input.dispatchTouchEvent', {
-      type: 'touchEnd',
-      touchPoints: [],
-    })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...origin }] })
+    await expect(p.locator('#stick')).toBeVisible()
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
     await p.clock.fastForward(16)
-    await expect(offer).not.toHaveAttribute('data-order', previous!)
-    await expect(p.locator('.cargo')).toContainText(/1.*2.*4/)
-    await touch.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [second],
-    })
-    await touch.send('Input.dispatchTouchEvent', {
-      type: 'touchCancel',
-      touchPoints: [],
-    })
-    await p.clock.fastForward(16)
-    await expect(p.locator('.cargo')).toContainText(/1.*2.*4/)
+    await expect(p.locator('#stick')).toBeHidden()
     await touch.detach()
   }
   for (let i = 0; i < 250 && !(await act(p, 'skipReturn').count()); i++)

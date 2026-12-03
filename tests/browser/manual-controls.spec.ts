@@ -4,16 +4,13 @@ import { act, expect, test, traceStops } from './fixture'
 const press = (page: Page, action: string) => act(page, action).first().click({ force: true })
 
 async function collectParcel(page: Page, slot = 0) {
+  if (!await page.locator('[data-panel="dispatch"]').count()) await press(page, 'dispatch')
   await act(page, 'accept').nth(slot).click({ force: true })
-  await press(page, 'pickup')
-  const address = (await page.locator('.match-target').innerText()).replace(/^#\d+\s*/, '').trim()
-  await act(page, 'box').filter({ hasText: address }).first().click({ force: true })
-  await press(page, 'receive')
+  await press(page, 'loadOrders')
 }
 
 async function depart(page: Page) {
   await press(page, 'confirm')
-  await press(page, 'summon')
   await page.clock.fastForward(1100)
   await press(page, 'board')
   await page.clock.fastForward(900)
@@ -56,14 +53,14 @@ for (const [width, height] of [[568, 320], [700, 402]]) {
         }
         await traceStops(game)
         await depart(game)
-        for (const node of [game.locator('.hud'), act(game, 'pause'), ...await act(game, 'accept').all(),
+        for (const node of [game.locator('.hud'), act(game, 'pause'), act(game, 'dispatch'),
           game.locator('.flight-nav .mini'), game.locator('[data-guide]'), game.locator('.drive-help'),
           game.locator('.cargo'), act(game, 'route')]) await fits(node, width, height)
         const mini = await game.locator('.mini').boundingBox()
         expect(mini!.width).toBeGreaterThanOrEqual(68)
         expect((await game.locator('[data-guide]').boundingBox())!.width).toBeGreaterThanOrEqual(80)
         expect(await game.locator('[data-guide]').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
-        const offers = (await game.locator('.offers').boundingBox())!
+        const offers = (await game.locator('.hud').boundingBox())!
         const dock = (await game.locator('.work-bottom').boundingBox())!
         const openTop = offers.y + offers.height
         expect(dock.y - openTop).toBeGreaterThan(55)
@@ -71,7 +68,7 @@ for (const [width, height] of [[568, 320], [700, 402]]) {
         await game.mouse.down()
         await expect(game.locator('#stick')).toBeVisible()
         await game.mouse.up()
-        for (let i = 0; i < 31; i++) await game.clock.fastForward(200)
+        for (let i = 0; i < 21; i++) await game.clock.fastForward(200)
         const warning = await fits(game.locator('.warning'), width, height)
         expect(warning.y + warning.height).toBeLessThanOrEqual(dock.y)
         await press(game, 'route')
@@ -141,6 +138,12 @@ test('倉庫で引き終えた線を回転と地図の開き直し後も使え�
       return { x: point.x, y: point.y }
     }, [x, z])
   }
+  const focusedView = await board.getAttribute('viewBox')
+  await press(game, 'toggleMap')
+  await expect(board).toHaveAttribute('viewBox', '-240 -240 480 480')
+  await press(game, 'toggleMap')
+  expect(focusedView).not.toBe('-240 -240 480 480')
+  await expect(board).toHaveAttribute('viewBox', focusedView!)
   const first = await location(0, 50), second = await location(18, 70)
   await game.mouse.click(first.x, first.y)
   const completed = (await line.getAttribute('points'))!
@@ -235,6 +238,7 @@ test.describe('横画面の荷物一覧', () => {
     expect(await act(game, 'confirm').boundingBox()).toEqual(confirm)
     await traceStops(game)
     await press(game, 'confirm')
-    await expect(act(game, 'summon')).toBeVisible()
+    await game.clock.fastForward(1000)
+    await expect(act(game, 'board')).toBeVisible()
   })
 })

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  createReadyState, startRun, applyCommand, advanceTo, makePickupChoices, validateContent,
+  createReadyState, startRun, applyCommand, advanceTo, validateContent,
   quoteReturn, liveScore, type CommandBody, type RunState, type ReindeerType, type RoutePoint,
 } from '../../src/domain/game'
 import { clearance, DEPOT, GIFTS, HOUSES, HOUSE_BY_ID, OBSTACLES, ORDER_HOUSES } from '../../src/content/town'
@@ -31,8 +31,7 @@ function accept(s: RunState, i: 0 | 1 | 2 = 0) {
   return id
 }
 function pack(s: RunState, id: string) {
-  const parcel = makePickupChoices(s.orders[id]).find(p => p.orderId === id)!
-  cmd(s, { type: 'receiveParcel', payload: { orderId: id, packageId: parcel.packageId } })
+  cmd(s, { type: 'receiveParcel', payload: { orderId: id } })
 }
 function roof(id: string) {
   const h = HOUSE_BY_ID.get(id)!
@@ -97,6 +96,22 @@ test('T01 T03 T04 T05 T06 readiness, expired offers, duplicate commands, capacit
   assert.equal(s.orders[first.orderId].phase, 'handedOver')
 })
 
+test('Refreshing available requests preserves accepted orders, parcels and an existing route', () => {
+  const s = run()
+  pack(s, accept(s))
+  plot(s)
+  const waiting = accept(s)
+  const old = s.offers.map(o => o!.orderId)
+  const routeBefore = structuredClone(s.route), parcels = structuredClone(s.parcels)
+  cmd(s, { type: 'refreshOffers' })
+  assert.ok(s.offers.every(o => o && !old.includes(o.orderId)))
+  cmd(s, { type: 'acceptOffer', payload: { slotIndex: 0, orderId: old[0] } })
+  assert.equal(Object.keys(s.orders).length, 2)
+  assert.equal(s.orders[waiting].phase, 'awaitingPickup')
+  assert.deepEqual(s.route, routeBefore)
+  assert.deepEqual(s.parcels, parcels)
+})
+
 test('All 200 unique roofs can appear on the terminal before timeout; the gift clock is independent', () => {
   const seen = new Set<string>()
   for (const openOppositeHalf of [false, true]) {
@@ -119,9 +134,6 @@ test('All 200 unique roofs can appear on the terminal before timeout; the gift c
 test('T07 T08 T09 T31 warehouse requires a complete manual trace, snaps and copies points, rejects stale maps', () => {
   const s = run()
   const first = accept(s), second = accept(s, 1)
-  const wrong = makePickupChoices(s.orders[first]).find(p => p.orderId !== first)!
-  assert.equal(cmd(s, { type: 'receiveParcel', payload: { orderId: first, packageId: wrong.packageId } })
-    .effects[0].type, 'notice')
   pack(s, first)
   pack(s, first)
   assert.equal(s.route.stops[0].orderIds.length, 1)
@@ -165,6 +177,11 @@ test('T02 T10 T11 T17 T32 direct flight at all rental speeds delivers on roof en
     const s = straight(rental)
     const to = roof(ORDER_HOUSES[0])
     const expectedAt = 2 + (Math.hypot(to.x - DEPOT.x, to.z - DEPOT.z) - 6) / s.rental.forwardSpeed
+    // The slower rental encounters one warning on this approach.
+    if (s.rental.reindeerType === 'large') {
+      advanceTo(s, 6)
+      control(s, 0, 1)
+    }
     const events = advanceTo(s, expectedAt + 0.01).effects
     const delivery = events.find(e => e.type === 'delivered')!
     assert.equal(delivery.receipt.pickedUpAt, 0)
@@ -232,10 +249,10 @@ test('Only the next roof accepts parcels; duplicate destinations share a stop; s
   s.vehicle.position = { ...second, y: 12 }
   advanceTo(s, s.now + 0.01)
   assert.equal(s.receipts.length, 0)
-  s.vehicle.position = { ...first, y: 14.01 }
+  s.vehicle.position = { ...first, x: first.x + 12, y: 24 }
   advanceTo(s, s.now + 0.1)
   assert.equal(s.receipts.length, 0)
-  control(s, 0, -1)
+  s.vehicle.position = { ...first, y: 24 }
   advanceTo(s, s.now + 0.1)
   assert.deepEqual(s.receipts.map(r => r.orderId), [a, duplicate])
   assert.deepEqual(s.receipts.map(r => r.pickedUpAt), [0, 1])
@@ -335,7 +352,7 @@ test('T33 T34 fixed frontal threats lock the oldest package and attempt theft on
     pack(s, older)
     plot(s)
     depart(s)
-    advanceTo(s, 8)
+    advanceTo(s, 6)
     const a = s.attacks.current!
     assert.equal(a.targetOrderId, older) // same pickup time, smaller n wins
     assert.equal(a.direction, 'front')
@@ -348,16 +365,16 @@ test('T33 T34 fixed frontal threats lock the oldest package and attempt theft on
     cmd(s, { type: 'pause' })
     advanceTo(s, 50)
     assert.deepEqual(s.vehicle.position, atWarning)
-    assert.equal(s.now, 8)
+    assert.equal(s.now, 6)
     cmd(s, { type: 'resume' })
     control(s, Number(action === 'right') - Number(action === 'left'), Number(action === 'up') - Number(action === 'down'))
-    advanceTo(s, 9.5)
+    advanceTo(s, 7.5)
     assert.equal(a.phase, 'lunge')
     assert.deepEqual(a.impact, fixed)
-    advanceTo(s, 10)
+    advanceTo(s, 8)
     assert.equal(a.theftAttempted, true)
     assert.equal(s.thefts.length, Number(action === 'none'))
-    advanceTo(s, 11)
+    advanceTo(s, 9)
     assert.equal(s.thefts.length, Number(action === 'none'))
     assert.equal(s.orders[younger].phase, 'carrying')
   }
@@ -445,21 +462,21 @@ test('T03 T30 manual steering can reach quota with each rental and emits the quo
   }
 })
 
-test('Warning cadence on an unobstructed flight counts 6, 8 and 5 seconds between completed attacks', () => {
+test('Warning cadence on an unobstructed flight is 1.5 times the original warning-to-warning rate', () => {
   const s = run('large')
   pack(s, accept(s, 1))
   plot(s, [DEPOT, { x: 210, z: 190 }, roof(s.route.stops[0].houseId)])
   depart(s)
   for (const elapsed of [6, 17, 25]) {
-    advanceTo(s, 2 + elapsed)
+    advanceTo(s, 2 + elapsed / 1.5)
     const a = s.attacks.current!
     assert.equal(a.direction, 'front')
-    near(a.warnedAt, 2 + elapsed)
+    near(a.warnedAt, 2 + elapsed / 1.5)
     control(s, 0, a.impact.y <= 12 ? 1 : -1)
     advanceTo(s, a.warnedAt + 1)
     control(s)
   }
-  advanceTo(s, 30)
+  advanceTo(s, 2 + 25 / 1.5 + 3)
   assert.equal(s.thefts.length, 0)
 })
 
@@ -496,7 +513,7 @@ test('T33 T34 the empty notice counts just this sortie and never redirects an at
   const secondHouse = HOUSE_BY_ID.get(s.orders[second].houseId)!
   plot(s, [DEPOT, { x: 160, z: DEPOT.z }, roof(firstHouse.id), roof(secondHouse.id)])
   depart(s)
-  advanceTo(s, s.now + 6)
+  advanceTo(s, s.now + 4)
   const attack = s.attacks.current!
   assert.equal(attack.targetOrderId, first)
   advanceTo(s, attack.strikeAt - 0.01)

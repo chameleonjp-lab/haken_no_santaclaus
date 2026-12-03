@@ -94,7 +94,7 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   expect(await parts()).toEqual(
     expect.arrayContaining(['Santa', 'DeliveryCourier']),
   )
-  expect(await parts()).not.toContain('DeliverySleigh')
+  expect(await parts()).toContain('DeliverySleigh')
   const riderLeg = () =>
     game.evaluate(() => window.visibleJoint('Thigh_L', 'DeliveryCourier'))
   const standing = await riderLeg()
@@ -103,14 +103,9 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   const head = () =>
     game.evaluate(() => window.visibleJoint('Head', 'DeliveryCourier'))
   const waiting = await head()
-  await tap(game, 'pickup')
   await game.clock.fastForward(200)
   expect(await head()).not.toEqual(waiting)
-  const label = (await game.locator('.match-target').innerText())
-    .replace(/^#\d+\s*/, '')
-    .trim()
-  await act(game, 'box').filter({ hasText: label }).tap({ force: true })
-  await tap(game, 'receive')
+  await tap(game, 'loadOrders')
   await game.clock.fastForward(400)
   const contact = await game.evaluate(() => ({
     palm: window.motionPoint('CourierPalm')!,
@@ -131,7 +126,6 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   await tap(game, 'route')
   await traceStops(game)
   await tap(game, 'confirm')
-  await tap(game, 'summon')
   await game.clock.fastForward(1100)
   const boxes = async () =>
     (await parts()).filter((n) => /^Parcel_\d_\d$/.test(n))

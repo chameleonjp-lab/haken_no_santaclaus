@@ -79,14 +79,5 @@ export function roofEntry(a: Vec3, b: Vec3, c: Vec3): number | null {
     lo = Math.max(lo, (-B - Math.sqrt(disc)) / (2 * A))
     hi = Math.min(hi, (-B + Math.sqrt(disc)) / (2 * A))
   }
-  const dy = b.y - a.y
-  if (dy === 0) {
-    if (a.y < 10 || a.y > 14) return null
-  } else {
-    const t = (10 - a.y) / dy,
-      u = (14 - a.y) / dy
-    lo = Math.max(lo, Math.min(t, u))
-    hi = Math.min(hi, Math.max(t, u))
-  }
   return lo <= hi + 1e-12 ? lo : null
 }

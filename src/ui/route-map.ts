@@ -11,7 +11,17 @@ export const startTrace = (): RoutePoint[] => [{ x: DEPOT.x, z: DEPOT.z }]
 const path = (points: readonly RoutePoint[]) => points.map(p => p.x + ',' + p.z).join(' ')
 const distance = (a: RoutePoint, b: RoutePoint) => Math.hypot(a.x-b.x, a.z-b.z)
 
-export function routeMap(s: RunState, points: readonly RoutePoint[], edit: boolean, mini = false) {
+// Frame the depot and delivery addresses, with room for a finger near each edge.
+function stopBounds(s: RunState) {
+  const locations = [DEPOT, ...s.route.stops.map(stop => HOUSE_BY_ID.get(stop.houseId)!)]
+  const xs = locations.map(p => p.x), zs = locations.map(p => p.z)
+  const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...zs), bottom = Math.max(...zs)
+  const span = Math.min(2 * TOWN_LIMIT, Math.max(120, right - left + 50, bottom - top + 50))
+  const origin = (mid: number) => Math.max(-TOWN_LIMIT, Math.min(TOWN_LIMIT - span, mid - span / 2))
+  return [origin((right + left) / 2), origin((bottom + top) / 2), span, span].join(' ')
+}
+
+export function routeMap(s: RunState, points: readonly RoutePoint[], edit: boolean, mini = false, townView = false) {
   const from = s.vehicle.position
   const marks = s.route.stops.map(stop => {
     const h = HOUSE_BY_ID.get(stop.houseId)!
@@ -19,13 +29,12 @@ export function routeMap(s: RunState, points: readonly RoutePoint[], edit: boole
     const label = mini ? '' : `<text x="${h.x}" y="${h.z-12}">${h.id}</text>`
     return `<g class="map-stop ${visit ? 'traced' : ''}" data-map-house="${h.id}"><circle cx="${h.x}" cy="${h.z}" r="8"/><text class="visit" x="${h.x}" y="${h.z+4}">${visit || '•'}</text>${label}</g>`
   }).join('')
-  // Keep all planned points in view, including a long detour toward the town edge.
-  const view = edit || mini ? '-240 -240 480 480' : '-242 -242 484 484'
+  const view = edit && !townView ? stopBounds(s) : '-240 -240 480 480'
   return `<svg class="route-map ${mini ? 'mini' : ''}" viewBox="${view}" ${edit ? 'data-trace-board' : ''} aria-hidden="true">
     <defs><marker id="arrow-${mini ? 'mini' : 'full'}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path fill="#a13c26" d="M0 0L10 5L0 10z"/></marker></defs>
     ${blockArt}${houses}${towers}<polyline class="planned-line" points="${path(points)}"/>
     ${marks}<path class="map-depot" d="M-7 18l7-6 7 6v7h-14z"/>
-    <line class="guide-line" marker-end="url(#arrow-${mini ? 'mini' : 'full'})"/><path class="map-pilot" d="M0 -7 L5 6 0 3 -5 6Z" transform="translate(${from.x} ${from.z})"/></svg>`
+    ${s.vehicle.flight?.mode === 'delivery' ? `<line class="guide-line" marker-end="url(#arrow-${mini ? 'mini' : 'full'})"/>` : ''}<path class="map-pilot" d="M0 -7 L5 6 0 3 -5 6Z" transform="translate(${from.x} ${from.z})"/></svg>`
 }
 
 export function markVisits(board: SVGSVGElement, points: readonly RoutePoint[]) {
@@ -38,18 +47,21 @@ export function markVisits(board: SVGSVGElement, points: readonly RoutePoint[]) 
 }
 
 // Snap only to outstanding deliveries. Also detect a target crossed between touch samples.
-export function addTracePoint(points: RoutePoint[], point: RoutePoint, ids: readonly string[]) {
+export function addTracePoint(points: RoutePoint[], point: RoutePoint, ids: readonly string[], radius = 8) {
   if (points.length >= 512 || ids.every(id => points.some(p => p.houseId === id))) return
   const start = points.at(-1)!
   const end = { x: Math.max(-TOWN_LIMIT, Math.min(TOWN_LIMIT, Math.round(point.x))),
     z: Math.max(-TOWN_LIMIT, Math.min(TOWN_LIMIT, Math.round(point.z))) }
   const dx = end.x-start.x, dz = end.z-start.z, len2 = dx*dx+dz*dz
   if (!len2) return
-  const hits = ids.filter(id => !points.some(p => p.houseId === id)).map(id => {
-    const h = HOUSE_BY_ID.get(id)!
+  const targets = ids.filter(id => !points.some(p => p.houseId === id)).map(id => HOUSE_BY_ID.get(id)!)
+  const hits = targets.map(h => {
+    // Keep generous touch zones from overlapping two neighboring delivery addresses.
+    const nearest = Math.min(Infinity, ...targets.filter(other => other !== h).map(other => distance(other, h)))
+    const reach = Math.min(radius, nearest / 2)
     const t = Math.max(0, Math.min(1, ((h.x-start.x)*dx+(h.z-start.z)*dz)/len2))
-    return { h, t, gap: Math.hypot(h.x-start.x-t*dx, h.z-start.z-t*dz) }
-  }).filter(hit => hit.gap <= 8).sort((a,b) => a.t-b.t)
+    return { h, t, reach, gap: Math.hypot(h.x-start.x-t*dx, h.z-start.z-t*dz) }
+  }).filter(hit => hit.gap <= hit.reach).sort((a,b) => a.t-b.t)
   for (const { h } of hits) {
     if (points.length < 512) points.push({ x: h.x, z: h.z, houseId: h.id })
   }
@@ -73,8 +85,8 @@ export function updateFlightMap(s: RunState) {
   for (const map of document.querySelectorAll<SVGSVGElement>('.route-map')) {
     map.querySelector('.map-pilot')!.setAttribute('transform',
       `translate(${pos.x} ${pos.z}) rotate(${Math.atan2(forward.x,-forward.z)*180/Math.PI})`)
-    const guide = map.querySelector<SVGLineElement>('.guide-line')!
-    if (next) {
+    const guide = map.querySelector<SVGLineElement>('.guide-line')
+    if (next && guide) {
       if (map.classList.contains('mini')) {
         const span = Math.min(2*TOWN_LIMIT, Math.max(100, distance(pos, next)*1.35))
         const origin = (a: number, b: number) =>
