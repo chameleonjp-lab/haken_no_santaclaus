@@ -1017,6 +1017,12 @@ export class NightScene {
       eye.y += 3 + 2 * follow
       aim.copy(rig.position).addScaledVector(forward, 0.9 + 2.9 * follow)
       aim.y += 1.25
+      const glow = receipt && !steady && !s.attacks.current
+        ? .65 * pulse(t - receipt.deliveredAt, .18, .88) : 0
+      if (glow && receipt) {
+        const roof = HOUSES.find(h => h.id === receipt.houseId)!
+        aim.lerp(this.lookDir.set(roof.x, 8.5, roof.z), glow)
+      }
     } else {
       eye.copy(this.player.position)
       eye.x += 2.5
@@ -1158,11 +1164,11 @@ export class NightScene {
         d.windows.material.opacity =
           clamp01((age - 0.6) * 4) * clamp01(3.2 - age)
       }
-      const flare = clamp01((age - 0.62) / 0.85)
-      d.flash.visible = age >= 0.62 && flare < 1
+      const flare = clamp01(age / 1.15)
+      d.flash.visible = age >= 0 && flare < 1
       if (d.flash.visible) {
         d.flash.position.copy(d.to)
-        d.flash.scale.setScalar(0.5 + 5 * flare)
+        d.flash.scale.setScalar(1.6 + 5 * flare)
         d.flash.material.opacity = 0.95 * (1 - flare)
       }
     }

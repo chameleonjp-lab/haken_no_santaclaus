@@ -111,6 +111,7 @@ const down = new Map<
 const pendingInputs: { wall: number; apply: () => void }[] = []
 let statusReadAt = -Infinity
 let deliveryNotice = ''
+let deliveryNoticeAt = 0
 let deliveryNoticeUntil = 0
 let claimedUntil = 0
 let firstShift = false
@@ -270,7 +271,8 @@ function effects(list: readonly Effect[]) {
   }
   if (event === 'delivered' || event === 'quotaReached') {
     deliveryNotice = messages.join(' · ')
-    deliveryNoticeUntil = s.now + 2.5
+    deliveryNoticeAt = s.now + 0.45
+    deliveryNoticeUntil = deliveryNoticeAt + 2.5
   } else if (messages.length) say(messages.join('\n'), event)
 }
 async function fetchTop() {
@@ -591,7 +593,7 @@ function paint(force = false) {
     updateTimes(t, s)
     const banner = surface.querySelector<HTMLElement>('[data-delivery-notice]')
     if (banner) {
-      const message = s.now < deliveryNoticeUntil ? deliveryNotice : ''
+      const message = s.now >= deliveryNoticeAt && s.now < deliveryNoticeUntil ? deliveryNotice : ''
       if (banner.textContent !== message) banner.textContent = message
     }
     const note = layer.querySelector<HTMLElement>('[data-claimed]')
