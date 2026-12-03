@@ -88,6 +88,7 @@ export type Vehicle = {
     | 'boarding'
     | 'flying'
     | 'landing'
+  boardingStartedAt?: Sec
   completesAt: Sec | null
   position: Vec3
   forward: Vec3
@@ -188,6 +189,7 @@ export type RunState = {
   scenarioId: string
   phase: 'ready' | 'active' | 'paused' | 'finished'
   now: Sec
+  firstDepartureAt: Sec | null
   rental: Rental
   nextOrderIndex: number
   nextHouseIndex: number

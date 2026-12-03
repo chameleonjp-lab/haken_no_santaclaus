@@ -83,6 +83,13 @@ export class KrampusMotion {
     }
     const snarl = pulse(age - 0.18, 0.46, 1.28)
     const recoil = !stolen ? pulse(age - 2.15, 0.25, 0.82) : 0
+    const stride = Math.sin(age * 10) * (1 - ramp(.85, 1.5, age))
+    this.accents.turn('Thigh_L', 30 * stride)
+    this.accents.turn('Thigh_R', -30 * stride)
+    this.accents.turn('Shin_L', 22 * Math.max(0, stride))
+    this.accents.turn('Shin_R', 22 * Math.max(0, -stride))
+    this.accents.turn('UpperArm_R', -19 * stride)
+    this.accents.turn('Chest', 0, 12 * stride)
     this.accents.turn('Jaw', 26 * snarl + 14 * recoil)
     this.accents.turn('Head', -9 * snarl, 18 * recoil)
     this.accents.turn('UpperArm_L', -22 * snarl, 0, -26 * recoil)

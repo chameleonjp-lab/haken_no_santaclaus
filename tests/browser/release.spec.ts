@@ -44,8 +44,8 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await traceStops(p)
   await tap(p, 'confirm')
   await p.clock.fastForward(1100)
-  await tap(p, 'board')
-  await p.clock.fastForward(900)
+  await p.clock.fastForward(700)
+  await p.clock.fastForward(200)
   await p.clock.fastForward(200)
   await expect(p.locator('.flight-nav')).toBeVisible()
   await expect(p.locator('#stick')).toBeHidden()
@@ -56,8 +56,7 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await expect(p.locator('[data-setting="low"]')).toBeVisible()
   await expect(act(p, 'resume')).toBeVisible()
   await tap(p, 'resume')
-  // The warehouse and boarding steps used 2.20s and the last healthy flight
-  // frame added 0.25s. At 3.95s the HUD is just short of its 4.00s update.
+  // Stop just before the first 2-second HUD tick measured from takeoff.
   for (let i = 0; i < 6; i++) await p.clock.fastForward(250)
   const lastClock = await p.locator('[data-clock]').innerText()
   const lastOffers = await act(p, 'accept').evaluateAll((buttons) =>

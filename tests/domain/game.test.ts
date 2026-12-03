@@ -91,6 +91,8 @@ test('T01 T03 T04 T05 T06 readiness, expired offers, duplicate commands, capacit
   assert.equal(s.now, 8)
   cmd(s, { type: 'resume' })
   advanceTo(s, 360)
+  assert.equal(s.phase, 'active')
+  cmd(s, { type: 'retire' })
   assert.equal(s.result!.evaluationTotal, -640)
   assert.equal(s.result!.finalScore, 0)
   assert.equal(s.orders[first.orderId].phase, 'handedOver')
@@ -118,7 +120,7 @@ test('All 200 unique roofs can appear on the terminal before timeout; the gift c
     const s = run()
     assert.deepEqual(s.offers.map(o => o!.houseId), ORDER_HOUSES.slice(0, 3))
     if (openOppositeHalf) accept(s)
-    while (s.phase === 'active') {
+    while (s.now < 360) {
       for (const o of s.offers) {
         seen.add(o!.houseId)
         assert.equal(o!.gift, GIFTS[o!.n % GIFTS.length])
@@ -278,6 +280,11 @@ test('T14 a playable tower collision freezes for 0.4 seconds, rebounds and rearm
   plot(s, [DEPOT, { x: 0, z: -210 }, roof(ORDER_HOUSES[0])])
   depart(s)
   const obstacle = OBSTACLES.find(o => o.x === 0)!
+  // Evade the earlier frontal attack while staying below the tower roof.
+  advanceTo(s, 5.2)
+  control(s, 0, 1)
+  advanceTo(s, 6)
+  control(s)
   const hitAt = 2 + (DEPOT.z - obstacle.z - 7.25) / s.rental.forwardSpeed
   advanceTo(s, hitAt + 0.01)
   assert.equal(s.accidents.length, 1)
@@ -306,6 +313,14 @@ test('T14 repeated roof contact during recovery clearance blocks descent without
   advanceTo(s, 8)
   control(s, 0, -1)
   advanceTo(s, 8.6)
+  control(s)
+  advanceTo(s, 9.4)
+  control(s, 0, 1)
+  advanceTo(s, 10)
+  control(s)
+  advanceTo(s, 11.6)
+  control(s, 0, -1)
+  advanceTo(s, 12.2)
   control(s)
   advanceTo(s, 13.5)
   control(s, 0, -1)
@@ -352,7 +367,7 @@ test('T33 T34 fixed frontal threats lock the oldest package and attempt theft on
     pack(s, older)
     plot(s)
     depart(s)
-    advanceTo(s, 6)
+    advanceTo(s, 5.2)
     const a = s.attacks.current!
     assert.equal(a.targetOrderId, older) // same pickup time, smaller n wins
     assert.equal(a.direction, 'front')
@@ -365,16 +380,16 @@ test('T33 T34 fixed frontal threats lock the oldest package and attempt theft on
     cmd(s, { type: 'pause' })
     advanceTo(s, 50)
     assert.deepEqual(s.vehicle.position, atWarning)
-    assert.equal(s.now, 6)
+    assert.equal(s.now, a.warnedAt)
     cmd(s, { type: 'resume' })
     control(s, Number(action === 'right') - Number(action === 'left'), Number(action === 'up') - Number(action === 'down'))
-    advanceTo(s, 7.5)
+    advanceTo(s, a.strikeAt - .5)
     assert.equal(a.phase, 'lunge')
     assert.deepEqual(a.impact, fixed)
-    advanceTo(s, 8)
+    advanceTo(s, a.strikeAt)
     assert.equal(a.theftAttempted, true)
     assert.equal(s.thefts.length, Number(action === 'none'))
-    advanceTo(s, 9)
+    advanceTo(s, a.endsAt)
     assert.equal(s.thefts.length, Number(action === 'none'))
     assert.equal(s.orders[younger].phase, 'carrying')
   }
@@ -402,9 +417,33 @@ test('T16 T35 T36 sightseeing returns immediately from its real position, normal
   assert.equal(s.accidents.length, 0)
 })
 
+test('初回離陸で6分の勤務時計を始め、注文の更新と再出発を別に扱う', () => {
+  const s = run()
+  advanceTo(s, 410)
+  assert.equal(s.phase, 'active')
+  assert.equal(s.firstDepartureAt, null)
+  assert.ok(s.nextOrderIndex > 3)
+  pack(s, accept(s))
+  plot(s)
+  route(s, 'confirmRoute')
+  route(s, 'board')
+  advanceTo(s, 411)
+  assert.equal(s.vehicle.phase, 'boarding')
+  assert.equal(s.firstDepartureAt, null)
+  advanceTo(s, 412)
+  assert.equal(s.firstDepartureAt, 412)
+  advanceTo(s, 771.99)
+  assert.equal(s.phase, 'active')
+  advanceTo(s, 780)
+  assert.equal(s.result?.reason, 'timeout')
+  assert.equal(s.now, 772)
+})
+
 test('T15 T35 at the 360-second boundary timeout precedes delivery and paid return skip', () => {
   for (const early of [0.001, 0]) {
     const s = run()
+    // A later sortie in an already-running shift.
+    s.firstDepartureAt = 0
     advanceTo(s, 357.8)
     const id = accept(s)
     pack(s, id)
@@ -462,21 +501,21 @@ test('T03 T30 manual steering can reach quota with each rental and emits the quo
   }
 })
 
-test('Warning cadence on an unobstructed flight is 1.5 times the original warning-to-warning rate', () => {
+test('Warnings start after 3.2 seconds and allow a clear interval between attacks', () => {
   const s = run('large')
   pack(s, accept(s, 1))
   plot(s, [DEPOT, { x: 210, z: 190 }, roof(s.route.stops[0].houseId)])
   depart(s)
-  for (const elapsed of [6, 17, 25]) {
-    advanceTo(s, 2 + elapsed / 1.5)
+  for (const elapsed of [3.2, 7.4, 12.2]) {
+    advanceTo(s, 2 + elapsed)
     const a = s.attacks.current!
     assert.equal(a.direction, 'front')
-    near(a.warnedAt, 2 + elapsed / 1.5)
+    near(a.warnedAt, 2 + elapsed)
     control(s, 0, a.impact.y <= 12 ? 1 : -1)
     advanceTo(s, a.warnedAt + 1)
     control(s)
   }
-  advanceTo(s, 2 + 25 / 1.5 + 3)
+  advanceTo(s, 2 + 12.2 + 3)
   assert.equal(s.thefts.length, 0)
 })
 

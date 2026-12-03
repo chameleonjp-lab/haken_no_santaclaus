@@ -90,19 +90,17 @@ export function gaitTime(
   kind: ReindeerType,
   t: number,
   progress: number,
-  endOfLoad: number,
+  lastDistance: number,
 ) {
+  // One complete leg cycle represents this much travel, independent of the GLB clip duration.
+  const stride = { small: 5, medium: 5.5, large: 6 }[kind]
   const v = s.vehicle
+  const lift = 0.62
   if (v.phase === 'boarding') return Math.max(0, progress - 0.38)
-  if (v.phase !== 'flying' && v.phase !== 'landing') return t
-  const depart = s.currentSortie?.departedAt ?? t
-  const returning = v.phase === 'landing' || v.flight?.mode !== 'delivery'
-  const slower =
-    returning && Number.isFinite(endOfLoad)
-      ? Math.max(0, t - Math.max(endOfLoad, depart)) *
-        (kind === 'large' ? 0.1 : 0.15)
-      : 0
-  return t - depart + 0.62 - slower
+  if (v.flight) return lift + v.flight.distance / stride
+  if (v.phase === 'landing') return lift + lastDistance / stride + progress * .6
+  return t
+
 }
 
 // Transient presentation cues outlive WebGL context loss, but never the shift.

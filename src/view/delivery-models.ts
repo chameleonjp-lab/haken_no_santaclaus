@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { ReindeerType, DeliveryPose } from '../domain/types'
-import { HumanMotion, type HumanFrame } from './human-motion'
+import type { HumanMotion, HumanFrame } from './human-motion'
 import {
   ReindeerMotion,
   broadAntlerGait,
@@ -95,9 +95,20 @@ export class DeliveryModels {
     }
   }
 
-  async loadPeopleAndSleigh() {
+  async loadPeople() {
     await Promise.all([
-      this.attach('delivery-sleigh', this.rig, (root) => {
+      this.attach('delivery-courier', this.player),
+      this.attach('santa', this.foreman),
+    ])
+  }
+
+  async loadHumanMotion() {
+    const { HumanMotion } = await import('./human-motion')
+    if (!this.disposed) this.humans = new HumanMotion(this.player, this.foreman)
+  }
+
+  async loadSleigh() {
+    await this.attach('delivery-sleigh', this.rig, (root) => {
         root.rotation.y = Math.PI / 2
         root.updateWorldMatrix(true, true)
         const bounds = new T.Box3()
@@ -122,11 +133,7 @@ export class DeliveryModels {
             this.movingBoxes.push(copy)
           }
         this.strap = part(root, 'CargoStrapAndBuckles')
-      }),
-      this.attach('delivery-courier', this.player),
-      this.attach('santa', this.foreman),
-    ])
-    if (!this.disposed) this.humans = new HumanMotion(this.player, this.foreman)
+      })
   }
 
   private async attach(
@@ -184,6 +191,16 @@ export class DeliveryModels {
     this.active = kind
   }
 
+  parkRental(kind: ReindeerType, time: number, towardCamera: number) {
+    this.showRental(kind)
+    const animal = this.deer.get(kind)
+    if (animal) animal.root.rotation.y = rentals[kind].yaw + towardCamera - this.rig.rotation.y
+    if (animal) animal.update({ phase: 'summoned', progress: 1, time, home: false, strideTime: 0, lateral: 0, vertical: 0, alert: 0, accident: 0, watching: true })
+    this.syncReins()
+    for (const box of this.boxes) box.visible = false
+    if (this.strap) this.strap.visible = false
+  }
+
   hidePackedBox(slot: number) {
     this.boxes[slot].visible = false
   }
@@ -222,15 +239,9 @@ export class DeliveryModels {
   pose(human: HumanFrame, deer: DeerFrame, slots: readonly (string | null)[]) {
     const animal = this.active && this.deer.get(this.active)
     if (animal && this.rig.visible) {
+      animal.root.rotation.y = rentals[animal.kind].yaw
       animal.update(deer)
-      for (const [i, line] of this.reins.entries()) {
-        this.hitch.set(i === 0 ? -0.055 : 0.055, 0.66, 1.68)
-        this.rig.worldToLocal(animal.shoulder(i, this.shoulder))
-        this.delta.subVectors(this.shoulder, this.hitch)
-        line.position.copy(this.hitch).lerp(this.shoulder, 0.5)
-        line.scale.y = this.delta.length()
-        line.quaternion.setFromUnitVectors(this.up, this.delta.normalize())
-      }
+      this.syncReins()
     }
     this.rig.localToWorld(this.seatSupport.set(-0.34, 1.01, 0.55))
     this.humans?.pose(human, this.seatSupport)
@@ -238,6 +249,19 @@ export class DeliveryModels {
       box.visible = deer.home ? i < 3 : !!slots[i]
     })
     if (this.strap) this.strap.visible = !deer.home && slots.every(Boolean)
+  }
+
+  private syncReins() {
+    const animal = this.active && this.deer.get(this.active)
+    if (!animal) return
+    for (const [i, line] of this.reins.entries()) {
+      this.hitch.set(i === 0 ? -0.055 : 0.055, 0.66, 1.68)
+      this.rig.worldToLocal(animal.shoulder(i, this.shoulder))
+      this.delta.subVectors(this.shoulder, this.hitch)
+      line.position.copy(this.hitch).lerp(this.shoulder, 0.5)
+      line.scale.y = this.delta.length()
+      line.quaternion.setFromUnitVectors(this.up, this.delta.normalize())
+    }
   }
 
   dispose() {

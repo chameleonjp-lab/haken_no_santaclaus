@@ -23,7 +23,7 @@ test('中型で遠い屋根に向かい、上を離した時刻と盗難を比�
       send({ type, payload: { routeVersion: s.route.version } })
       if (type !== 'confirmRoute') advanceTo(s, s.now + 1)
     }
-    advanceTo(s, s.now + 4)
+    advanceTo(s, s.now + 3.2)
     const a = s.attacks.current!
     assert.equal(a.direction, 'front')
     assert.equal(s.now, a.warnedAt)

@@ -84,6 +84,41 @@ export class HumanMotion {
       )
     }
   }
+  portrait(time: number, handshake: boolean) {
+    const r = this.rider, w = this.worker
+    r.reset()
+    w.reset()
+    const beat = Math.sin(time * 3.4)
+    const speaking = (1 + Math.sin(time * 1.25)) / 2
+    w.turn('Chest', 3 + 2 * beat, 7 * speaking)
+    w.turn('Head', -4 + 5 * beat * speaking, 9)
+    w.turn('BeardTip', 4 * Math.sin(time * 3.4 - .18))
+    r.turn('Head', 3 + 7 * beat * (1 - speaking), -10)
+    r.turn('Chest', 2 + 3 * speaking)
+    w.turn('UpperArm_L', -18 - 22 * speaking, 0, -12)
+    w.turn('Forearm_L', -22 - 23 * speaking)
+    if (!handshake) {
+      w.turn('UpperArm_R', -28 - 20 * speaking, 0, 18)
+      w.turn('Forearm_R', -35 - 18 * beat)
+      r.turn('UpperArm_L', -15 - 20 * (1 - speaking))
+      r.turn('Forearm_L', -24 - 15 * beat * (1 - speaking))
+      return
+    }
+    w.turn('UpperArm_R', -26)
+    w.turn('Forearm_R', -42)
+    r.turn('UpperArm_R', -26)
+    r.turn('Forearm_R', -40)
+    // Both right palms reach the same point in front of the two coats.
+    this.santa.localToWorld(this.aim.set(0, 1.03 + .045 * beat, .37))
+    for (let pass = 0; pass < 5; pass++) {
+      reach(r, this.supportArm, this.palm, this.aim, 1)
+      reach(w, this.workerArms[1], this.workerPalms[1], this.aim, 1)
+    }
+    for (const digit of digits)
+      for (let joint = 1; joint <= 3; joint++)
+        w.turn(digit + joint + '_R', digit === 'Thumb' ? -9 : -20)
+  }
+
   private boardParcel(time: number, target: T.Vector3) {
     const cycle = time % 4.45,
       carry = ramp(0.65, 1.2, cycle),

@@ -304,3 +304,21 @@ test('降車0.82秒で先に左靴が接地し、その後はもう片方の靴�
     end.join(','),
   )
 })
+
+test('握手の上下動で二人の右の手のひらが接したまま動く', () => {
+  const courier = skeleton('delivery-courier'), santa = skeleton('santa')
+  courier.position.set(.42, 0, 25)
+  courier.rotation.y = -1.22
+  santa.position.set(-.34, 0, 25)
+  santa.rotation.y = 1.16
+  const motion = new HumanMotion(courier, santa)
+  const heights: number[] = []
+  for (const t of [0, .45, .9, 1.35, 1.8]) {
+    motion.portrait(t, true)
+    const palm = motion.palm.getWorldPosition(new T.Vector3())
+    const other = santa.getObjectByName('WorkerPalm_R')!.getWorldPosition(new T.Vector3())
+    assert.ok(palm.distanceTo(other) < .05, JSON.stringify({palm,other}))
+    heights.push(palm.y)
+  }
+  assert.ok(Math.max(...heights) - Math.min(...heights) > .05)
+})

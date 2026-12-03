@@ -1,3 +1,4 @@
+import messages from '../../src/i18n/messages.json' with { type: 'json' }
 import type { Locator, Page } from '@playwright/test'
 import { act, expect, test, traceStops } from './fixture'
 
@@ -12,8 +13,8 @@ async function collectParcel(page: Page, slot = 0) {
 async function depart(page: Page) {
   await press(page, 'confirm')
   await page.clock.fastForward(1100)
-  await press(page, 'board')
-  await page.clock.fastForward(900)
+  await page.clock.fastForward(700)
+  await page.clock.fastForward(200)
   await page.clock.fastForward(200)
   await expect(page.locator('.flight-nav')).toBeVisible()
 }
@@ -239,6 +240,6 @@ test.describe('横画面の荷物一覧', () => {
     await traceStops(game)
     await press(game, 'confirm')
     await game.clock.fastForward(1000)
-    await expect(act(game, 'board')).toBeVisible()
+    await expect(game.locator('.work-actions')).toContainText(messages.ru.boarding)
   })
 })

@@ -1,3 +1,4 @@
+import messages from '../../src/i18n/messages.json' with { type: 'json' }
 import { traceStops, act, expect, tap, test } from './fixture'
 
 test('T21 T23 T24 T28 languages, stored choices, private share and mobile controls', async ({
@@ -46,6 +47,7 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
   await p.locator('[data-setting="sound"]').uncheck({ force: true })
   await tap(p, 'close')
   await p.reload()
+  await tap(p, 'chooseRental')
   await expect(act(p, 'start')).toBeEnabled()
   await tap(p, 'settings')
   await expect(p.locator('[data-setting="sound"]')).not.toBeChecked()
@@ -58,7 +60,7 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
     await tap(p, 'start')
     await expect(act(p, 'accept')).toHaveCount(3)
     for (const node of [...(await act(p, 'accept').all()), act(p, 'refreshOffers')]) {
-      await node.scrollIntoViewIfNeeded()
+      // All three live offers and their controls must already fit before scrolling.
       const box = await node.boundingBox()
       expect(box).toBeTruthy()
       expect(box!.width).toBeGreaterThanOrEqual(44)
@@ -81,6 +83,14 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
     await tap(p, 'retire')
     await tap(p, 'retireNow')
     await expect(p.locator('.result-total')).toContainText('0')
+    await expect(p.locator('.award')).toHaveText(messages.th.awardRookie)
+    const details = p.locator('.result-details')
+    await expect(details).not.toHaveAttribute('open', '')
+    const replay = await act(p, 'again').boundingBox()
+    expect(replay!.y + replay!.height).toBeLessThanOrEqual(size.height)
+    await details.locator('summary').click({ force: true })
+    await expect(details.locator('dl')).toBeVisible()
+    expect(await act(p, 'again').boundingBox()).toEqual(replay)
     await tap(p, 'again')
   }
 })
@@ -112,6 +122,7 @@ test('T05 T16 T22 stale offer, held key, pause and reload', async ({
   await tap(p, 'resume')
   await expect(act(p, 'pickup')).toBeVisible()
   await p.reload()
+  await tap(p, 'chooseRental')
   await expect(act(p, 'start')).toBeEnabled()
 })
 
@@ -146,5 +157,5 @@ test('T21 T31 six accepted parcels, scrollable stops and route ordering', async 
   expect(bounds.height).toBeGreaterThanOrEqual(44)
   await tap(p, 'confirm')
   await p.clock.fastForward(1000)
-  await expect(act(p, 'board')).toBeVisible()
+  await expect(p.locator('.work-actions')).toContainText('乗車中')
 })
