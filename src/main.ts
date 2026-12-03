@@ -14,8 +14,8 @@ import {
   type Effect,
   type ReindeerType,
 } from './domain/game'
-import { NightScene } from './view/scene'
-import { Bells } from './view/audio'
+import { NightScene, type WorkshopSound } from './view/scene'
+import { Bells, musicFor } from './view/audio'
 import { records } from './integration/ranking'
 import { detect, names, translator, type Key, type Lang } from './i18n'
 import {
@@ -108,7 +108,9 @@ let statusReadAt = -Infinity
 let claimedUntil = 0
 let pausedForGap = false
 const bells = new Bells()
-bells.enabled = prefs.sound
+const workshopSound = (name: WorkshopSound) => bells.ring(name)
+bells.setVisible(!document.hidden)
+bells.setEnabled(prefs.sound)
 document.documentElement.lang = lang
 shell.tabIndex = -1
 function say(text: string, event = '') {
@@ -120,7 +122,7 @@ function say(text: string, event = '') {
 function settingsSave() {
   const r = records.savePrefs(prefs)
   if (!r.ok) say(t('unsaved'))
-  bells.enabled = prefs.sound
+  bells.setEnabled(prefs.sound)
   scene?.quality(prefs.quality === 'low')
 }
 function cancelStroke() {
@@ -168,8 +170,10 @@ function effects(list: readonly Effect[]) {
   const messages: string[] = []
   const emphasis = ['quotaReached', 'stolen', 'delivered', 'accident'] as const
   const event = emphasis.find(type => list.some(e => e.type === type))
+  const sounded = new Set<Effect['type']>()
   for (const e of list) {
-    if (!event) bells.ring(e.type)
+    if (!sounded.has(e.type)) bells.ring(e.type)
+    sounded.add(e.type)
     switch (e.type) {
       case 'started':
         motionInput.reset()
@@ -225,7 +229,6 @@ function effects(list: readonly Effect[]) {
         break
     }
   }
-  if (event) bells.ring(event)
   if (messages.length) say(messages.join('\n'), event)
 }
 async function fetchTop() {
@@ -296,7 +299,6 @@ function pause(gap = false) {
   clearInput()
   pausedForGap = gap
   command({ type: 'pause' })
-  bells.pause()
   panel = 'pause'
   retiring = false
   paint(true)
@@ -402,7 +404,27 @@ function controlSelector(control: Element | null) {
     .map((key) => '[' + key + '="' + CSS.escape(control.getAttribute(key)!) + '"]')
     .join('')
 }
+let lastVehicle = s.vehicle.phase
+let lastAttack = s.attacks.current?.phase
+function syncAudio() {
+  bells.scene(musicFor(s), s.phase === 'paused')
+  const phase = s.vehicle.phase
+  if (s.phase === 'active' && phase !== lastVehicle) {
+    if (phase === 'summoning') bells.ring('summon')
+    if (phase === 'summoned') bells.ring('hooves')
+    if (phase === 'flying') bells.ring('takeoff')
+    if (phase === 'landing') bells.ring('land')
+  }
+  const attack = s.attacks.current
+  if (s.phase === 'active' && attack && attack.phase !== lastAttack) {
+    if (attack.phase === 'lunge') bells.ring('lunge')
+    if (attack.phase === 'retreat' && s.thefts.at(-1)?.attackId !== attack.attackId) bells.ring('dodged')
+  }
+  lastVehicle = phase
+  lastAttack = attack?.phase
+}
 function paint(force = false) {
+  syncAudio()
   if (panel && !renderedPanel)
     panelOpener = controlSelector(document.activeElement)
   const stamp = statusStamp(),
@@ -524,7 +546,9 @@ function advanceClock(wall: number) {
   lastClock = Math.max(wall, lastClock)
   if (s.phase !== 'active') return
   const expired = !panel && hasOrderSpace(s) && s.offers.some((o) => o && o.expiresAt <= s.now + dt)
+  const lastOffer = s.nextOrderIndex
   effects(advanceTo(s, s.now + dt).effects)
+  if (s.phase === 'active' && panel === 'dispatch' && lastOffer !== s.nextOrderIndex) bells.ring('refresh', .4)
   if (expired && hasOrderSpace(s)) claimedUntil = wall + 2500
 }
 function inputAt(wall: number, apply: () => void) {
@@ -585,6 +609,7 @@ function frame(wall: number) {
       prefs.steady,
       home,
       motionInput,
+      workshopSound,
     )
     lastTiming = wall
   }
@@ -624,6 +649,7 @@ function act(el: HTMLElement) {
   const a = el.dataset.act!,
     d = el.dataset,
     rv = { routeVersion: s.route.version }
+  bells.button(a)
   switch (a) {
     case 'retry':
       if (scene) selectRental(kind)
@@ -662,7 +688,6 @@ function act(el: HTMLElement) {
         !scene.renderer.getContext().isContextLost() &&
         contentReady
       ) {
-        bells.unlock()
         lastFrame = lastClock = performance.now()
         effects(
           startRun(s, crypto.randomUUID(), kind, {
@@ -738,7 +763,6 @@ function act(el: HTMLElement) {
         break
       }
       command({ type: 'resume' })
-      bells.unlock()
       lastClock = lastFrame = performance.now()
       setPanel(resumePanel)
       resumePanel = ''
@@ -774,6 +798,11 @@ function targetAt(e: PointerEvent) {
     document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null
   )?.closest<HTMLElement>('[data-act]')
 }
+function steeringCue(input: { lateral: number; vertical: number }) {
+  if (Math.max(Math.abs(input.lateral), Math.abs(input.vertical)) < .12) return 'center'
+  if (Math.abs(input.lateral) > Math.abs(input.vertical)) return input.lateral < 0 ? 'left' : 'right'
+  return input.vertical > 0 ? 'up' : 'down'
+}
 function evade() {
   if (!s.vehicle.flight || s.phase !== 'active') return
   const k = prefs.keys
@@ -781,7 +810,14 @@ function evade() {
     lateral: joyX + Number(keys.has(k.right)) - Number(keys.has(k.left)),
     vertical: joyY + Number(keys.has(k.up)) - Number(keys.has(k.down)),
   }
-  inputAt(performance.now(), () => command({ type: 'setEvasion', payload }))
+  inputAt(performance.now(), () => {
+    const flight = s.vehicle.flight
+    if (flight?.mode !== 'delivery') return
+    const before = steeringCue(flight.input)
+    command({ type: 'setEvasion', payload })
+    const after = steeringCue(flight.input)
+    if (after !== before) bells.ring(after, .16)
+  })
   stickVisual()
 }
 function refreshTrace() {
@@ -799,7 +835,12 @@ function refreshTrace() {
     chip.setAttribute('aria-pressed', String(visited.has(chip.dataset.house!)))
 }
 function extendTrace(point: RoutePoint, radius = 8) {
+  const count = draft.length
   addTracePoint(draft, point, s.route.stops.map(stop => stop.houseId), radius)
+  if (tracePointer !== null && draft.length > count) {
+    if (draft.slice(count).some(p => p.houseId)) bells.ring('waypoint')
+    else bells.ring('trace', .18)
+  }
   refreshTrace()
 }
 function traceAt(e: PointerEvent) {
@@ -829,6 +870,7 @@ document.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return
   const node = e.target as HTMLElement
   if (node.closest('[data-trace-board]') && tracePointer === null) {
+    bells.ring('trace', .12)
     tracePointer = e.pointerId
     strokeStart = draft.length
     e.preventDefault()
@@ -838,6 +880,7 @@ document.addEventListener('pointerdown', (e) => {
   }
   if (!panel && joy === null && s.phase === 'active' && s.vehicle.flight?.mode === 'delivery' &&
       shell.contains(node) && !node.closest('button,a,input,select,label,[data-act]')) {
+    bells.ring('tap', .12)
     joy = e.pointerId
     joyOriginX = e.clientX
     joyOriginY = e.clientY
@@ -899,12 +942,16 @@ function submitButton(b: HTMLElement) {
   const identity = guardedIdentity(b)
   if (b.dataset.act === 'pause') {
     pause()
+    bells.button('pause')
     return
   }
   inputAt(performance.now(), () => {
     if (identity === guardedIdentity(b)) act(b)
   })
 }
+// Touch activation is granted on release on iOS. Capture it before game input is deferred.
+for (const event of ['pointerdown', 'pointerup', 'keydown', 'click'] as const)
+  document.addEventListener(event, () => bells.unlock(), { capture: true, passive: true })
 document.addEventListener('pointerup', (e) => release(e, true))
 document.addEventListener('pointercancel', (e) => release(e, false))
 document.addEventListener('lostpointercapture', (e) => {
@@ -912,13 +959,19 @@ document.addEventListener('lostpointercapture', (e) => {
 })
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')
-  if (!b) return
+  if (!b) {
+    if ((e.target as Element).closest('a.share')) bells.button('share')
+    return
+  }
   e.preventDefault()
   if (e.detail === 0) submitButton(b)
 })
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement
-  if (el.id === 'name') name = el.value
+  if (el.id === 'name') {
+    name = el.value
+    bells.ring('tap', .09)
+  }
 })
 document.addEventListener('change', (e) => {
   const el = e.target as HTMLInputElement
@@ -936,6 +989,7 @@ document.addEventListener('change', (e) => {
       return
   }
   settingsSave()
+  bells.ring('switch')
 })
 document.addEventListener('keydown', (e) => {
   if (binding) {
@@ -946,6 +1000,7 @@ document.addEventListener('keydown', (e) => {
         ([k, v]) => k !== binding && v === e.code,
       )
     ) {
+      bells.ring('switch')
       prefs.keys[binding] = e.code
       binding = ''
       settingsSave()
@@ -964,7 +1019,10 @@ document.addEventListener('keydown', (e) => {
   }
   if (panel && e.code === 'Escape') {
     e.preventDefault()
-    if (panel !== 'pause') setPanel('')
+    if (panel !== 'pause') {
+      bells.button('close')
+      setPanel('')
+    }
     return
   }
   if (panel || s.phase !== 'active') return
@@ -977,11 +1035,17 @@ document.addEventListener('keydown', (e) => {
   if (e.target !== shell && e.target !== document.body && !flightButton) return
   e.preventDefault()
   if (e.repeat) return
-  if (key === 'pause') pause()
+  if (key === 'pause') {
+    pause()
+    bells.button('pause')
+  }
   else if (steering) {
     keys.add(e.code)
     evade()
-  } else if (key === 'list') setPanel('route')
+  } else if (key === 'list') {
+    bells.button('route')
+    setPanel('route')
+  }
   else {
     const selector = key === 'primary' ? '.work-actions .primary' : ''
     if (selector) {
@@ -997,13 +1061,18 @@ document.addEventListener('contextmenu', (e) => {
   if ((e.target as HTMLElement).closest('.working,.rentals')) e.preventDefault()
 })
 document.addEventListener('visibilitychange', () => {
+  bells.setVisible(!document.hidden)
   if (document.hidden) homeClock.sample(performance.now(), false)
   if (document.hidden) pause()
 })
 window.addEventListener('blur', () => {
   if (s.phase === 'active') pause()
 })
-window.addEventListener('pagehide', () => pause())
+window.addEventListener('pagehide', () => {
+  bells.setVisible(false)
+  pause()
+})
+window.addEventListener('pageshow', () => bells.setVisible(!document.hidden))
 const orientation = matchMedia('(orientation: landscape)')
 orientation.addEventListener('change', () => pause())
 let sceneVersion = 0

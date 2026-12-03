@@ -298,6 +298,7 @@ function housePlate() {
     },
   }
 }
+export type WorkshopSound = 'wrap' | 'stamp' | 'stow'
 export class NightScene {
   renderer: T.WebGLRenderer
   private scene = new T.Scene()
@@ -713,6 +714,7 @@ export class NightScene {
     steady: boolean,
     home = false,
     cues = new MotionCues(),
+    sound?: (name: WorkshopSound) => void,
   ) {
     this.cast.showRental(kind)
     if (this.lastHome !== home) {
@@ -842,6 +844,15 @@ export class NightScene {
     const strideTime = gaitTime(s, kind, t, progress, endOfLoad)
     const pickupAge =
       v.phase === 'warehouse' && !home ? t - this.cargo.latestPickup : Infinity
+    if (sound && !home && v.phase === 'warehouse' && elapsed > 0 && elapsed < 0.5) {
+      // Match the parcel's flaps, label press and arrival in the cargo rack.
+      if (pickupAge >= 1.25 && pickupAge - elapsed < 1.25) sound('stow')
+      if (pickupAge >= 0.85 && this.cast.foreman.visible) {
+        const cycle = t % 4.45
+        if (cycle >= 1.52 && cycle - elapsed < 1.52) sound('wrap')
+        if (cycle >= 3.22 && cycle - elapsed < 3.22) sound('stamp')
+      }
+    }
     this.cast.pose(
       {
         time: t,
