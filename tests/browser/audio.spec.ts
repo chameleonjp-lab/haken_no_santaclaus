@@ -55,6 +55,7 @@ test('4場面で別の曲をループし、停止・消音・再開とボタン�
   await song(34)
   const preparation = await state()
   await tap(page, 'accept')
+  await tap(page, 'loadOrders')
   await expect(page.locator('[data-panel=route]')).toBeVisible()
   await traceStops(page)
   expect((await state()).starts).toBe(preparation.starts)

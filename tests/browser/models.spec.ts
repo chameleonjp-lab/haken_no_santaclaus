@@ -112,6 +112,7 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   const standing = await riderLeg()
   expect(standing).toHaveLength(4)
   await tap(game, 'accept')
+  await tap(game, 'loadOrders')
   const head = () =>
     game.evaluate(() => window.visibleJoint('Head', 'DeliveryCourier'))
   const waiting = await head()

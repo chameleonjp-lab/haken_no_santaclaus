@@ -292,7 +292,10 @@ export function canScheduleAttack(s: RunState) {
 // Eligible flight time before the first warning, then time between successive appearances.
 function warningDelay(s: RunState) {
   const count = s.attacks.sortieCount
-  return count === 0 ? 4 : [4, 5, 4.5][(count - 1) % 3]
+  if (!count) return 4
+  // Halve the old warning-to-warning cycle while keeping the entire approach and retreat.
+  const previousRest = [4, 5, 4.5][(count - 1) % 3]
+  return (previousRest - ATTACK_END) / 2
 }
 function attacks(s: RunState, e: Effect[], contact?: Attack) {
   const f = s.vehicle.flight

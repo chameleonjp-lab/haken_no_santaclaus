@@ -514,14 +514,16 @@ test('Each departure has four safe seconds and each attacker leaves before anoth
   pack(s, accept(s, 1))
   plot(s, [DEPOT, { x: 210, z: 190 }, roof(s.route.stops[0].houseId)])
   depart(s)
-  let warnings: number[] = []
+  const warnings: number[] = []
   while (s.now < 25) {
     const a = s.attacks.current
     control(s, 0, a && !a.theftAttempted ? (a.impact.y <= 13 ? 1 : -1) : 0)
     for (const e of advanceTo(s, s.now + .05).effects)
       if (e.type === 'attackWarning') warnings.push(e.attack.warnedAt)
   }
-  for (const [index, elapsed] of [4, 4 + 2.2 + 1/1.3 + 4, 4 + 2*(2.2 + 1/1.3) + 9].entries()) near(warnings[index], s.firstDepartureAt! + elapsed)
+  near(warnings[0], s.firstDepartureAt! + 4)
+  for (const [i, oldRest] of [4, 5, 4.5].entries())
+    near(warnings[i + 1] - warnings[i], (2.2 + 1/1.3 + oldRest) / 2)
   assert.equal(s.thefts.length, 0)
 })
 
@@ -590,7 +592,7 @@ test('Straight flight can lose successive parcels, with a quiet interval between
   advanceTo(s, first.endsAt)
   assert.deepEqual(s.thefts.map(hit => hit.orderId), [firstOrder])
   assert.equal(nextThreat(s), null)
-  advanceTo(s, s.now + 4)
+  advanceTo(s, first.warnedAt + (first.endsAt - first.warnedAt + 4) / 2)
   const next = nextThreat(s)!
   assert.equal(next.targetOrderId, nextOrder)
   advanceTo(s, next.strikeAt)

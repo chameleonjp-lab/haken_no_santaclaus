@@ -135,7 +135,7 @@ test('T21 T31 six accepted parcels, scrollable stops and route ordering', async 
   await expect(act(p, 'start')).toBeEnabled()
   await tap(p, 'start')
   for (let i = 0; i < 6; i++) {
-    if (i) await p.getByRole('dialog').locator('[data-act=dispatch]').tap()
+    await expect(p.locator('[data-panel=dispatch]')).toBeVisible()
     await tap(p, 'accept')
   }
   await expect(p.getByRole('dialog').locator('[data-act=dispatch]')).toHaveCount(0)

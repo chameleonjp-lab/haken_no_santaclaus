@@ -311,12 +311,10 @@ async function fetchPage(offset: number) {
   }
   paint(true)
 }
-function openReservedRoute() {
-  if (s.phase === 'active' && s.vehicle.phase === 'warehouse' &&
-      Object.values(s.orders).some(order => order.phase === 'awaitingPickup')) {
-    loadWaitingOrders()
-    setPanel('route')
-  }
+function openOrdersOnArrival() {
+  if (s.phase !== 'active' || s.vehicle.phase !== 'warehouse') return
+  loadWaitingOrders()
+  setPanel('dispatch')
 }
 function loadWaitingOrders() {
   const extendDraft = draftRun === s.runId && draftVersion === s.route.version
@@ -633,7 +631,7 @@ function advanceClock(wall: number) {
   const wasReturning = s.vehicle.phase === 'landing' || s.vehicle.flight?.mode === 'safeReturn'
   const lastOffer = s.nextOrderIndex
   effects(advanceTo(s, s.now + dt).effects)
-  if (wasReturning) openReservedRoute()
+  if (wasReturning) openOrdersOnArrival()
   if (s.phase === 'active' && panel === 'dispatch' && lastOffer !== s.nextOrderIndex) bells.ring('refresh', .4)
   if (expired && hasOrderSpace(s)) claimedUntil = wall + 2500
 }
@@ -704,6 +702,8 @@ function frame(wall: number) {
       motionInput,
       workshopSound,
     )
+    if (toast.classList.contains('visible') && ['stolen', 'accident'].includes(toast.dataset.event ?? ''))
+      toast.style.setProperty('--deer-height', scene.deerScreenHeight())
     lastTiming = wall
   }
   paint()
@@ -807,9 +807,8 @@ function act(el: HTMLElement) {
         payload: { slotIndex: Number(d.index) as 0 | 1 | 2, orderId: d.order! },
       })
       if (s.vehicle.phase !== 'warehouse' || !s.orders[d.order!]) break
-      // Warehouse acceptance and pending in-flight reservations load together.
       loadWaitingOrders()
-      setPanel('route')
+      if (!hasOrderSpace(s)) setPanel('route')
       break
     case 'refreshOffers':
       command({ type: 'refreshOffers' })
@@ -855,7 +854,7 @@ function act(el: HTMLElement) {
       command({ type: a, payload: rv })
       if (a === 'skipReturn') {
         lastClock = performance.now()
-        openReservedRoute()
+        openOrdersOnArrival()
       }
       break
     case 'pause':

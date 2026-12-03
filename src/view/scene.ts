@@ -457,6 +457,7 @@ export class NightScene {
   }))
   private nextDelivery = 0
   private cameraAim = V()
+  private incidentAnchor = V()
   private lastSize = ''
   private workLow = false
   private warehousePose = V(0, 0, 17)
@@ -1024,6 +1025,12 @@ export class NightScene {
       eye.x += Math.sin(orbit) * radius
       eye.z += Math.cos(orbit) * radius
       eye.y += 58
+    } else if (flight?.mode === 'delivery') {
+      const glow = receipt && !steady && !s.attacks.current ? pulse(t - receipt.deliveredAt, .18, .88) : 0
+      eye.copy(rig.position).addScaledVector(forward, -8 + .55 * glow)
+      eye.y += 5
+      aim.copy(rig.position).addScaledVector(forward, 5)
+      aim.y += 2.5
     } else if (fly || v.phase === 'boarding' || v.phase === 'landing') {
       const follow = fly ? 1 : clamp01(rig.position.y / 12)
       eye
@@ -1049,12 +1056,18 @@ export class NightScene {
       aim.y += 1.25
       aim.z -= 0.9
     }
-    const blend = this.readyFrame || home ? 1 : 1 - Math.exp(-dt / (flight?.mode === 'sightseeing' ? .7 : .14))
+    const blend = this.readyFrame || home || flight?.mode === 'delivery' ? 1 : 1 - Math.exp(-dt / (flight?.mode === 'sightseeing' ? .7 : .14))
     this.camera.position.lerp(eye, blend)
     this.cameraAim.lerp(aim, blend)
     this.camera.lookAt(this.cameraAim)
     this.readyFrame = false
     this.renderer.render(this.scene, this.camera)
+  }
+  deerScreenHeight() {
+    const shoulder = this.cast.deerShoulder(this.incidentAnchor)
+    if (!shoulder) return '50%'
+    const height = (1 - shoulder.project(this.camera).y) / 2
+    return Math.max(5, Math.min(95, height * 100)).toFixed(2) + '%'
   }
   private handoff(s: RunState, home: boolean, age: number) {
     const actor = this.cast.humans!

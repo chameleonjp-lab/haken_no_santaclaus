@@ -1119,3 +1119,13 @@ dd {
 }
 
 #shell[inert] .warning { visibility: hidden; }
+
+.dispatch-footer [data-act="loadOrders"] { margin-inline-start: auto; }
+.dispatch-footer [data-claimed]:empty { display: none; }
+#toast[data-event="accident"], #toast[data-event="stolen"] {
+  left: 50%;
+  top: var(--deer-height, 50%);
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  border-left: 6px solid #a83d32;
+}

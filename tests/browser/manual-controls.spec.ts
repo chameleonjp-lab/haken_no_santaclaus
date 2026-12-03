@@ -7,6 +7,7 @@ const press = (page: Page, action: string) => act(page, action).first().click({ 
 async function collectParcel(page: Page, slot = 0) {
   if (!await page.locator('[data-panel="dispatch"]').count()) await page.locator('[data-act=dispatch]:visible').last().click({ force: true })
   await act(page, 'accept').nth(slot).click({ force: true })
+  await press(page, 'loadOrders')
   await expect(page.locator('[data-panel=route]')).toBeVisible()
 }
 
