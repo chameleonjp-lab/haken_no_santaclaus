@@ -35,7 +35,9 @@ function sphereEntry(a: Vec3, b: Vec3, radius: number) {
   const disc = dot*dot - length*c
   if (!length || dot >= 0 || disc < 0) return Infinity
   const u = c / (-dot + Math.sqrt(disc))
-  return u <= 1 ? u : Infinity
+  if (u <= 1) return u
+  // Event times are rounded to 1e-10 s. Include contact on a rounded segment endpoint.
+  return Math.hypot(b.x, b.y, b.z) <= radius + 1e-8 ? 1 : Infinity
 }
 
 export function enemyContact(a: Readonly<Attack>, from: number, to: number,

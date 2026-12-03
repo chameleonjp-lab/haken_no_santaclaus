@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import messages from '../../src/i18n/messages.json' with { type: 'json' }
 import { traceStops, act, expect, tap, test } from './fixture'
 
@@ -12,6 +13,24 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
   expect(link.searchParams.get('url')).toBe(
     'https://chameleonjp-lab.github.io/haken_no_santaclaus/',
   )
+  const card = new URL((await p.locator('meta[property="og:image"]').getAttribute('content'))!)
+  expect(card.origin).toBe(new URL(link.searchParams.get('url')!).origin)
+  await expect(p.locator('meta[name="twitter:image"]')).toHaveAttribute('content', card.href)
+  await expect(p.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image')
+  const imagePath = card.pathname + card.search
+  const asset = await p.request.get(new URL(imagePath, p.url()).href)
+  expect(asset.ok()).toBe(true)
+  expect(asset.headers()['content-type']).toContain('image/jpeg')
+  expect(card.searchParams.get('v')).toBe(createHash('sha256').update(await asset.body()).digest('hex').slice(0, 12))
+  const [width, height] = await p.evaluate(async path => {
+    const photo = new Image()
+    photo.src = path
+    await photo.decode()
+    return [photo.naturalWidth, photo.naturalHeight]
+  }, imagePath)
+  expect([width, height]).toEqual([1200, 600])
+  await expect(p.locator('meta[property="og:image:width"]')).toHaveAttribute('content', String(width))
+  await expect(p.locator('meta[property="og:image:height"]')).toHaveAttribute('content', String(height))
   expect(link.searchParams.get('hashtags')).toContain('派遣のサンタクロース')
   expect(link.toString()).not.toContain('PrivateName')
   await tap(p, 'lang')

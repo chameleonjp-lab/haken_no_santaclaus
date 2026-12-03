@@ -676,3 +676,38 @@ test('受注と逆の順でルートを確定しても最後の家から盗み�
   assert.equal(s.vehicle.flight!.leg.targetHouseId, first.houseId)
   assert.deepEqual(s.route.stops.map(stop => stop.houseId), [first.houseId, middle.houseId])
 })
+
+test('塔の中と町外から敵を出さず、安全な向きに変えたら同じ方向番号で出す', () => {
+  for (const [z, heading] of [[-50, -1], [197, 1]]) {
+    const s = straight('medium', 2)
+    s.vehicle.position = { x: 0, y: 12, z }
+    s.vehicle.forward = { x: 0, y: 0, z: heading }
+    s.attacks.eligibleSec = 4
+    advanceTo(s, s.now + .01)
+    assert.equal(s.attacks.active.length, 0)
+    assert.equal(s.attacks.nextIndex, 0)
+    s.vehicle.forward = { x: 1, y: 0, z: 0 }
+    advanceTo(s, s.now + .01)
+    assert.equal(nextThreat(s)?.direction, 'front')
+  }
+})
+
+test('2体が同じ時刻に触れたら、その時刻で盗難をまとめて確定し、最後の荷物から順に数える', () => {
+  const s = run('large')
+  const orders = [accept(s, 1), accept(s, 2)]
+  for (const order of orders) pack(s, order)
+  plot(s, [DEPOT, { x: 210, z: 190 }, ...s.route.stops.map(stop => roof(stop.houseId))])
+  depart(s)
+  advanceTo(s, s.now + 4)
+  const first = nextThreat(s)!
+  const reference = structuredClone(s)
+  advanceTo(reference, first.strikeAt)
+  const hitAt = reference.thefts[0].at
+  s.attacks.active.push({ ...first, n: 1, attackId: 'simultaneous' })
+  const result = advanceTo(s, hitAt)
+  assert.deepEqual(result.effects.filter(e => e.type === 'stolen').map(e => e.theft.orderId), [...orders].reverse())
+  assert.deepEqual(s.thefts.map(x => x.at), [hitAt, hitAt])
+  assert.equal(result.effects.filter(e => e.type === 'cargoEmpty').length, 1)
+  advanceTo(s, hitAt + .01)
+  assert.equal(s.thefts.length, 2)
+})
