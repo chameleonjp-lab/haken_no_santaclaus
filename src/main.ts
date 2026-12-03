@@ -309,6 +309,7 @@ function setPanel(p: string) {
     if (history.state?.santaRank) history.back()
     else history.replaceState(null, '', location.pathname + location.search)
   }
+  if (p !== 'dispatch') claimedUntil = 0
   panel = p
   binding = ''
   retiring = false
@@ -553,9 +554,9 @@ function paint(force = false) {
   }
   if (s.phase === 'active') {
     updateTimes(t, s)
-    const note = surface.querySelector<HTMLElement>('[data-claimed]')
+    const note = layer.querySelector<HTMLElement>('[data-claimed]')
     if (note) {
-      const show = !panel && performance.now() < claimedUntil && hasOrderSpace(s)
+      const show = panel === 'dispatch' && performance.now() < claimedUntil && hasOrderSpace(s)
       const message = show ? t('claimed') : ''
       if (message !== note.textContent) note.textContent = message
     }
@@ -578,7 +579,7 @@ function advanceClock(wall: number) {
   const dt = Math.max(0, (wall - lastClock) / 1000)
   lastClock = Math.max(wall, lastClock)
   if (s.phase !== 'active') return
-  const expired = !panel && hasOrderSpace(s) && s.offers.some((o) => o && o.expiresAt <= s.now + dt)
+  const expired = panel === 'dispatch' && hasOrderSpace(s) && s.offers.some((o) => o && o.expiresAt <= s.now + dt)
   const wasReturning = s.vehicle.phase === 'landing' || s.vehicle.flight?.mode === 'safeReturn'
   const lastOffer = s.nextOrderIndex
   effects(advanceTo(s, s.now + dt).effects)

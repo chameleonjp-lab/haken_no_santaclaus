@@ -47,8 +47,13 @@ test('注文の更新中も選択位置を保ち、閉じたら操作元に戻�
   await refresh.focus()
   const previous = await act(game, 'accept').first().getAttribute('data-order')
   await game.clock.fastForward(18500)
+  await expect(game.getByRole('dialog').locator('[data-claimed]')).toHaveText('ほかのサンタが受注しました')
   await expect(act(game, 'accept').first()).not.toHaveAttribute('data-order', previous!)
   await expect(refresh).toBeFocused()
+  await tap(game, 'close')
+  await expect(game.locator('[data-claimed]')).toHaveCount(0)
+  await tap(game, 'dispatch')
+  await expect(game.locator('[data-claimed]')).toBeEmpty()
 })
 
 test.describe('横向きの低い画面', () => {

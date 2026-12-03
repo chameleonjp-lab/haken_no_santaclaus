@@ -270,7 +270,7 @@ export function dispatch(t: Tr, s: RunState) {
 export function dispatchFooter(t: Tr, s: RunState) {
   const waiting = waitingOrders(s).length
   const used = waiting + Object.values(s.orders).filter(o => o.phase === 'carrying').length
-  return `<footer class="dispatch-footer"><b>${esc(t('capacity'))}　${used} / ${s.rental.capacity}</b>` +
+  return `<footer class="dispatch-footer"><small data-claimed role="status"></small><b>${esc(t('capacity'))}　${used} / ${s.rental.capacity}</b>` +
     (waiting && s.vehicle.phase === 'warehouse' ? button('loadOrders','loadOrders',t,'primary') : '') + '</footer>'
 }
 export function attackWarning(t: Tr, s: RunState, terminal = false) {
@@ -355,7 +355,7 @@ export function work(t: Tr, s: RunState) {
     w.length +
     ' / ' +
     s.rental.capacity +
-    '</b><small data-claimed role="status"></small></div><div class="controls">' +
+    '</b></div><div class="controls">' +
     (f?.mode === 'delivery'
       ? '<div class="stick" id="stick" role="group" aria-label="' +
         esc(t('evade')) +
