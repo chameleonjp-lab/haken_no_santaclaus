@@ -15,6 +15,7 @@ export interface HumanFrame {
   previousPickupAge: number
   lateral: number
   vertical: number
+  snatch?: number
   accident: number
   look: number
   returning: boolean
@@ -137,6 +138,10 @@ export class HumanMotion {
       age = f.pickupAge
     r.reset()
     w.reset()
+    const startled = f.snatch ?? 0
+    r.turn('Chest', -10 * startled, 22 * startled)
+    r.turn('UpperArm_L', -34 * startled, 0, -18 * startled)
+    r.turn('Forearm_L', -26 * startled)
     const hold = 1 - ramp(0.62, 0.85, age)
     // A second pickup starts from the previous reach instead of snapping the arm to rest.
     const previous =

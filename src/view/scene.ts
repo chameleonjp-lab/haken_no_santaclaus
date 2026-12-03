@@ -886,6 +886,13 @@ export class NightScene {
     if (fly) rig.rotation.y = this.sledYaw
     const leadYaw = fly ? Math.atan2(Math.sin(headingYaw - this.sledYaw), Math.cos(headingYaw - this.sledYaw)) : 0
     if (fly && !steady) rig.rotation.z = this.lateral * 0.12
+    const accident = pulse(t - (s.accidents.at(-1)?.at ?? -Infinity), .09, .54)
+    const snatch = pulse(t - (s.thefts.at(-1)?.at ?? -Infinity), .13, .72)
+    if (fly) {
+      // Tilt the actors around the hitch. The flight camera keeps its level horizon.
+      rig.rotation.x += .16 * accident
+      rig.rotation.z -= .13 * snatch
+    }
     this.seat.copy(this.cast.seatedOrigin)
     rig.localToWorld(this.seat)
     const travel =
@@ -906,7 +913,6 @@ export class NightScene {
     this.playerMarker.position.copy(this.player.position)
     this.playerMarker.position.y += 0.025
     this.animateCrowd(t, v.flight?.mode === 'sightseeing')
-    const accident = pulse(t - (s.accidents.at(-1)?.at ?? -Infinity), 0.08, 0.4)
     const receipt = s.receipts.at(-1),
       theft = s.thefts.at(-1)
     const deliveryLook = pulse(
@@ -953,6 +959,7 @@ export class NightScene {
         vertical: this.vertical,
         accident,
         look,
+        snatch,
         returning,
         sightseeing: flight?.mode === 'sightseeing',
       },
