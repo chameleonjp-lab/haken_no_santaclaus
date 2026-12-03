@@ -117,8 +117,12 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
     await expect(p.locator('#stick')).toBeHidden()
     await touch.detach()
   }
-  for (let i = 0; i < 250 && !(await act(p, 'skipReturn').count()); i++)
+  for (let i = 0; i < 250 && !(await act(p, 'skipReturn').count()); i++) {
+    if (await p.locator('.warning:not(.outside)').count()) await p.keyboard.down('ArrowUp')
+    else await p.keyboard.up('ArrowUp')
     await p.clock.fastForward(200)
+  }
+  await p.keyboard.up('ArrowUp')
   await expect(p.locator('.hud')).toContainText('1 / 8')
   await expect(act(p, 'skipReturn')).toBeVisible()
   await p.locator('#shell').focus()

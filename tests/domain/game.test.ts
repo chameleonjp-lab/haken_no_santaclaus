@@ -179,11 +179,10 @@ test('T02 T10 T11 T17 T32 direct flight at all rental speeds delivers on roof en
     const s = straight(rental)
     const to = roof(ORDER_HOUSES[0])
     const expectedAt = 2 + (Math.hypot(to.x - DEPOT.x, to.z - DEPOT.z) - 6) / s.rental.forwardSpeed
-    // The slower rental encounters one warning on this approach.
-    if (s.rental.reindeerType === 'large') {
-      advanceTo(s, 6)
-      control(s, 0, 1)
-    }
+    advanceTo(s, 3.4)
+    control(s, 0, 1)
+    advanceTo(s, 4.1)
+    control(s)
     const events = advanceTo(s, expectedAt + 0.01).effects
     const delivery = events.find(e => e.type === 'delivered')!
     assert.equal(delivery.receipt.pickedUpAt, 0)
@@ -281,9 +280,9 @@ test('T14 a playable tower collision freezes for 0.4 seconds, rebounds and rearm
   depart(s)
   const obstacle = OBSTACLES.find(o => o.x === 0)!
   // Evade the earlier frontal attack while staying below the tower roof.
-  advanceTo(s, 5.2)
+  advanceTo(s, 3.4)
   control(s, 0, 1)
-  advanceTo(s, 6)
+  advanceTo(s, 4.2)
   control(s)
   const hitAt = 2 + (DEPOT.z - obstacle.z - 7.25) / s.rental.forwardSpeed
   advanceTo(s, hitAt + 0.01)
@@ -367,7 +366,7 @@ test('T33 T34 fixed frontal threats lock the oldest package and attempt theft on
     pack(s, older)
     plot(s)
     depart(s)
-    advanceTo(s, 5.2)
+    advanceTo(s, 3.4)
     const a = s.attacks.current!
     assert.equal(a.targetOrderId, older) // same pickup time, smaller n wins
     assert.equal(a.direction, 'front')
@@ -501,12 +500,12 @@ test('T03 T30 manual steering can reach quota with each rental and emits the quo
   }
 })
 
-test('Warnings start after 3.2 seconds and allow a clear interval between attacks', () => {
+test('Warnings start after 1.4 seconds and allow a clear interval between attacks', () => {
   const s = run('large')
   pack(s, accept(s, 1))
   plot(s, [DEPOT, { x: 210, z: 190 }, roof(s.route.stops[0].houseId)])
   depart(s)
-  for (const elapsed of [3.2, 7.4, 12.2]) {
+  for (const elapsed of [1.4, 4.8, 8.6]) {
     advanceTo(s, 2 + elapsed)
     const a = s.attacks.current!
     assert.equal(a.direction, 'front')
@@ -515,7 +514,7 @@ test('Warnings start after 3.2 seconds and allow a clear interval between attack
     advanceTo(s, a.warnedAt + 1)
     control(s)
   }
-  advanceTo(s, 2 + 12.2 + 3)
+  advanceTo(s, 2 + 8.6 + 3)
   assert.equal(s.thefts.length, 0)
 })
 
@@ -552,7 +551,7 @@ test('T33 T34 the empty notice counts just this sortie and never redirects an at
   const secondHouse = HOUSE_BY_ID.get(s.orders[second].houseId)!
   plot(s, [DEPOT, { x: 160, z: DEPOT.z }, roof(firstHouse.id), roof(secondHouse.id)])
   depart(s)
-  advanceTo(s, s.now + 4)
+  advanceTo(s, s.now + 1.4)
   const attack = s.attacks.current!
   assert.equal(attack.targetOrderId, first)
   advanceTo(s, attack.strikeAt - 0.01)

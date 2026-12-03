@@ -275,6 +275,15 @@ export function dispatchFooter(t: Tr, s: RunState) {
   return `<footer class="dispatch-footer"><b>${esc(t('capacity'))}　${used} / ${s.rental.capacity}</b>` +
     (waiting && s.vehicle.phase === 'warehouse' ? button('loadOrders','loadOrders',t,'primary') : '') + '</footer>'
 }
+export function attackWarning(t: Tr, s: RunState, terminal = false) {
+  const warn = s.attacks.current
+  if (!warn || warn.phase === 'retreat') return ''
+  const message = '⚠ ' + esc(t('approach')) + ' · ' + esc(t(warn.direction)) +
+    ' <span data-strike="' + warn.strikeAt + '"></span><b data-danger></b>'
+  return terminal
+    ? btn('close', message + '<strong>↩ ' + esc(t('resumeFlight')) + '</strong>', 'warning terminal-warning')
+    : '<aside class="warning" role="status">' + message + '<small>' + esc(t('dodgeGuide')) + '</small></aside>'
+}
 export function work(t: Tr, s: RunState) {
   const v = s.vehicle, f = v.flight, w = waitingOrders(s)
   const cargo = Object.values(s.orders).filter(o => o.phase === 'carrying')
@@ -304,7 +313,6 @@ export function work(t: Tr, s: RunState) {
   const routeButton = (f || (cargo.length > 0 && w.length > 0))
     ? button('route', f ? 'map' : 'cargo', t, 'terminal') : ''
   const dispatchButton = button('dispatch', 'orders', t, v.phase === 'warehouse' && !w.length && !cargo.length ? 'primary' : 'terminal')
-  const warn = s.attacks.current
   return (
     '<header class="hud"><div><small>' +
     esc(t('clock')) +
@@ -321,15 +329,7 @@ export function work(t: Tr, s: RunState) {
     ' / 8</b></div>' +
     btn('pause', 'Ⅱ', 'pause', 'aria-label="' + esc(t('pause')) + '"') +
     '</header>' +
-    (warn && warn.phase !== 'retreat'
-      ? '<aside class="warning" role="status">⚠ ' +
-        esc(t('approach')) +
-        ' · ' +
-        esc(t(warn.direction)) +
-        ' <span data-strike="' +
-        warn.strikeAt +
-        '"></span><b data-danger></b></aside>'
-      : '') +
+    attackWarning(t, s) +
     '<div class="work-bottom">' +
     (f?.mode === 'delivery' ? '<aside class="flight-nav">' + routeMap(s, s.route.trace, false, true) +
       guide(t) + '</aside>' : '') +
@@ -377,12 +377,11 @@ export function updateTimes(t: Tr, s: RunState) {
     )
   const c = document.querySelector('[data-clock]')
   if (c) c.textContent = clock(s)
-  const a = document.querySelector<HTMLElement>('[data-strike]')
-  if (a)
+  for (const a of document.querySelectorAll<HTMLElement>('[data-strike]'))
     a.textContent =
       Math.max(0, Number(a.dataset.strike) - s.now).toFixed(1) + 's'
-  const danger = document.querySelector<HTMLElement>('[data-danger]')
-  if (danger && s.attacks.current && s.vehicle.flight) {
+  for (const danger of document.querySelectorAll<HTMLElement>('[data-danger]')) {
+    if (!s.attacks.current || !s.vehicle.flight) continue
     const inside = onAttackCourse(s, s.attacks.current)
     const label = (inside ? '⚠ ' : '✓ ') + t(inside ? 'inside' : 'outside')
     if (danger.textContent !== label) {

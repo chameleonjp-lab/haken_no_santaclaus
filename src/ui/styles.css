@@ -1087,3 +1087,15 @@ dd {
   .finished #surface { display: grid; align-items: end; }
   .ledger { max-height: 32dvh; }
 }
+
+.terminal-warning { align-self: stretch; flex: none; margin: 3px 8px; }
+.terminal-warning strong { margin-inline-start: .55em; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .finished { grid-template-rows: minmax(0, 1fr); }
+  .finished #surface { min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .result.paper { display: flex; flex-direction: column; min-height: 0; max-height: 100%; }
+  .result-details[open] { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .result-details[open]::details-content { min-height: 0; overflow: auto; }
+  .result-details summary, .result-actions, .result-summary { flex-shrink: 0; }
+  .result-details .ledger { min-height: 0; max-height: 23dvh; }
+}

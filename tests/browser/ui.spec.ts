@@ -159,3 +159,18 @@ test('T21 T31 six accepted parcels, scrollable stops and route ordering', async 
   await p.clock.fastForward(1000)
   await expect(p.locator('.work-actions')).toContainText('乗車中')
 })
+
+test('短い横画面で内訳を開いても結果のボタン全体が画面内に残る', async ({ game }) => {
+  await game.setViewportSize({ width: 568, height: 320 })
+  await tap(game, 'start')
+  await tap(game, 'close')
+  await tap(game, 'pause')
+  await tap(game, 'retire')
+  await tap(game, 'retireNow')
+  await game.locator('.result-details summary').click({ force: true })
+  for (const action of ['again', 'home']) {
+    const box = await act(game, action).boundingBox()
+    expect(box!.y + box!.height).toBeLessThanOrEqual(320)
+  }
+  expect(await game.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(320)
+})

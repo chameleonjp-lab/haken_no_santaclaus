@@ -69,7 +69,7 @@ for (const [width, height] of [[568, 320], [700, 402]]) {
         await game.mouse.down()
         await expect(game.locator('#stick')).toBeVisible()
         await game.mouse.up()
-        for (let i = 0; i < 21; i++) await game.clock.fastForward(200)
+        for (let i = 0; i < 12; i++) await game.clock.fastForward(200)
         const warning = await fits(game.locator('.warning'), width, height)
         expect(warning.y + warning.height).toBeLessThanOrEqual(dock.y)
         await press(game, 'route')
