@@ -1,6 +1,7 @@
-import { nextThreat, onAttackCourse, projectedStrikePosition } from '../domain/simulation'
+import { approachAxis, enemyHand } from '../domain/ambush'
+import { onAttackCourse } from '../domain/simulation'
 import { BLOCKS } from '../content/town'
-import { ATTACK_SPEED, DANGER_RADIUS } from '../domain/rules'
+import { ATTACK_SPEED } from '../domain/rules'
 import * as T from 'three'
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 import {
@@ -373,7 +374,6 @@ export class NightScene {
   )
   private glitter: T.Points
   private foes: FoeActor[] = []
-  private foeAcross = V()
   private socketOffset = V()
   private parcelTilt = new T.Euler()
   private parcelRotation = new T.Quaternion()
@@ -386,7 +386,6 @@ export class NightScene {
   private right = V()
   private eye = V()
   private aim = V()
-  private dangerWorld = V()
   private foeDirection = V()
   private takeoffDirection = V()
   private lastHome: boolean | undefined
@@ -396,29 +395,6 @@ export class NightScene {
   private playerMarker = new T.Mesh(
     new T.RingGeometry(0.62, 0.70, 36),
     new T.MeshBasicMaterial({ color: 0x81f9e6, side: T.DoubleSide }),
-  )
-  private dangerRing = new T.Mesh(
-    new T.TorusGeometry(DANGER_RADIUS, 0.055, 6, 60),
-    new T.MeshBasicMaterial({
-      color: 0xff884e,
-      transparent: true,
-      opacity: 0.9,
-      depthWrite: false,
-    }),
-  )
-  private dangerFill = new T.Mesh(
-    new T.SphereGeometry(DANGER_RADIUS, 24, 16),
-    new T.MeshBasicMaterial({
-      color: 0xff582f,
-      transparent: true,
-      opacity: 0.15,
-      side: T.DoubleSide,
-      depthWrite: false,
-    }),
-  )
-  private courseDot = new T.Mesh(
-    new T.SphereGeometry(0.19, 12, 8),
-    new T.MeshBasicMaterial({ color: 0xffffff, depthTest: false }),
   )
   private workBoxes: T.InstancedMesh
   private distantGifts: T.InstancedMesh
@@ -514,7 +490,6 @@ export class NightScene {
     this.scene.add(
       this.keyLight,
       this.plate.sprite,
-      this.dangerRing,
       this.pickupGift,
     )
     this.heldGift.name = 'PackingParcel'
@@ -528,8 +503,6 @@ export class NightScene {
     }
     this.playerMarker.rotation.x = -Math.PI / 2
     this.scene.add(this.playerMarker)
-    this.dangerRing.add(this.dangerFill, this.courseDot)
-    this.courseDot.renderOrder = 3
     for (const d of this.deliveries) {
       this.scene.add(d.gift, d.flash, d.windows)
       d.flash.rotation.x = -Math.PI / 2
@@ -785,7 +758,7 @@ export class NightScene {
       item.visible = !active
     if (active) {
       for (const item of [this.heldGift, this.pickupGift, this.addressSlip, ...this.foes.map(foe => foe.root), this.playerMarker,
-        this.dangerRing, this.marker, this.plate.sprite, ...this.beltGifts.map(b => b.mesh),
+        this.marker, this.plate.sprite, ...this.beltGifts.map(b => b.mesh),
         ...this.deliveries.flatMap(d => [d.gift, d.windows, d.flash])]) item.visible = false
     }
     this.readyFrame = true
@@ -1210,8 +1183,6 @@ export class NightScene {
   private enemy(s: RunState, cues: MotionCues) {
     const active = s.attacks.current
     const incoming = s.attacks.incoming
-    const threat = nextThreat(s)
-    this.dangerRing.visible = !!s.vehicle.flight && !!threat
     for (const latest of [active ?? cues.warning, incoming]) {
       if (!latest || !this.foes.length) continue
       const foe = this.foes[latest.n % this.foes.length]
@@ -1226,65 +1197,27 @@ export class NightScene {
       const present = !!a && (a === active || a === incoming || !!withdrawing) && !!s.vehicle.flight
       if (!present && foe.root.visible) foe.motion.stop()
       foe.root.visible = present
-      if (present && a) this.drawFoe(s, foe, a, stolen, a === threat)
+      if (present && a) this.drawFoe(s, foe, a, stolen)
     }
   }
-  private drawFoe(s: RunState, foe: FoeActor, a: Attack, stolen: boolean, showRing: boolean) {
+  private drawFoe(s: RunState, foe: FoeActor, a: Attack, stolen: boolean) {
     const u = s.now - a.strikeAt, age = 2 + u * ATTACK_SPEED
     const inside = onAttackCourse(s, a)
     foe.motion.setDanger(u < 0 && inside)
     foe.motion.pose(age, stolen)
-    foe.gift.visible = stolen && u >= 0
-    const center = this.dangerWorld.set(a.impact.x, a.impact.y, a.impact.z)
-    const dir = this.foeDirection.set(a.fromForward.x, 0, a.fromForward.z)
-
-    if (showRing) {
-      this.dangerRing.position.copy(center)
-      this.dangerRing.rotation.y = Math.atan2(dir.x, dir.z)
-      this.dangerRing.material.opacity = 0.75 + 0.23 * Math.cos(age * 12)
-      const hit = inside
-      this.dangerRing.material.color.setHex(hit ? 0xff663e : 0x53adff)
-      this.dangerFill.material.color.copy(this.dangerRing.material.color)
-      const point = projectedStrikePosition(s, a)
-      this.courseDot.position.set(point.x, point.y, point.z)
-      this.dangerRing.worldToLocal(this.courseDot.position)
-    }
+    foe.gift.visible = stolen
+    const axis = approachAxis(a)
+    const dir = this.foeDirection.set(axis.x, axis.y, axis.z)
+    const hand = enemyHand(a, s.now)
+    const goal = this.aim.set(hand.x, hand.y, hand.z)
     const slot = this.cargo.origin(a.targetParcelId)
-    if (stolen && slot !== undefined)
-      this.cast.showMovingBox(slot, foe.gift)
-    const goal = this.aim.copy(center)
-    if (slot !== undefined && u <= 0 && inside && age > 1.5) {
-      this.cast.cargoCenter(slot, this.socketOffset)
-      goal.lerp(this.socketOffset, ramp(1.5, 2, age))
-      foe.contact.copy(goal).sub(center)
-    } else if (stolen && u >= 0) {
-      goal.add(foe.contact)
-    }
-    foe.root.rotation.set(0, Math.atan2(-dir.x, -dir.z), 0, 'YXZ')
-    const distance =
-      age < 0 ? 13 - age * 5.7 : age < 1.5
-        ? 13 - 8.5 * ramp(0, 1.5, age)
-        : age < 2
-          ? 4.5 * (1 - ramp(1.5, 2, age))
-          : 8 * ramp(2, 3, age)
-    this.socketOffset
-      .copy(
-        stolen && u >= 0
-          ? foe.motion.gripSocket
-          : foe.motion.strikeSocket,
-      )
-      .applyQuaternion(foe.root.quaternion)
-    foe.root.position
-      .copy(goal)
-      .sub(this.socketOffset)
-      .addScaledVector(dir, distance)
-    const approach = 1 - ramp(.5, 1.95, age)
-    const side = a.n % 2 === 0 ? 1 : -1
-    const across = this.foeAcross.set(-dir.z, 0, dir.x)
-    foe.root.position.addScaledVector(across, side * (2.6 + .9 * Math.sin(age * 5)) * approach)
-    foe.root.position.y += (.8 + .42 * Math.sin(age * 7)) * approach + 1.4 * ramp(2, 3, age)
-    foe.root.rotation.z = side * .2 * Math.sin(age * 5) * approach
-    if (u > 0) foe.root.position.addScaledVector(across, side * distance * 0.8)
+    if (stolen && slot !== undefined) this.cast.showMovingBox(slot, foe.gift)
+    foe.root.rotation.set(0, Math.atan2(-dir.x, -dir.z), 0)
+    // Place the actual animated hand on the same path that the simulation sweeps.
+    foe.root.position.set(0, 0, 0)
+    foe.motion.socket.getWorldPosition(this.socketOffset)
+    foe.root.position.copy(goal).sub(this.socketOffset)
+    if (u > 0) foe.root.position.y += 3 * ramp(2, 3, age)
     if (foe.gift.visible) {
       // Match the box's rack orientation at contact, then turn it with the hand.
       foe.motion.socket.getWorldQuaternion(this.parcelRotation).invert()

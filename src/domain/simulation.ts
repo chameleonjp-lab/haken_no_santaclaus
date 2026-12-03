@@ -14,6 +14,7 @@ import {
   samplePath,
 } from '../content/town'
 import { ATTACK_END, BOARDING_SECONDS, STRIKE_DELAY, LUNGE_DURATION, DANGER_RADIUS, RULES_VERSION, SCENARIO_ID, THEFT_PENALTY } from './rules'
+import { enemyContact } from './ambush'
 import { roofEntry, sweepContacts } from './geometry'
 import { distance, fly, heading, passedWaypoint, safeWaypoints, snappedTrace } from './manual-flight'
 import type {
@@ -302,7 +303,7 @@ function warningDelay(s: RunState) {
   const count = s.attacks.sortieCount
   return count === 0 ? 0.7 : [1.7, 1.9, 1.8][(count - 1) % 3]
 }
-function attacks(s: RunState, e: Effect[]) {
+function attacks(s: RunState, e: Effect[], contact?: Attack) {
   const f = s.vehicle.flight
   if (!f || f.mode !== 'delivery') return
   const a = s.attacks.current
@@ -310,7 +311,7 @@ function attacks(s: RunState, e: Effect[]) {
     if (s.now >= a.endsAt - EPS) {
       s.attacks.current = s.attacks.incoming ?? null
       s.attacks.incoming = undefined
-    } else if (s.now >= a.strikeAt - EPS && !a.theftAttempted) {
+    } else if ((contact === a || s.now >= a.strikeAt - EPS) && !a.theftAttempted) {
       a.theftAttempted = true
       a.phase = 'retreat'
       const p = s.parcels[a.targetParcelId],
@@ -320,7 +321,7 @@ function attacks(s: RunState, e: Effect[]) {
         o?.phase === 'carrying' &&
         p.orderId === o.orderId &&
         o.parcelId === p.parcelId &&
-        onAttackCourse(s, a)
+        contact === a
       ) {
         p.phase = 'stolen'
         o.phase = 'stolen'
@@ -533,7 +534,10 @@ function move(s: RunState, f: Flight, to: number, effects: Effect[]) {
   const house = HOUSE_BY_ID.get(f.leg.targetHouseId!)
   const fraction = house ? roofEntry(a, proposed.position, house) : null
   const roofAt = fraction === null ? Infinity : from + (end - from) * fraction
-  const eventTime = clean(Math.min(end, contacts[0]?.at ?? Infinity, roofAt))
+  const hit = attack && !attack.theftAttempted && s.parcels[attack.targetParcelId]?.phase === 'carried'
+    ? enemyContact(attack, from, end, s.vehicle, proposed, s.rental.reindeerType) : Infinity
+  const enemyAt = Number.isFinite(hit) ? from + (end - from) * hit : Infinity
+  const eventTime = clean(Math.min(end, contacts[0]?.at ?? Infinity, roofAt, enemyAt))
   const moved = eventTime === end ? proposed : predict(eventTime)
   f.distance += Math.hypot(moved.position.x - a.x, moved.position.z - a.z)
   f.offset = { lateral: 4 * f.input.lateral, vertical: moved.position.y - DEPOT.y }
@@ -552,7 +556,7 @@ function move(s: RunState, f: Flight, to: number, effects: Effect[]) {
   }
   if (house && roofAt <= s.now + EPS) deliver(s, house.id, effects)
   guide(s, f)
-  attacks(s, effects)
+  attacks(s, effects, enemyAt <= s.now + EPS ? attack ?? undefined : undefined)
 }
 
 export function advanceTo(state: RunState, toSec: number): Transition {
