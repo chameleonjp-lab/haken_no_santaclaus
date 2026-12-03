@@ -1008,6 +1008,15 @@ export class NightScene {
       eye.copy(aim)
       eye.y += 1.1
       eye.z += distance
+    } else if (flight?.mode === 'sightseeing') {
+      const orbit = steady ? .6 : t * .075
+      aim.copy(rig.position).multiplyScalar(.55)
+      aim.y = 3
+      const radius = Math.max(74, 81 / this.camera.aspect)
+      eye.copy(aim)
+      eye.x += Math.sin(orbit) * radius
+      eye.z += Math.cos(orbit) * radius
+      eye.y += 58
     } else if (fly || v.phase === 'boarding' || v.phase === 'landing') {
       const follow = fly ? 1 : clamp01(rig.position.y / 12)
       eye
@@ -1033,7 +1042,7 @@ export class NightScene {
       aim.y += 1.25
       aim.z -= 0.9
     }
-    const blend = this.readyFrame || home ? 1 : 1 - Math.exp(-dt / 0.14)
+    const blend = this.readyFrame || home ? 1 : 1 - Math.exp(-dt / (flight?.mode === 'sightseeing' ? .7 : .14))
     this.camera.position.lerp(eye, blend)
     this.cameraAim.lerp(aim, blend)
     this.camera.lookAt(this.cameraAim)
