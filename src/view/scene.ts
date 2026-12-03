@@ -181,7 +181,7 @@ function town() {
   }
   // Lit firs and a garland frame the depot entrance and the two portrait scenes.
   for (const side of [-1, 1]) {
-    const x = side * 2.45, z = 22.2
+    const x = side * 3.15, z = 22.2
     pine(p, x, 0, z, 3.65)
     for (let i = 0; i < 23; i++) {
       const y = .6 + .118 * i, a = i * 1.04, radius = (3.6 - y) * .28
@@ -844,7 +844,7 @@ export class NightScene {
     rig.rotation.set(0, Math.atan2(forward.x, forward.z), 0)
     let mounted = home || fly ? 1 : 0
     if (home) {
-      rig.position.set(.4, 2.7 + Math.sin(t * 0.8) * 0.09, 23)
+      rig.position.set(.4, 5.3 + Math.sin(t * 0.8) * 0.09, 32)
       rig.rotation.set(0.015, -0.85, -0.025)
     } else if (fly) {
       rig.position.copy(v.position)
@@ -1001,10 +1001,10 @@ export class NightScene {
       aim = this.aim
     if (home) {
       aim.copy(rig.position)
-      aim.x -= 1
-      aim.y += 1.05
+      aim.x -= 1.65
+      aim.y += 1.2
       aim.z += 1.15
-      const distance = Math.max(3.9, 5.9 / this.camera.aspect)
+      const distance = Math.max(5.25, 7.9 / this.camera.aspect)
       eye.copy(aim)
       eye.y += 1.1
       eye.z += distance

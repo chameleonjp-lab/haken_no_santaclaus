@@ -287,7 +287,7 @@ export function work(t: Tr, s: RunState) {
       button('board', 'board', t, 'primary') +
       button('backToWarehouse', 'back', t)
   if (['boarding', 'landing', 'summoning'].includes(v.phase))
-    action = '<b>' + esc(t(v.phase as Key)) + '…</b>'
+    action = '<b>' + esc(t(v.phase as Key)) + '</b>'
   if (f && f.mode !== 'delivery')
     action =
       btn(

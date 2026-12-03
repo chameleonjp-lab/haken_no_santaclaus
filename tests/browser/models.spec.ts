@@ -1,5 +1,5 @@
 import type { Object3D, Scene } from 'three'
-import { traceStops, act, expect, openGame, tap, test } from './fixture'
+import { traceStops, act, expect, tap, test } from './fixture'
 
 declare global {
   interface Window {

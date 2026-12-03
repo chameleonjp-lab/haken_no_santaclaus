@@ -1,3 +1,4 @@
+import messages from '../../src/i18n/messages.json'
 import type { Locator, Page } from '@playwright/test'
 import { act, expect, test, traceStops } from './fixture'
 
@@ -239,6 +240,6 @@ test.describe('横画面の荷物一覧', () => {
     await traceStops(game)
     await press(game, 'confirm')
     await game.clock.fastForward(1000)
-    await expect(game.locator('.work-actions')).toContainText('乗車中')
+    await expect(game.locator('.work-actions')).toContainText(messages.ru.boarding)
   })
 })

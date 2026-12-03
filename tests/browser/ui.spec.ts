@@ -1,3 +1,4 @@
+import messages from '../../src/i18n/messages.json'
 import { traceStops, act, expect, tap, test } from './fixture'
 
 test('T21 T23 T24 T28 languages, stored choices, private share and mobile controls', async ({
@@ -82,7 +83,7 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
     await tap(p, 'retire')
     await tap(p, 'retireNow')
     await expect(p.locator('.result-total')).toContainText('0')
-    await expect(p.locator('.award')).toHaveText('見習いサンタ')
+    await expect(p.locator('.award')).toHaveText(messages.th.awardRookie)
     const details = p.locator('.result-details')
     await expect(details).not.toHaveAttribute('open', '')
     const replay = await act(p, 'again').boundingBox()
