@@ -314,7 +314,7 @@ export function work(t: Tr, s: RunState, flightHint?: Key) {
     ? button('route', f ? 'map' : 'cargo', t, 'terminal') : ''
   const dispatchButton = button('dispatch', 'orders', t, v.phase === 'warehouse' && !w.length && !cargo.length ? 'primary' : 'terminal')
   return (
-    '<header class="hud"><div><small>' +
+    '<div class="flight-status"><header class="hud"><div><small>' +
     esc(t('remaining')) +
     '</small><b data-clock>' +
     clock(s) +
@@ -328,7 +328,7 @@ export function work(t: Tr, s: RunState, flightHint?: Key) {
     s.receipts.length +
     ' / 8</b></div>' +
     btn('pause', 'Ⅱ', 'pause', 'aria-label="' + esc(t('pause')) + '"') +
-    '</header>' +
+    '</header><aside data-delivery-notice role="status"></aside></div>' +
     attackWarning(t, s) +
     '<div class="work-bottom">' +
     (f?.mode === 'delivery' ? '<aside class="flight-nav">' + routeMap(s, s.route.trace, false, true) +

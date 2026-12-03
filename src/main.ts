@@ -110,6 +110,8 @@ const down = new Map<
 // Commands received between flight frames are provisional until the next frame is visible.
 const pendingInputs: { wall: number; apply: () => void }[] = []
 let statusReadAt = -Infinity
+let deliveryNotice = ''
+let deliveryNoticeUntil = 0
 let claimedUntil = 0
 let firstShift = false
 let startedHere = false
@@ -266,7 +268,10 @@ function effects(list: readonly Effect[]) {
         break
     }
   }
-  if (messages.length) say(messages.join('\n'), event)
+  if (event === 'delivered' || event === 'quotaReached') {
+    deliveryNotice = messages.join(' · ')
+    deliveryNoticeUntil = s.now + 2.5
+  } else if (messages.length) say(messages.join('\n'), event)
 }
 async function fetchTop() {
   const id = ++topRequest
@@ -359,6 +364,7 @@ function pause(gap = false) {
 function reset(replay = false) {
   choosing = replay
   s = createReadyState()
+  deliveryNotice = ''
   claimedUntil = 0
   clearInput()
   selectRental('medium')
@@ -583,6 +589,11 @@ function paint(force = false) {
   }
   if (s.phase === 'active') {
     updateTimes(t, s)
+    const banner = surface.querySelector<HTMLElement>('[data-delivery-notice]')
+    if (banner) {
+      const message = s.now < deliveryNoticeUntil ? deliveryNotice : ''
+      if (banner.textContent !== message) banner.textContent = message
+    }
     const note = layer.querySelector<HTMLElement>('[data-claimed]')
     if (note) {
       const show = panel === 'dispatch' && performance.now() < claimedUntil && hasOrderSpace(s)
