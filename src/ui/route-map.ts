@@ -87,12 +87,13 @@ export function updateFlightMap(s: RunState) {
       `translate(${pos.x} ${pos.z}) rotate(${Math.atan2(forward.x,-forward.z)*180/Math.PI})`)
     const guide = map.querySelector<SVGLineElement>('.guide-line')
     if (next && guide) {
-      if (map.classList.contains('mini')) {
-        const span = Math.min(2*TOWN_LIMIT, Math.max(100, (Math.max(pos.x,next.x,house!.x)-Math.min(pos.x,next.x,house!.x)+32),
-          (Math.max(pos.z,next.z,house!.z)-Math.min(pos.z,next.z,house!.z)+32)))
-        const origin = (a: number, b: number, c: number) =>
-          Math.max(-TOWN_LIMIT, Math.min(TOWN_LIMIT-span, (Math.min(a,b,c)+Math.max(a,b,c)-span)/2))
-        map.setAttribute('viewBox', [origin(pos.x,next.x,house!.x), origin(pos.z,next.z,house!.z), span, span].join(' '))
+      if (house && map.classList.contains('mini')) {
+        const xs = [pos.x, next.x, house.x], zs = [pos.z, next.z, house.z]
+        const width = (axis: number[]) => Math.max(...axis) - Math.min(...axis) + 32
+        const span = Math.min(2*TOWN_LIMIT, Math.max(100, width(xs), width(zs)))
+        const origin = (axis: number[]) => Math.max(-TOWN_LIMIT, Math.min(TOWN_LIMIT-span,
+          (Math.min(...axis) + Math.max(...axis) - span) / 2))
+        map.setAttribute('viewBox', [origin(xs), origin(zs), span, span].join(' '))
       }
       guide.setAttribute('x1',String(pos.x)); guide.setAttribute('y1',String(pos.z))
       guide.setAttribute('x2',String(next.x)); guide.setAttribute('y2',String(next.z))

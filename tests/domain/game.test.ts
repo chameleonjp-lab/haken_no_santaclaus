@@ -641,3 +641,30 @@ test('通過中も接触の可能性がある間は警告を保ち、安全に�
     assert.equal(nextThreat(s), null)
   }
 })
+
+test('旋回に合わせて敵が接近方向を変え、最後の突進中の回避を追い直さない', () => {
+  const s = straight('medium', 2)
+  advanceTo(s, s.now + 4)
+  const foe = nextThreat(s)!
+  control(s, .5, .3)
+  advanceTo(s, foe.warnedAt + 1.5)
+  const correction = foe.pursuit!
+  assert.ok(Math.hypot(correction.to.x, correction.to.z) > 5)
+  assert.ok(correction.to.y > 0)
+  control(s, -1, 0)
+  advanceTo(s, foe.strikeAt)
+  assert.deepEqual(foe.pursuit, correction)
+})
+
+test('受注と逆の順でルートを確定しても最後の家から盗み、次の家は案内し続ける', () => {
+  const s = run('large')
+  const ids = [accept(s, 0), accept(s, 1), accept(s, 2)]
+  for (const id of ids) pack(s, id)
+  const [last, middle, first] = ids.map(id => roof(s.orders[id].houseId))
+  plot(s, [DEPOT, { x: 210, z: 190 }, first, middle, last])
+  depart(s)
+  advanceTo(s, s.now + 7)
+  assert.deepEqual(s.thefts.map(hit => hit.orderId), [ids[0]])
+  assert.equal(s.vehicle.flight!.leg.targetHouseId, first.houseId)
+  assert.deepEqual(s.route.stops.map(stop => stop.houseId), [first.houseId, middle.houseId])
+})

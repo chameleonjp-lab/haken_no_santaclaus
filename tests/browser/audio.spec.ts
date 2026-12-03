@@ -3,14 +3,14 @@ import { act, expect, openGame, tap, test, traceStops } from './fixture'
 
 declare global {
   interface Window {
-    soundLog: { song: number; offset: number; starts: number; stops: number; tones: number }
+    soundLog: { song: number; offset: number; starts: number; stops: number; tones: number; fanfares: number }
   }
 }
 
 async function observeAudio(page: Page) {
   // Observe real sources going to the audio graph, without a game-only test API.
   await page.addInitScript(() => {
-    const log = { song: 0, offset: 0, starts: 0, stops: 0, tones: 0 }
+    const log = { song: 0, offset: 0, starts: 0, stops: 0, tones: 0, fanfares: 0 }
     Object.assign(window, { soundLog: log })
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
@@ -25,6 +25,11 @@ async function observeAudio(page: Page) {
     AudioBufferSourceNode.prototype.stop = function (...args) {
       if (this.loop) log.stops++
       return stop.apply(this, args)
+    }
+    const schedule = AudioParam.prototype.setValueAtTime
+    AudioParam.prototype.setValueAtTime = function (value, time) {
+      if (value === 2093) log.fanfares++
+      return schedule.call(this, value, time)
     }
     const tone = OscillatorNode.prototype.start
     OscillatorNode.prototype.start = function (...args) {
@@ -132,4 +137,23 @@ test('消音中に遅れて届いた曲は再生せず、音を戻すと一度�
   await sound.check()
   await expect.poll(() => page.evaluate(() => window.soundLog.starts)).toBe(1)
   expect(requested).toBe(1)
+})
+
+test('初記録にファンファーレを鳴らし、内訳の開閉と同点の再戦では繰り返さない', async ({ appPage: page }) => {
+  await observeAudio(page)
+  await openGame(page)
+  for (let run = 0; run < 2; run++) {
+    await tap(page, 'start')
+    await tap(page, 'close')
+    await tap(page, 'pause')
+    await tap(page, 'retire')
+    await tap(page, 'retireNow')
+    const actions = page.locator('.result-actions')
+    await expect(actions.locator('button,a')).toHaveCount(4)
+    await expect(page.locator('.result-details')).not.toHaveAttribute('open', '')
+    await tap(page, 'breakdown')
+    await expect(page.locator('.ledger')).toBeVisible()
+    expect(await page.evaluate(() => window.soundLog.fanfares)).toBe(1)
+    await tap(page, 'again')
+  }
 })

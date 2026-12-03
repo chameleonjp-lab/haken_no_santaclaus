@@ -218,7 +218,7 @@ function effects(list: readonly Effect[]) {
     if (!sounded.has(e.type)) {
       if (e.type === 'finished') {
         const best = records.getBest()
-        bells.ring(e.result.finalScore > (best?.finalScore ?? 0) ? 'personalBest' : 'finished')
+        bells.ring(!best || e.result.finalScore > best.finalScore ? 'personalBest' : 'finished')
       } else bells.ring(e.type)
     }
     sounded.add(e.type)
@@ -614,7 +614,7 @@ function paint(force = false) {
     }
     renderedPanel = panel
   }
-  if (s.phase === 'active') {
+  if (s.phase === 'active' || panel === 'krampus') {
     updateTimes(t, s)
     const banner = surface.querySelector<HTMLElement>('[data-delivery-notice]')
     if (banner) {
@@ -1100,6 +1100,7 @@ document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')
   if (!b) {
     if ((e.target as Element).closest('a.share')) bells.button('share')
+    if ((e.target as Element).closest('a[data-lab-ranking]')) bells.button('rank')
     return
   }
   e.preventDefault()
@@ -1206,7 +1207,8 @@ for (const event of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 
 }
 document.addEventListener('touchstart', e => {
   const x = e.touches[0]?.clientX
-  if (e.touches.length > 1 || (x !== undefined && (x < 18 || x > innerWidth - 18))) {
+  const control = (e.target as Element).closest?.('button,a,input,textarea,summary,label')
+  if (e.touches.length > 1 || (!control && x !== undefined && (x < 18 || x > innerWidth - 18))) {
     if (e.cancelable) e.preventDefault()
   }
 }, { passive: false })

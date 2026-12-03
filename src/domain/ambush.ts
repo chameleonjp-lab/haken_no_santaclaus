@@ -15,7 +15,8 @@ function pursuitOffset(a: Readonly<Attack>, at: number): Vec3 {
   if (!a.pursuit) return zero
   const { from, to } = a.pursuit
   const t = Math.max(0, Math.min(1, (at - a.pursuit.at) / sampleInterval))
-  return { x: from.x + (to.x-from.x)*t, y: from.y + (to.y-from.y)*t, z: from.z + (to.z-from.z)*t }
+  const blend = t*t*(3 - 2*t)
+  return { x: from.x + (to.x-from.x)*blend, y: from.y + (to.y-from.y)*blend, z: from.z + (to.z-from.z)*blend }
 }
 
 // Sample the pilot's new heading on the simulation clock. Limit how fast the attacker can turn or climb.
@@ -27,8 +28,22 @@ export function pursue(a: Attack, at: number, target: Vec3) {
   const from = pursuitOffset(a, at)
   const dx = target.x - a.impact.x - from.x, dz = target.z - a.impact.z - from.z
   const factor = Math.min(1, 5 / (Math.hypot(dx, dz) || 1))
-  const dy = Math.max(-.30, Math.min(.30, target.y - a.impact.y - from.y))
+  const dy = Math.max(-.17, Math.min(.17, target.y - a.impact.y - from.y))
   a.pursuit = { at, from, to: { x: from.x + dx*factor, y: from.y + dy, z: from.z + dz*factor } }
+}
+
+// Keep the body behind the reaching hand as the approach curves toward the pilot.
+export function enemyFacing(a: Readonly<Attack>, at: number) {
+  const axis = approachAxis(a)
+  const speed = a.direction === 'front' || at >= a.strikeAt ? 9 : 2.7
+  let x = -axis.x * speed, z = -axis.z * speed
+  if (a.pursuit) {
+    const t = Math.max(0, Math.min(1, (at - a.pursuit.at) / sampleInterval))
+    const rate = 6*t*(1-t) / sampleInterval
+    x += (a.pursuit.to.x - a.pursuit.from.x) * rate
+    z += (a.pursuit.to.z - a.pursuit.from.z) * rate
+  }
+  return Math.atan2(x, z)
 }
 
 export function enemyHand(a: Readonly<Attack>, at: number): Vec3 {
@@ -60,20 +75,19 @@ function sphereEntry(a: Vec3, b: Vec3, radius: number) {
 export function enemyContact(a: Readonly<Attack>, from: number, to: number,
   before: Pose, after: Pose, kind: ReindeerType) {
   const hand0 = enemyHand(a, from), hand1 = enemyHand(a, to)
-  const axis = approachAxis(a)
-  const yawLength = Math.hypot(axis.x, axis.z)
-  const relative = (hand: Vec3, pose: Pose, along: number, height: number, body: number) => ({
-    x: hand.x + axis.x/yawLength*body - pose.position.x - pose.forward.x*along,
+  const beforeYaw = enemyFacing(a, from), afterYaw = enemyFacing(a, to)
+  const relative = (hand: Vec3, yaw: number, pose: Pose, along: number, height: number, body: number) => ({
+    x: hand.x - Math.sin(yaw)*body - pose.position.x - pose.forward.x*along,
     y: hand.y - pose.position.y - height,
-    z: hand.z + axis.z/yawLength*body - pose.position.z - pose.forward.z*along,
+    z: hand.z - Math.cos(yaw)*body - pose.position.z - pose.forward.z*along,
   })
   let first = Infinity
   // Overlapping volumes follow the sleigh tub and the animal tethered 3.36 m ahead.
   for (const [along, height, radius] of [[-1, .82, .74], [0, .82, .78], [.9, .62, .65],
     [2.95, 1.05, deerRadius[kind]], [3.7, 1.1, deerRadius[kind]]]) {
     for (const [body, reach] of [[0, .14], [.55, .38]]) {
-      first = Math.min(first, sphereEntry(relative(hand0, before, along, height, body),
-        relative(hand1, after, along, height, body), radius + reach))
+      first = Math.min(first, sphereEntry(relative(hand0, beforeYaw, before, along, height, body),
+        relative(hand1, afterYaw, after, along, height, body), radius + reach))
     }
   }
   return first
