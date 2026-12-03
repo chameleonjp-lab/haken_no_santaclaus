@@ -111,6 +111,34 @@ const down = new Map<
 const pendingInputs: { wall: number; apply: () => void }[] = []
 let statusReadAt = -Infinity
 let claimedUntil = 0
+let firstShift = false
+let startedHere = false
+const guideSteps = new Set<Key>()
+let visibleGuide: Key | undefined
+function startGuides() {
+  firstShift = !startedHere
+  startedHere = true
+  try {
+    const key = 'haken-no-santaclaus:first-shift'
+    firstShift = firstShift && !localStorage.getItem(key)
+    localStorage.setItem(key, '1')
+  } catch { /* Keep the session flag when device storage is unavailable. */ }
+  guideSteps.clear()
+  visibleGuide = undefined
+}
+function currentGuide(): Key | undefined {
+  if (!firstShift || s.phase !== 'active') return
+  const step = panel === 'dispatch' ? 'guideOrder' :
+    panel === 'route' && s.vehicle.phase === 'warehouse' ? 'guideRoute' :
+    !panel && s.vehicle.flight?.mode === 'delivery' ? (nextThreat(s) ? 'guideEvade' : 'guideFly') : undefined
+  if (step === visibleGuide) return step
+  visibleGuide = undefined
+  if (step && !guideSteps.has(step)) {
+    guideSteps.add(step)
+    visibleGuide = step
+  }
+  return visibleGuide
+}
 let pausedForGap = false
 const bells = new Bells()
 const workshopSound = (name: WorkshopSound) => bells.ring(name)
@@ -182,6 +210,7 @@ function effects(list: readonly Effect[]) {
     switch (e.type) {
       case 'started':
         motionInput.reset()
+        startGuides()
         records.onStart(e.runId, s.rental)
         break
       case 'attackWarning':
@@ -363,9 +392,9 @@ function modalBody() {
         (binding ? '<p role="status">⌨　' + esc(binding) + ' …</p>' : '')
       )
     case 'dispatch':
-      return dispatch(t, s)
+      return (visibleGuide === 'guideOrder' ? '<p class="first-guide">' + esc(t('guideOrder')) + '</p>' : '') + dispatch(t, s)
     case 'route':
-      return manifest(t, s, draft, townView)
+      return manifest(t, s, draft, townView, visibleGuide === 'guideRoute')
     case 'pause':
       return retiring
         ? '<p>' +
@@ -456,7 +485,7 @@ function paint(force = false) {
   const stamp = statusStamp(),
     homePage = s.phase === 'ready',
     finished = s.phase === 'finished',
-    key = [stamp, lang, kind, choosing, readiness, topStatus].join('/')
+    key = [stamp, currentGuide(), lang, kind, choosing, readiness, topStatus].join('/')
   if (force || signature !== key) {
     signature = key
     const mode = homePage ? 'home' : finished ? 'finished' : 'working'
@@ -482,7 +511,7 @@ function paint(force = false) {
       const activeControl = !panel && surface.contains(document.activeElement)
         ? controlSelector(document.activeElement) : ''
       art.replaceChildren()
-      surface.innerHTML = work(t, s)
+      surface.innerHTML = work(t, s, visibleGuide === 'guideFly' || visibleGuide === 'guideEvade' ? visibleGuide : undefined)
       if (activeControl) surface.querySelector<HTMLElement>(activeControl + ':enabled')?.focus({ preventScroll: true })
       stickVisual()
     }
@@ -508,7 +537,7 @@ function paint(force = false) {
       : 0
     const title =
       panel === 'lang'
-        ? 'language'
+        ? t('languageLabel')
         : t(
             (
               {

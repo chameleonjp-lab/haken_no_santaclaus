@@ -131,7 +131,12 @@
     "frontLeft": "左前",
     "frontRight": "右前",
     "offerLeft": "あと{n}秒",
-    "flightEstimate": "約{n}秒で到着"
+    "flightEstimate": "約{n}秒で到着",
+    "languageLabel": "言語",
+    "guideOrder": "届けたい注文の「受注」を押そう。",
+    "guideEvade": "矢印は敵が来る方向。触れる前に旋回か昇降でよけよう。",
+    "guideFly": "空いた所を押したまま左右で旋回、上下で昇降。矢印キーでも操縦できます。",
+    "guideRoute": "倉庫から光る家まで指で線を引いたら「出発」を押そう。"
   },
   "en": {
     "title": "Santa on Shift",
@@ -265,7 +270,12 @@
     "frontLeft": "Front left",
     "frontRight": "Front right",
     "offerLeft": "{n}s left",
-    "flightEstimate": "~{n}s flight"
+    "flightEstimate": "~{n}s flight",
+    "languageLabel": "Language",
+    "guideOrder": "Choose a gift and press Accept.",
+    "guideEvade": "The arrow shows the enemy’s side. Turn or change height before contact.",
+    "guideFly": "Hold open space and drag to turn or change height. Arrow keys work too.",
+    "guideRoute": "Trace from the depot to each glowing house, then press Depart."
   },
   "es": {
     "title": "Santa de turno",
@@ -399,7 +409,12 @@
     "frontLeft": "Delante a la izquierda",
     "frontRight": "Delante a la derecha",
     "offerLeft": "Quedan {n} s",
-    "flightEstimate": "Vuelo de ~{n} s"
+    "flightEstimate": "Vuelo de ~{n} s",
+    "languageLabel": "Idioma",
+    "guideOrder": "Elige un regalo y pulsa Aceptar.",
+    "guideEvade": "La flecha indica de dónde viene. Gira o cambia de altura.",
+    "guideFly": "Arrastra en un espacio libre o usa las flechas para girar y cambiar de altura.",
+    "guideRoute": "Traza desde el almacén hasta cada casa iluminada y pulsa Salir."
   },
   "pt-BR": {
     "title": "Papai Noel de Plantão",
@@ -533,7 +548,12 @@
     "frontLeft": "Frente à esquerda",
     "frontRight": "Frente à direita",
     "offerLeft": "Restam {n} s",
-    "flightEstimate": "Voo de ~{n} s"
+    "flightEstimate": "Voo de ~{n} s",
+    "languageLabel": "Idioma",
+    "guideOrder": "Escolha um presente e toque em Aceitar.",
+    "guideEvade": "A seta indica de onde vem. Vire ou mude de altura.",
+    "guideFly": "Arraste numa área livre ou use as setas para virar e mudar de altura.",
+    "guideRoute": "Trace do depósito até cada casa iluminada e toque em Partir."
   },
   "zh-Hans": {
     "title": "圣诞老人值夜班",
@@ -667,7 +687,12 @@
     "frontLeft": "左前方",
     "frontRight": "右前方",
     "offerLeft": "剩{n}秒",
-    "flightEstimate": "约{n}秒到达"
+    "flightEstimate": "约{n}秒到达",
+    "languageLabel": "语言",
+    "guideOrder": "选好礼物，点击接单。",
+    "guideEvade": "箭头指示敌人来向。转弯或升降躲开。",
+    "guideFly": "按住空白处拖动，或用方向键转向和升降。",
+    "guideRoute": "从仓库划线到每座发光的房子，然后点击出发。"
   },
   "fr": {
     "title": "Le Père Noël de service",
@@ -801,7 +826,12 @@
     "frontLeft": "Avant gauche",
     "frontRight": "Avant droit",
     "offerLeft": "Encore {n} s",
-    "flightEstimate": "Vol ≈ {n} s"
+    "flightEstimate": "Vol ≈ {n} s",
+    "languageLabel": "Langue",
+    "guideOrder": "Choisissez un cadeau et acceptez la demande.",
+    "guideEvade": "La flèche indique sa provenance. Virez ou changez d’altitude.",
+    "guideFly": "Glissez dans un espace libre ou utilisez les flèches pour virer et changer d’altitude.",
+    "guideRoute": "Tracez un chemin du dépôt à chaque maison éclairée, puis partez."
   },
   "de": {
     "title": "Weihnachtsmann im Einsatz",
@@ -935,7 +965,12 @@
     "frontLeft": "Vorne links",
     "frontRight": "Vorne rechts",
     "offerLeft": "Noch {n} s",
-    "flightEstimate": "Flug ca. {n} s"
+    "flightEstimate": "Flug ca. {n} s",
+    "languageLabel": "Sprache",
+    "guideOrder": "Geschenk wählen und Auftrag annehmen.",
+    "guideEvade": "Der Pfeil zeigt die Herkunft. Drehe ab oder ändere die Höhe.",
+    "guideFly": "Ziehe auf einer freien Stelle oder steuere Richtung und Höhe mit den Pfeiltasten.",
+    "guideRoute": "Ziehe vom Lager zu jedem leuchtenden Haus und starte."
   },
   "ko": {
     "title": "산타의 야간 근무",
@@ -1069,7 +1104,12 @@
     "frontLeft": "왼쪽 앞",
     "frontRight": "오른쪽 앞",
     "offerLeft": "{n}초 남음",
-    "flightEstimate": "약 {n}초 비행"
+    "flightEstimate": "약 {n}초 비행",
+    "languageLabel": "언어",
+    "guideOrder": "선물을 고르고 수락하세요.",
+    "guideEvade": "화살표는 적이 오는 방향입니다. 방향이나 높이를 바꾸세요.",
+    "guideFly": "빈 곳을 눌러 끌거나 방향키로 방향과 높이를 바꾸세요.",
+    "guideRoute": "창고에서 빛나는 집까지 선을 그린 뒤 출발하세요."
   },
   "ru": {
     "title": "Санта на смене",
@@ -1203,7 +1243,12 @@
     "frontLeft": "Спереди слева",
     "frontRight": "Спереди справа",
     "offerLeft": "Ещё {n} с",
-    "flightEstimate": "Полёт ≈ {n} с"
+    "flightEstimate": "Полёт ≈ {n} с",
+    "languageLabel": "Язык",
+    "guideOrder": "Выберите подарок и примите заказ.",
+    "guideEvade": "Стрелка показывает, откуда летит враг. Смените курс или высоту.",
+    "guideFly": "Ведите по свободному месту или используйте стрелки, чтобы менять курс и высоту.",
+    "guideRoute": "Проведите линию от склада к каждому светящемуся дому и вылетайте."
   },
   "it": {
     "title": "Babbo Natale di turno",
@@ -1337,7 +1382,12 @@
     "frontLeft": "Davanti a sinistra",
     "frontRight": "Davanti a destra",
     "offerLeft": "Restano {n} s",
-    "flightEstimate": "Volo di ~{n} s"
+    "flightEstimate": "Volo di ~{n} s",
+    "languageLabel": "Lingua",
+    "guideOrder": "Scegli un regalo e accetta.",
+    "guideEvade": "La freccia indica da dove arriva. Gira o cambia quota.",
+    "guideFly": "Trascina su uno spazio libero o usa le frecce per virare e cambiare quota.",
+    "guideRoute": "Traccia dal deposito a ogni casa illuminata, poi parti."
   },
   "zh-Hant": {
     "title": "聖誕老人值夜班",
@@ -1471,7 +1521,12 @@
     "frontLeft": "左前方",
     "frontRight": "右前方",
     "offerLeft": "剩{n}秒",
-    "flightEstimate": "約{n}秒抵達"
+    "flightEstimate": "約{n}秒抵達",
+    "languageLabel": "語言",
+    "guideOrder": "選好禮物，點選接單。",
+    "guideEvade": "箭頭指示敵人來向。轉彎或升降避開。",
+    "guideFly": "按住空白處拖曳，或用方向鍵轉向和升降。",
+    "guideRoute": "從倉庫畫線到每棟發光的房子，再按出發。"
   },
   "id": {
     "title": "Sinterklas Jaga Malam",
@@ -1605,7 +1660,12 @@
     "frontLeft": "Kiri depan",
     "frontRight": "Kanan depan",
     "offerLeft": "Sisa {n} dtk",
-    "flightEstimate": "Terbang ~{n} dtk"
+    "flightEstimate": "Terbang ~{n} dtk",
+    "languageLabel": "Bahasa",
+    "guideOrder": "Pilih hadiah lalu terima pesanan.",
+    "guideEvade": "Panah menunjukkan asal musuh. Belok atau ubah ketinggian.",
+    "guideFly": "Seret di tempat kosong atau pakai tombol panah untuk berbelok dan naik turun.",
+    "guideRoute": "Tarik garis dari gudang ke setiap rumah bercahaya, lalu berangkat."
   },
   "tr": {
     "title": "Noel Baba Görevde",
@@ -1739,7 +1799,12 @@
     "frontLeft": "Sol ön",
     "frontRight": "Sağ ön",
     "offerLeft": "{n} sn kaldı",
-    "flightEstimate": "Uçuş ~{n} sn"
+    "flightEstimate": "Uçuş ~{n} sn",
+    "languageLabel": "Dil",
+    "guideOrder": "Hediyeyi seç ve siparişi kabul et.",
+    "guideEvade": "Ok düşmanın geldiği yönü gösterir. Dön veya irtifanı değiştir.",
+    "guideFly": "Boş alanda sürükle veya ok tuşlarıyla yön ve yüksekliği değiştir.",
+    "guideRoute": "Depodan ışıklı evlerin her birine çizgi çekip yola çık."
   },
   "vi": {
     "title": "Ông già Noel trực đêm",
@@ -1873,7 +1938,12 @@
     "frontLeft": "Chếch trái",
     "frontRight": "Chếch phải",
     "offerLeft": "Còn {n} giây",
-    "flightEstimate": "Bay ~{n} giây"
+    "flightEstimate": "Bay ~{n} giây",
+    "languageLabel": "Ngôn ngữ",
+    "guideOrder": "Chọn quà rồi nhận đơn.",
+    "guideEvade": "Mũi tên chỉ phía địch tới. Đổi hướng hoặc độ cao.",
+    "guideFly": "Kéo ở chỗ trống hoặc dùng phím mũi tên để đổi hướng và độ cao.",
+    "guideRoute": "Vẽ từ kho tới từng ngôi nhà phát sáng, rồi nhấn khởi hành."
   },
   "th": {
     "title": "ซานต้าเข้ากะ",
@@ -2007,6 +2077,11 @@
     "frontLeft": "เฉียงซ้าย",
     "frontRight": "เฉียงขวา",
     "offerLeft": "เหลือ {n} วิ",
-    "flightEstimate": "บินประมาณ {n} วิ"
+    "flightEstimate": "บินประมาณ {n} วิ",
+    "languageLabel": "ภาษา",
+    "guideOrder": "เลือกของขวัญแล้วรับงาน",
+    "guideEvade": "ลูกศรบอกด้านที่ศัตรูมา ให้เลี้ยวหรือเปลี่ยนความสูง",
+    "guideFly": "ลากในพื้นที่ว่างหรือใช้ปุ่มลูกศรเพื่อเลี้ยวและปรับความสูง",
+    "guideRoute": "ลากเส้นจากคลังไปยังบ้านที่ส่องแสงทุกหลัง แล้วกดออกเดินทาง"
   }
 }

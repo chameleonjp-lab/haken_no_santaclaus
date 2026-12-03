@@ -4,6 +4,7 @@ import { traceStops, act, expect, tap, test } from './fixture'
 test('T21 T23 T24 T28 languages, stored choices, private share and mobile controls', async ({
   game: p,
 }) => {
+  await expect(act(p, 'lang')).toContainText('言語')
   await p.locator('#name').fill('PrivateName')
   const link = new URL(
     (await p.getByTestId('share').getAttribute('href')) ?? '',
@@ -58,6 +59,7 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
   ]) {
     await p.setViewportSize(size)
     await tap(p, 'start')
+    await expect(p.locator('.first-guide')).toHaveCount(size.width === 402 ? 1 : 0)
     await expect(act(p, 'accept')).toHaveCount(3)
     for (const node of [...(await act(p, 'accept').all()), act(p, 'refreshOffers')]) {
       // All three live offers and their controls must already fit before scrolling.

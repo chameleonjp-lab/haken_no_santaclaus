@@ -1100,3 +1100,6 @@ dd {
   .result-details summary, .result-actions, .result-summary { flex-shrink: 0; }
   .result-details .ledger { min-height: 0; max-height: 23dvh; }
 }
+
+.first-guide { border-inline-start: 3px solid #e9ba6e; padding: 4px 8px; }
+.dialog-body > .first-guide { margin: 0 0 5px; background: #fff4dc; color: #3b3526; }

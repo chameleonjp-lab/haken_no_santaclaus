@@ -125,7 +125,7 @@ export function home(t: Tr, name: string, choosing: boolean) {
     .join('')
   return (
     '<nav class="mast">' +
-    btn('lang', '◎　language', 'glass') +
+    btn('lang', '◎　' + esc(t('languageLabel')), 'glass') +
     btn(
       'settings',
       '⚙',
@@ -284,7 +284,7 @@ export function attackWarning(t: Tr, s: RunState, terminal = false) {
     ? btn('close', message + '　↩', 'warning terminal-warning', 'title="' + esc(t('resumeFlight')) + '"')
     : '<aside class="warning" role="status">' + message + '</aside>'
 }
-export function work(t: Tr, s: RunState) {
+export function work(t: Tr, s: RunState, flightHint?: Key) {
   const v = s.vehicle, f = v.flight, w = waitingOrders(s)
   const cargo = Object.values(s.orders).filter(o => o.phase === 'carrying')
   let action = ''
@@ -359,7 +359,7 @@ export function work(t: Tr, s: RunState) {
     (f?.mode === 'delivery'
       ? '<div class="stick" id="stick" role="group" aria-label="' +
         esc(t('evade')) +
-        '"><span>↑</span><i></i><strong>←　 →</strong><span>↓</span></div><small class="drive-help">' + esc(t('driveHint')) + '</small>'
+        '"><span>↑</span><i></i><strong>←　 →</strong><span>↓</span></div><small class="drive-help' + (flightHint ? ' first-guide' : '') + '">' + esc(t(flightHint ?? 'driveHint')) + '</small>'
       : '') +
     '<div class="work-actions">' +
     action +
@@ -414,7 +414,7 @@ function guide(t: Tr) {
   return '<div data-guide><small>' + esc(t('nextPoint')) + '</small><b><i>↑</i> <output></output></b>' +
     '<span>' + esc(t('altitude')) + ' <strong data-altitude></strong></span></div>'
 }
-export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townView: boolean) {
+export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townView: boolean, firstGuide = false) {
   const edit = s.vehicle.phase === 'warehouse' && s.route.stops.length > 0
   const points = edit ? draft : s.route.trace
   const waiting = waitingOrders(s)
@@ -424,7 +424,7 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
       button('confirm','board',t,'primary','',true) + '</div>' : '') +
     '<div class="manifest-details">' +
     (edit && hasOrderSpace(s) ? button('dispatch', 'addOrder', t, 'terminal') : '') +
-    (edit ? '<p class="trace-hint">' + esc(t('traceHint')) + '</p>' : '') +
+    (edit ? '<p class="trace-hint' + (firstGuide ? ' first-guide' : '') + '">' + esc(t(firstGuide ? 'guideRoute' : 'traceHint')) + '</p>' : '') +
     (s.vehicle.flight?.mode === 'delivery' ? guide(t) : '') +
     '<ol class="stops">' + s.route.stops.map(stop =>
       '<li>' + (edit ? btn('traceHouse', esc(stop.houseId), 'house-chip',
