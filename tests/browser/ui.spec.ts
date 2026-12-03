@@ -87,7 +87,8 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
     await expect(p.locator('.result-total')).toContainText('0')
     await expect(p.locator('.award')).toHaveText(messages.th.awardRookie)
     const details = p.locator('.result-details')
-    await expect(details).toHaveAttribute('open', '')
+    await expect(details).not.toHaveAttribute('open', '')
+    await expect(p.locator('[data-lab-ranking]')).toBeVisible()
     const replay = await act(p, 'again').boundingBox()
     expect(replay!.y + replay!.height).toBeLessThanOrEqual(size.height)
     await expect(details.locator('.points-ledger > div')).toHaveCount(5)
@@ -168,6 +169,7 @@ test('短い横画面で内訳を開いても結果のボタン全体が画面�
   await tap(game, 'pause')
   await tap(game, 'retire')
   await tap(game, 'retireNow')
+  await tap(game, 'breakdown')
   await expect(game.locator('.result-details')).toHaveAttribute('open', '')
   for (const action of ['again', 'home']) {
     const box = await act(game, action).boundingBox()

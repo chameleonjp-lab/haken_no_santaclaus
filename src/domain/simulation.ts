@@ -14,7 +14,7 @@ import {
   samplePath,
 } from '../content/town'
 import { ATTACK_END, boardingSeconds, summonSeconds, STRIKE_DELAY, LUNGE_DURATION, RULES_VERSION, SCENARIO_ID, speedBonus, ACCIDENT_PENALTY, THEFT_PENALTY } from './rules'
-import { enemyContact } from './ambush'
+import { enemyContact, nextPursuitSample, pursue } from './ambush'
 import { roofEntry, sweepContacts } from './geometry'
 import { distance, fly, heading, passedWaypoint, safeWaypoints, snappedTrace } from './manual-flight'
 import type {
@@ -341,11 +341,9 @@ function attacks(s: RunState, e: Effect[], contact?: Attack) {
       a.phase = 'lunge'
   }
   if (s.attacks.eligibleSec < warningDelay(s) - EPS || !canScheduleAttack(s)) return
-  const candidates = carried(s).sort(
-    (a, b) => a.pickedUpAt! - b.pickedUpAt! || a.n - b.n,
-  )
-  const target = candidates[0]
-  if (!target) return
+  const lastOrderId = s.route.stops.at(-1)?.orderIds.at(-1)
+  const target = lastOrderId && s.orders[lastOrderId]
+  if (!target || target.phase !== 'carrying') return
   const n = s.attacks.nextIndex++
   const attack = {
     attackId: s.runId + ':attack:' + n,
@@ -516,7 +514,7 @@ function move(s: RunState, f: Flight, to: number, effects: Effect[]) {
   if (attack) {
     const boundary = attack.phase === 'telegraph' ? attack.strikeAt - LUNGE_DURATION
       : attack.phase === 'lunge' ? attack.strikeAt : attack.endsAt
-    end = Math.min(end, boundary)
+    end = Math.min(end, boundary, nextPursuitSample(attack))
   }
   if (charging && s.attacks.eligibleSec < warningDelay(s) - EPS)
     end = Math.min(end, from + warningDelay(s) - s.attacks.eligibleSec)
@@ -549,11 +547,13 @@ function move(s: RunState, f: Flight, to: number, effects: Effect[]) {
     } else s.collision.clearSince = null
   }
   if (house && roofAt <= s.now + EPS) deliver(s, house.id, effects)
+  if (attack && s.attacks.current === attack && nextPursuitSample(attack) <= s.now + EPS)
+    pursue(attack, s.now, projected(s, attack.strikeAt - s.now))
   guide(s, f)
   attacks(s, effects, enemyAt <= s.now + EPS ? attack ?? undefined : undefined)
 }
 
-export function advanceTo(state: RunState, toSec: number): Transition {
+export function advanceTo(state: RunState, toSec: number, stopOnWarning = false): Transition {
   const effects: Effect[] = []
   if (!validTime(toSec) || state.phase !== 'active') return { state, effects }
   while (toSec - state.now > 1e-10) {
@@ -571,6 +571,7 @@ export function advanceTo(state: RunState, toSec: number): Transition {
     }
     vehicleEvent(state)
     refill(state)
+    if (stopOnWarning && effects.at(-1)?.type === 'attackWarning') break
   }
   return { state, effects }
 }

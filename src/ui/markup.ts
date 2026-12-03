@@ -94,7 +94,7 @@ export function homeArt(t: Tr) {
       ? '派遣の<br><strong>サンタクロース</strong>'
       : esc(t('title'))
   return (
-    '<div class="hero-copy"><div class="dateline"><span>✦</span> 12 / 24 <i></i> 21:00 — 24:00</div><h1>' +
+    '<div class="hero-copy"><h1>' +
     title +
     '</h1><p>' +
     esc(t('subtitle')) +
@@ -142,7 +142,7 @@ export function home(t: Tr, name: string, choosing: boolean) {
     '" placeholder="' +
     esc(t('namePlaceholder')) +
     '"></label></div>' +
-    (choosing ? '<div class="rentals">' + rent + '</div>' + button('start', 'loading', t, 'primary start', '', true) : button('chooseRental', 'rental', t, 'primary start')) +
+    (choosing ? '<div class="rentals">' + rent + '</div>' + button('start', 'loading', t, 'primary start', '', true) : button('chooseRental', 'beginShift', t, 'primary start')) +
     '<p role="alert" hidden>' + esc(t('loadError')) + '</p>' +
     '<div class="aux">' +
     share(t) +
@@ -160,7 +160,7 @@ export function updateHomeRental(root: HTMLElement, t: Tr, kind: ReindeerType, r
   }
   const start = root.querySelector<HTMLButtonElement>('.start')!
   start.dataset.act = ready === 'error' ? 'retry' : choosing ? 'start' : 'chooseRental'
-  start.textContent = t(ready === 'error' ? 'retry' : !choosing ? 'rental' : ready === 'ready' ? 'start' : 'loading')
+  start.textContent = t(ready === 'error' ? 'retry' : !choosing ? 'beginShift' : ready === 'ready' ? 'start' : 'loading')
   start.disabled = choosing && ready === 'loading'
   root.querySelector<HTMLElement>('[role="alert"]')!.hidden = ready !== 'error'
 }
@@ -204,7 +204,10 @@ export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
     '<section class="paper result" aria-label="' + esc(t('results')) + '"><div class="result-summary"><h1 class="award">' +
     esc(awardName(lang, t, r.finalScore)) +
     '</h1><div class="result-total"><span data-score-count>' + r.finalScore + '</span>' + ' <small>' + esc(t('score')) +
-    '</small></div>' + (remaining === null ? '' : '<small>' + esc(t('nextAward').replace('{n}', String(remaining))) + '</small>') + '</div><details class="result-details" open><summary data-act="breakdown">' + esc(t('receipt')) +
+    '</small></div>' + (remaining === null ? '' : '<small>' + esc(t('nextAward').replace('{n}', String(remaining))) + '</small>') + '</div><div class="result-actions">' +
+    button('again', 'again', t, 'primary') + button('home', 'home', t) + share(t, r) +
+    '<a class="btn" data-lab-ranking href="https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?game=haken_no_santaclaus&amp;lang=' + esc(lang) + '" target="_blank" rel="noopener noreferrer">' + esc(t('ranking')) +
+    '</a></div><details class="result-details"><summary data-act="breakdown">' + esc(t('receipt')) +
     '</summary><div class="ledger"><p class="shift-recap">' + esc(recap) + '</p><p>' + esc(t(r.rental.reindeerType)) + ' · ' +
     esc(t('quota')) + ' ' + r.delivered + ' / 8</p>' +
     '<dl class="points-ledger">' +
@@ -213,8 +216,7 @@ export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
     row('accident', r.accidents.length + ' (−' + r.accidentPenalty + ')') +
     row('stolen', r.thefts.length + ' (−' + r.theftPenalty + ')') +
     row('shortfall', r.quotaShortfall + ' (−' + r.quotaPenalty + ')') +
-    '</dl><div class="actions">' + share(t, r) +
-    button('rank', 'allRanks', t) + '</div><h2>' +
+    '</dl><h2>' +
     esc(t('ranking')) +
     '</h2>' +
     '<div class="result-ranks">' + ranks + '</div>' +
@@ -249,8 +251,7 @@ export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
           '　−' + x.penalty + '</li>',
       )
       .join('') +
-    '</ol><aside id="save-state"></aside></div></details><div class="result-actions">' +
-    button('again', 'again', t, 'primary') + button('home', 'home', t) + '</div></section>'
+    '</ol></div></details><aside id="save-state"></aside></section>'
   )
 }
 const waitingOrders = (s: RunState) => Object.values(s.orders).filter(o => o.phase === 'awaitingPickup')
@@ -339,7 +340,7 @@ export function work(t: Tr, s: RunState, flightHint?: Key) {
     attackWarning(t, s) +
     '<div class="work-bottom">' +
     (f?.mode === 'delivery' ? '<aside class="flight-nav">' + routeMap(s, s.route.trace, false, true) +
-      guide(t) + '</aside>' : '') +
+      guide(t, s) + '</aside>' : '') +
     '<div class="cargo"><span>' +
     esc(
       t(
@@ -424,8 +425,9 @@ export function updateTimes(t: Tr, s: RunState) {
           t('seconds')),
     )
 }
-function guide(t: Tr) {
-  return '<div data-guide><small>' + esc(t('nextPoint')) + '</small><b><i>↑</i> <output></output></b>' +
+function guide(t: Tr, s: RunState) {
+  return '<div data-guide><b class="destination"><i data-house-bearing>↑</i> ' + esc(t('house')) + ' ' +
+    esc(s.vehicle.flight?.leg.targetHouseId) + '</b><small>'  + esc(t('nextPoint')) + '</small><b><i data-route-bearing>↑</i> <output></output></b>' +
     '<span>' + esc(t('altitude')) + ' <strong data-altitude></strong></span></div>'
 }
 export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townView: boolean, firstGuide = false) {
@@ -439,7 +441,7 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
     '<div class="manifest-details">' +
     (edit && hasOrderSpace(s) ? button('dispatch', 'addOrder', t, 'terminal') : '') +
     (edit ? '<p class="trace-hint' + (firstGuide ? ' first-guide' : '') + '">' + esc(t(firstGuide ? 'guideRoute' : 'traceHint')) + '</p>' : '') +
-    (s.vehicle.flight?.mode === 'delivery' ? guide(t) : '') +
+    (s.vehicle.flight?.mode === 'delivery' ? guide(t, s) : '') +
     '<ol class="stops">' + s.route.stops.map(stop =>
       '<li>' + (edit ? btn('traceHouse', esc(stop.houseId), 'house-chip',
         'data-house="' + esc(stop.houseId) + '"') : '<b>' + esc(stop.houseId) + '</b>') +

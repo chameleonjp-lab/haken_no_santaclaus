@@ -1,5 +1,5 @@
 import { deliveryView, frameEnemyEntry } from './flight-framing'
-import { approachAxis, enemyHand } from '../domain/ambush'
+import { enemyFacing, enemyHand } from '../domain/ambush'
 import { BLOCKS } from '../content/town'
 import { ATTACK_SPEED, summonSeconds } from '../domain/rules'
 import * as T from 'three'
@@ -329,6 +329,8 @@ function housePlate() {
       transparent: true,
     }),
   )
+  sprite.material.depthTest = false
+  sprite.renderOrder = 2
   sprite.scale.set(4, 2, 1)
   return {
     sprite,
@@ -386,7 +388,6 @@ export class NightScene {
   private right = V()
   private eye = V()
   private aim = V()
-  private foeDirection = V()
   private takeoffDirection = V()
   private lastHome: boolean | undefined
   private keyLight = new T.PointLight(0xffdbad, 68, 16, 2)
@@ -1223,8 +1224,6 @@ export class NightScene {
     foe.motion.setDanger(!stolen && s.parcels[a.targetParcelId]?.phase === 'carried')
     foe.motion.pose(age, stolen)
     foe.gift.visible = stolen
-    const axis = approachAxis(a)
-    const dir = this.foeDirection.set(axis.x, axis.y, axis.z)
     const hand = enemyHand(a, s.now)
     const goal = this.aim.set(hand.x, hand.y, hand.z)
     const elapsed = s.now - a.warnedAt
@@ -1236,7 +1235,7 @@ export class NightScene {
     goal.addScaledVector(foe.entryOffset, 1 - ramp(.25, .8, elapsed))
     const slot = this.cargo.origin(a.targetParcelId)
     if (stolen && slot !== undefined) this.cast.showMovingBox(slot, foe.gift)
-    foe.root.rotation.set(0, Math.atan2(-dir.x, -dir.z), 0)
+    foe.root.rotation.set(0, enemyFacing(a, s.now), 0)
     // Place the actual animated hand on the same path that the simulation sweeps.
     foe.root.position.set(0, 0, 0)
     foe.motion.socket.getWorldPosition(this.socketOffset)

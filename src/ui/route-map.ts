@@ -80,29 +80,34 @@ export function updateFlightMap(s: RunState) {
   const f = s.vehicle.flight
   if (!f) return
   const pos = s.vehicle.position, forward = s.vehicle.forward
-  const next = f.mode === 'delivery' ? s.route.trace[f.waypointIndex] ??
-    HOUSE_BY_ID.get(s.route.stops[0]?.houseId) : undefined
+  const house = f.leg.targetHouseId ? HOUSE_BY_ID.get(f.leg.targetHouseId) : undefined
+  const next = house && (s.route.trace[f.waypointIndex] ?? house)
   for (const map of document.querySelectorAll<SVGSVGElement>('.route-map')) {
     map.querySelector('.map-pilot')!.setAttribute('transform',
       `translate(${pos.x} ${pos.z}) rotate(${Math.atan2(forward.x,-forward.z)*180/Math.PI})`)
     const guide = map.querySelector<SVGLineElement>('.guide-line')
     if (next && guide) {
-      if (map.classList.contains('mini')) {
-        const span = Math.min(2*TOWN_LIMIT, Math.max(100, distance(pos, next)*1.35))
-        const origin = (a: number, b: number) =>
-          Math.max(-TOWN_LIMIT, Math.min(TOWN_LIMIT-span, (a+b-span)/2))
-        map.setAttribute('viewBox', [origin(pos.x,next.x), origin(pos.z,next.z), span, span].join(' '))
+      if (house && map.classList.contains('mini')) {
+        const xs = [pos.x, next.x, house.x], zs = [pos.z, next.z, house.z]
+        const width = (axis: number[]) => Math.max(...axis) - Math.min(...axis) + 32
+        const span = Math.min(2*TOWN_LIMIT, Math.max(100, width(xs), width(zs)))
+        const origin = (axis: number[]) => Math.max(-TOWN_LIMIT, Math.min(TOWN_LIMIT-span,
+          (Math.min(...axis) + Math.max(...axis) - span) / 2))
+        map.setAttribute('viewBox', [origin(xs), origin(zs), span, span].join(' '))
       }
       guide.setAttribute('x1',String(pos.x)); guide.setAttribute('y1',String(pos.z))
       guide.setAttribute('x2',String(next.x)); guide.setAttribute('y2',String(next.z))
     }
   }
-  if (!next) return
-  const dx = next.x-pos.x, dz = next.z-pos.z
-  const angle = Math.atan2(dx*(-forward.z)+dz*forward.x, dx*forward.x+dz*forward.z)
+  if (!next || !house) return
+  const bearing = (point: RoutePoint) => {
+    const dx = point.x-pos.x, dz = point.z-pos.z
+    return 'rotate(' + Math.atan2(dx*(-forward.z)+dz*forward.x, dx*forward.x+dz*forward.z) + 'rad)'
+  }
   for (const readout of document.querySelectorAll<HTMLElement>('[data-guide]')) {
-    readout.querySelector<HTMLElement>('i')!.style.transform = `rotate(${angle}rad)`
-    readout.querySelector('output')!.textContent = Math.round(Math.hypot(dx,dz)) + ' m'
+    readout.querySelector<HTMLElement>('[data-house-bearing]')!.style.transform = bearing(house)
+    readout.querySelector<HTMLElement>('[data-route-bearing]')!.style.transform = bearing(next)
+    readout.querySelector('output')!.textContent = Math.round(distance(pos, next)) + ' m'
     readout.querySelector('[data-altitude]')!.textContent = pos.y.toFixed(1) + ' m'
   }
 }

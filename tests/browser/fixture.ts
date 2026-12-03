@@ -10,15 +10,17 @@ export async function openGame(page: Page) {
   await expect(act(page, 'start')).toBeEnabled({ timeout: 20000 })
 }
 
-export const test = base.extend<{ appPage: Page; game: Page }>({
+export const test = base.extend<{ appPage: Page; game: Page; introduced: boolean }>({
+  introduced: [true, { option: true }],
   // Some tests install observers before the game starts. All tests use a fresh
   // context and load the same production build from its public subdirectory.
-  appPage: async ({ page, baseURL }, use) => {
+  appPage: async ({ page, baseURL, introduced }, use) => {
     const origin = new URL(baseURL!).origin
     await page.context().route(
       (url) => /^https?:$/.test(url.protocol) && url.origin !== origin,
       (route) => route.abort(),
     )
+    if (introduced) await page.addInitScript(() => localStorage.setItem('haken-no-santaclaus:krampus-introduction', '1'))
     await page.clock.install({ time: new Date('2026-12-01T10:00:00Z') })
     await page.clock.pauseAt(new Date('2026-12-01T10:00:01Z'))
     await use(page)

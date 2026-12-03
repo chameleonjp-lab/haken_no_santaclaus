@@ -115,6 +115,10 @@ let deliveryNotice = ''
 let deliveryNoticeAt = 0
 let deliveryNoticeUntil = 0
 let claimedUntil = 0
+const krampusSeenKey = 'haken-no-santaclaus:krampus-introduction'
+let krampusSeen = false
+try { krampusSeen = localStorage.getItem(krampusSeenKey) === '1' } catch { /* Session only. */ }
+let drawIntroduction = false
 let firstShift = false
 let startedHere = false
 const guideSteps = new Set<Key>()
@@ -211,7 +215,12 @@ function effects(list: readonly Effect[]) {
   const event = emphasis.find(type => list.some(e => e.type === type))
   const sounded = new Set<Effect['type']>()
   for (const e of list) {
-    if (!sounded.has(e.type)) bells.ring(e.type)
+    if (!sounded.has(e.type)) {
+      if (e.type === 'finished') {
+        const best = records.getBest()
+        bells.ring(!best || e.result.finalScore > best.finalScore ? 'personalBest' : 'finished')
+      } else bells.ring(e.type)
+    }
     sounded.add(e.type)
     switch (e.type) {
       case 'started':
@@ -221,6 +230,13 @@ function effects(list: readonly Effect[]) {
         break
       case 'attackWarning':
         motionInput.warning = e.attack
+        if (!krampusSeen && s.phase === 'active') {
+          clearInput()
+          resumePanel = ''
+          command({ type: 'pause' })
+          panel = 'krampus'
+          drawIntroduction = true
+        }
         break
       case 'delivered': {
         const heading = Math.atan2(e.vehiclePose.forward.x, e.vehiclePose.forward.z)
@@ -398,6 +414,8 @@ function modalBody() {
           .join('') +
         '</div>'
       )
+    case 'krampus':
+      return '<p class="krampus-copy">' + esc(t('krampusIntro')) + '</p>' + button('resume', 'resume', t, 'primary')
     case 'help':
       return '<p class="how">' + esc(t('how')) + '</p><p>' + esc(t('dodgeTip')) + '</p>'
     case 'settings':
@@ -560,6 +578,7 @@ function paint(force = false) {
                 route: 'route',
                 dispatch: 'orders',
                 pause: 'paused',
+                krampus: 'krampusTitle',
                 rank: 'ranking',
               } as Record<string, Key>
             )[panel] ?? 'close',
@@ -569,7 +588,7 @@ function paint(force = false) {
         esc(title) +
         '</h2>' +
         (panel === 'dispatch' ? button('refreshOffers', 'refreshOffers', t, 'refresh-orders') : '') +
-        (panel === 'pause' ? '' : close(t)) +
+        (panel === 'pause' || panel === 'krampus' ? '' : close(t)) +
         '</header>' + ((panel === 'dispatch' || panel === 'route') ? attackWarning(t, s, true) : '') +
         '<div class="dialog-body">' +
         modalBody() +
@@ -595,7 +614,7 @@ function paint(force = false) {
     }
     renderedPanel = panel
   }
-  if (s.phase === 'active') {
+  if (s.phase === 'active' || panel === 'krampus') {
     updateTimes(t, s)
     const banner = surface.querySelector<HTMLElement>('[data-delivery-notice]')
     if (banner) {
@@ -637,7 +656,7 @@ function advanceClock(wall: number) {
   const expired = panel === 'dispatch' && hasOrderSpace(s) && s.offers.some((o) => o && o.expiresAt <= s.now + dt)
   const wasReturning = s.vehicle.phase === 'landing' || s.vehicle.flight?.mode === 'safeReturn'
   const lastOffer = s.nextOrderIndex
-  effects(advanceTo(s, s.now + dt).effects)
+  effects(advanceTo(s, s.now + dt, !krampusSeen).effects)
   if (wasReturning) openOrdersOnArrival()
   if (s.phase === 'active' && panel === 'dispatch' && lastOffer !== s.nextOrderIndex) bells.ring('refresh', .4)
   if (expired && hasOrderSpace(s)) claimedUntil = wall + 2500
@@ -684,7 +703,7 @@ function frame(wall: number) {
     toast.classList.remove('visible')
   const home = s.phase === 'ready',
     ceremony = s.phase === 'finished' || (home && !choosing),
-    show = home || ceremony || s.phase === 'active'
+    show = home || ceremony || s.phase === 'active' || drawIntroduction
   motionInput.homeTime = homeClock.sample(wall, (home || ceremony) && !document.hidden)
   if (!scene && previewScene?.cast.humans && home && !document.hidden && wall - lastTiming > 42) {
     previewScene.portrait(false, motionInput.homeTime, kind)
@@ -711,6 +730,7 @@ function frame(wall: number) {
     )
     if (toast.classList.contains('visible') && (toast.dataset.event === 'stolen' || toast.dataset.event === 'accident'))
       toast.style.setProperty('--deer-height', scene.deerScreenHeight())
+    drawIntroduction = false
     lastTiming = wall
   }
   paint()
@@ -871,6 +891,10 @@ function act(el: HTMLElement) {
       if (readiness !== 'ready') {
         void loadScene()
         break
+      }
+      if (panel === 'krampus') {
+        krampusSeen = true
+        try { localStorage.setItem(krampusSeenKey, '1') } catch { /* Session only. */ }
       }
       command({ type: 'resume' })
       lastClock = lastFrame = performance.now()
@@ -1076,6 +1100,7 @@ document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')
   if (!b) {
     if ((e.target as Element).closest('a.share')) bells.button('share')
+    if ((e.target as Element).closest('a[data-lab-ranking]')) bells.button('rank')
     return
   }
   e.preventDefault()
@@ -1134,7 +1159,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (panel && e.code === 'Escape') {
     e.preventDefault()
-    if (panel !== 'pause') {
+    if (panel !== 'pause' && panel !== 'krampus') {
       bells.button('close')
       setPanel('')
     }
@@ -1173,8 +1198,20 @@ document.addEventListener('keyup', (e) => {
   if (keys.delete(e.code)) evade()
 })
 document.addEventListener('contextmenu', (e) => {
-  if ((e.target as HTMLElement).closest('.working,.rentals')) e.preventDefault()
+  if (!(e.target as Element).closest('input,textarea')) e.preventDefault()
 })
+for (const event of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'dragstart']) {
+  document.addEventListener(event, e => {
+    if (!(e.target as Element).closest?.('input,textarea')) e.preventDefault()
+  }, { passive: false })
+}
+document.addEventListener('touchstart', e => {
+  const x = e.touches[0]?.clientX
+  const control = (e.target as Element).closest?.('button,a,input,textarea,summary,label')
+  if (e.touches.length > 1 || (!control && x !== undefined && (x < 18 || x > innerWidth - 18))) {
+    if (e.cancelable) e.preventDefault()
+  }
+}, { passive: false })
 document.addEventListener('visibilitychange', () => {
   bells.setVisible(!document.hidden)
   if (document.hidden) homeClock.sample(performance.now(), false)

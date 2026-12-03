@@ -1127,3 +1127,12 @@ dd {
   transform: translate(-50%, -50%);
   border-left: 6px solid #a83d32;
 }
+
+html, body { overscroll-behavior: none; touch-action: pan-y; }
+body { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+.working, .working #stage { touch-action: none; }
+.krampus-copy { white-space: pre-line; margin-bottom: 1em; }
+.dialog[data-panel="krampus"] { align-self: end; }
+.destination { color: #ffe5a0; }
+.result-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 6px; }

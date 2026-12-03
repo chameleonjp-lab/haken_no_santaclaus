@@ -3,14 +3,14 @@ import { act, expect, openGame, tap, test, traceStops } from './fixture'
 
 declare global {
   interface Window {
-    soundLog: { song: number; offset: number; starts: number; stops: number; tones: number }
+    soundLog: { song: number; offset: number; starts: number; stops: number; tones: number; fanfares: number }
   }
 }
 
 async function observeAudio(page: Page) {
   // Observe real sources going to the audio graph, without a game-only test API.
   await page.addInitScript(() => {
-    const log = { song: 0, offset: 0, starts: 0, stops: 0, tones: 0 }
+    const log = { song: 0, offset: 0, starts: 0, stops: 0, tones: 0, fanfares: 0 }
     Object.assign(window, { soundLog: log })
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
@@ -26,6 +26,11 @@ async function observeAudio(page: Page) {
       if (this.loop) log.stops++
       return stop.apply(this, args)
     }
+    const schedule = AudioParam.prototype.setValueAtTime
+    AudioParam.prototype.setValueAtTime = function (value, time) {
+      if (value === 2093) log.fanfares++
+      return schedule.call(this, value, time)
+    }
     const tone = OscillatorNode.prototype.start
     OscillatorNode.prototype.start = function (...args) {
       log.tones++
@@ -34,7 +39,7 @@ async function observeAudio(page: Page) {
   })
 }
 
-test('4場面で別の曲をループし、停止・消音・再開とボタン音を反映する', async ({ appPage: page }) => {
+test('勤務中は指定の曲を続けて流し、停止・消音・再開とボタン音を反映する', async ({ appPage: page }) => {
   await observeAudio(page)
   const state = () => page.evaluate(() => window.soundLog)
   const song = (seconds: number) => expect.poll(async () => (await state()).song).toBe(seconds)
@@ -52,7 +57,7 @@ test('4場面で別の曲をループし、停止・消音・再開とボタン�
   await tap(page, 'close')
   expect((await state()).tones).toBeGreaterThan(before.tones)
   await tap(page, 'start')
-  await song(34)
+  await song(85)
   const preparation = await state()
   await tap(page, 'accept')
   await tap(page, 'loadOrders')
@@ -62,7 +67,8 @@ test('4場面で別の曲をループし、停止・消音・再開とボタン�
   await tap(page, 'confirm')
   await page.clock.fastForward(3100)
   for (let i = 0; i < 6; i++) await page.clock.fastForward(200)
-  await song(27)
+  await song(85)
+  expect((await state()).starts).toBe(preparation.starts)
   const flightAudio = await state()
   await page.keyboard.down('ArrowRight')
   await page.clock.fastForward(50)
@@ -131,4 +137,23 @@ test('消音中に遅れて届いた曲は再生せず、音を戻すと一度�
   await sound.check()
   await expect.poll(() => page.evaluate(() => window.soundLog.starts)).toBe(1)
   expect(requested).toBe(1)
+})
+
+test('初記録にファンファーレを鳴らし、内訳の開閉と同点の再戦では繰り返さない', async ({ appPage: page }) => {
+  await observeAudio(page)
+  await openGame(page)
+  for (let run = 0; run < 2; run++) {
+    await tap(page, 'start')
+    await tap(page, 'close')
+    await tap(page, 'pause')
+    await tap(page, 'retire')
+    await tap(page, 'retireNow')
+    const actions = page.locator('.result-actions')
+    await expect(actions.locator('button,a')).toHaveCount(4)
+    await expect(page.locator('.result-details')).not.toHaveAttribute('open', '')
+    await tap(page, 'breakdown')
+    await expect(page.locator('.ledger')).toBeVisible()
+    expect(await page.evaluate(() => window.soundLog.fanfares)).toBe(1)
+    await tap(page, 'again')
+  }
 })

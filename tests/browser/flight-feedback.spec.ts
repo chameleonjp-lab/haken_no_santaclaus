@@ -77,3 +77,38 @@ for (const event of ['stolen', 'accident'] as const) {
     }
   })
 }
+
+test.describe('最初のクランプス', () => {
+  test.use({ introduced: false })
+  test('敵が現れた瞬間で時計を止め、再開後と再読込後は同じ案内を繰り返さない', async ({ game }) => {
+    for (const first of [true, false]) {
+      await tap(game, 'start')
+      await act(game, 'accept').nth(2).tap({ force: true })
+      await tap(game, 'loadOrders')
+      await traceStops(game)
+      await tap(game, 'confirm')
+      await game.clock.fastForward(3800)
+      for (let i = 0; i < 23; i++) await game.clock.fastForward(200)
+      const intro = game.locator('[data-panel=krampus]')
+      if (!first) {
+        await expect(intro).toBeHidden()
+        await expect(game.locator('.warning')).toBeVisible()
+        break
+      }
+      await expect(intro).toContainText('クランプスに気をつけて！')
+      await expect(intro).toContainText('接触するとプレゼントを盗まれるので避けながら配達しましょう。')
+      const clock = game.locator('[data-clock]')
+      const frozen = await clock.innerText()
+      await game.keyboard.press('Escape')
+      await game.clock.fastForward(40000)
+      await expect(intro).toBeVisible()
+      await expect(clock).toHaveText(frozen)
+      await tap(game, 'resume')
+      await game.clock.fastForward(100)
+      await expect(intro).toBeHidden()
+      await expect(game.locator('.warning')).toBeVisible()
+      await expect(game.locator('[data-guide] .destination')).toContainText(/[A-H][0-9]{2}/)
+      await openGame(game)
+    }
+  })
+})

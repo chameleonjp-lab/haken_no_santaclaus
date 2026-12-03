@@ -367,7 +367,7 @@ test('Bounds keep the sleigh in town and the stick can turn it back into play', 
   near(s.vehicle.position.y, 9.5)
 })
 
-test('T33 T34 fixed frontal threats lock the oldest package and attempt theft once; turning or altitude avoids them', () => {
+test('T33 T34 approaching threats lock the last scheduled package and attempt theft once; turning or altitude avoids them', () => {
   for (const action of ['none', 'right', 'left', 'up', 'down'] as const) {
     const s = run('large')
     const younger = accept(s, 2), older = accept(s, 1)
@@ -377,7 +377,7 @@ test('T33 T34 fixed frontal threats lock the oldest package and attempt theft on
     depart(s)
     advanceTo(s, s.now + 4)
     const a = s.attacks.current!
-    assert.equal(a.targetOrderId, older) // same pickup time, smaller n wins
+    assert.equal(a.targetOrderId, older) // last stop on this route
     assert.equal(a.direction, 'front')
     assert.deepEqual(a.fromForward, s.vehicle.forward)
     near(a.impact.x, s.vehicle.position.x + 2.2 * s.rental.forwardSpeed * a.fromForward.x)
@@ -555,27 +555,26 @@ test('T33 T34 the empty notice counts just this sortie and never redirects an at
   pack(s, first)
   advanceTo(s, s.now + 0.1)
   pack(s, second)
-  // The warning locks the oldest parcel. Fly away, then re-enter its roof just before the strike.
+  // Deliver the first stop during the attack; the last stop remains the target.
   const firstHouse = HOUSE_BY_ID.get(s.orders[first].houseId)!
   const secondHouse = HOUSE_BY_ID.get(s.orders[second].houseId)!
   plot(s, [DEPOT, { x: 160, z: DEPOT.z }, roof(firstHouse.id), roof(secondHouse.id)])
   depart(s)
   advanceTo(s, s.now + 4)
   const attack = s.attacks.current!
-  assert.equal(attack.targetOrderId, first)
+  assert.equal(attack.targetOrderId, second)
   control(s, 0, 1)
   advanceTo(s, attack.strikeAt - 0.01)
   s.vehicle.position = { x: firstHouse.x, y: 12, z: firstHouse.z }
   advanceTo(s, attack.strikeAt - 0.005)
   assert.equal(s.orders[first].phase, 'delivered')
   s.vehicle.position = attack.impact
-  assert.equal(nextThreat(s), null)
-  advanceTo(s, attack.strikeAt)
-  assert.equal(s.orders[first].phase, 'delivered')
-  assert.equal(s.orders[second].phase, 'carrying')
-  assert.equal(s.thefts.length, 1)
+  assert.equal(nextThreat(s)?.targetOrderId, second)
   s.vehicle.position = { x: secondHouse.x, y: 12, z: secondHouse.z }
-  const events = advanceTo(s, s.now + 0.1).effects
+  const events = advanceTo(s, attack.strikeAt).effects
+  assert.equal(s.orders[first].phase, 'delivered')
+  assert.equal(s.orders[second].phase, 'delivered')
+  assert.equal(s.thefts.length, 1)
   assert.ok(events.some(e => e.type === 'cargoEmpty' && e.deliveredAll && e.stolenCount === 0))
 })
 
@@ -588,15 +587,15 @@ test('Straight flight can lose successive parcels, with a quiet interval between
   depart(s)
   advanceTo(s, s.now + 4)
   const first = nextThreat(s)!
-  assert.equal(first.targetOrderId, firstOrder)
+  assert.equal(first.targetOrderId, nextOrder)
   advanceTo(s, first.endsAt)
-  assert.deepEqual(s.thefts.map(hit => hit.orderId), [firstOrder])
+  assert.deepEqual(s.thefts.map(hit => hit.orderId), [nextOrder])
   assert.equal(nextThreat(s), null)
   advanceTo(s, first.warnedAt + (first.endsAt - first.warnedAt + 4) / 2)
   const next = nextThreat(s)!
-  assert.equal(next.targetOrderId, nextOrder)
+  assert.equal(next.targetOrderId, firstOrder)
   advanceTo(s, next.strikeAt)
-  assert.deepEqual(s.thefts.map(hit => hit.orderId), [firstOrder, nextOrder])
+  assert.deepEqual(s.thefts.map(hit => hit.orderId), [nextOrder, firstOrder])
   assert.equal(s.vehicle.flight!.mode, 'safeReturn')
   assert.equal(nextThreat(s), null)
 })
@@ -641,4 +640,31 @@ test('通過中も接触の可能性がある間は警告を保ち、安全に�
     assert.equal(pass.effects.filter(e => e.type === 'dodged').length, Number(!intercept))
     assert.equal(nextThreat(s), null)
   }
+})
+
+test('旋回に合わせて敵が接近方向を変え、最後の突進中の回避を追い直さない', () => {
+  const s = straight('medium', 2)
+  advanceTo(s, s.now + 4)
+  const foe = nextThreat(s)!
+  control(s, .5, .3)
+  advanceTo(s, foe.warnedAt + 1.5)
+  const correction = foe.pursuit!
+  assert.ok(Math.hypot(correction.to.x, correction.to.z) > 5)
+  assert.ok(correction.to.y > 0)
+  control(s, -1, 0)
+  advanceTo(s, foe.strikeAt)
+  assert.deepEqual(foe.pursuit, correction)
+})
+
+test('受注と逆の順でルートを確定しても最後の家から盗み、次の家は案内し続ける', () => {
+  const s = run('large')
+  const ids = [accept(s, 0), accept(s, 1), accept(s, 2)]
+  for (const id of ids) pack(s, id)
+  const [last, middle, first] = ids.map(id => roof(s.orders[id].houseId))
+  plot(s, [DEPOT, { x: 210, z: 190 }, first, middle, last])
+  depart(s)
+  advanceTo(s, s.now + 7)
+  assert.deepEqual(s.thefts.map(hit => hit.orderId), [ids[0]])
+  assert.equal(s.vehicle.flight!.leg.targetHouseId, first.houseId)
+  assert.deepEqual(s.route.stops.map(stop => stop.houseId), [first.houseId, middle.houseId])
 })

@@ -1,7 +1,7 @@
 {
   "ja": {
     "title": "派遣のサンタクロース",
-    "subtitle": "クリスマスの願いを包んで、そりで届けよう。",
+    "subtitle": "人手不足のサンタクロースを手伝おう",
     "rental": "トナカイを借りる",
     "start": "勤務開始",
     "name": "名前（任意）",
@@ -28,7 +28,7 @@
     "pending": "送信中",
     "unsaved": "記録は未保存です",
     "offline": "オフライン",
-    "share": "Xで共有",
+    "share": "Xにシェア",
     "again": "もう一度遊ぶ",
     "retire": "勤務を途中終了",
     "retireConfirm": "勤務を途中で終了しますか？",
@@ -143,11 +143,14 @@
     "shiftRecap": "配達{n}件。速さ加点で{bonus}点を獲得しました。",
     "enemyPassing": "通過中",
     "chooseRoute": "ルート選択",
-    "acceptedOrders": "受注済み"
+    "acceptedOrders": "受注済み",
+    "beginShift": "派遣サンタの業務開始",
+    "krampusTitle": "クランプスに気をつけて！",
+    "krampusIntro": "配達中のプレゼントを盗もうと襲ってきます。\n接触するとプレゼントを盗まれるので避けながら配達しましょう。"
   },
   "en": {
     "title": "Santa on Shift",
-    "subtitle": "Wrap Christmas wishes and deliver them by sleigh.",
+    "subtitle": "Santa is short of helpers. Give him a hand!",
     "rental": "Rent a reindeer",
     "start": "Start shift",
     "name": "Name (optional)",
@@ -289,11 +292,14 @@
     "shiftRecap": "You delivered {n} and earned {bonus} speed points.",
     "enemyPassing": "Passing",
     "chooseRoute": "Choose route",
-    "acceptedOrders": "Accepted orders"
+    "acceptedOrders": "Accepted orders",
+    "beginShift": "Start your Santa shift",
+    "krampusTitle": "Watch out for Krampus!",
+    "krampusIntro": "He’s coming for the presents on your sleigh.\nDodge him as you deliver. If he touches you, he’ll steal a present."
   },
   "es": {
     "title": "Santa de turno",
-    "subtitle": "Envuelve deseos navideños y repártelos en trineo.",
+    "subtitle": "¡A Santa le faltan ayudantes! Échale una mano.",
     "rental": "Alquilar un reno",
     "start": "Iniciar turno",
     "name": "Nombre (opcional)",
@@ -435,11 +441,14 @@
     "shiftRecap": "Entregaste {n} y ganaste {bonus} puntos por rapidez.",
     "enemyPassing": "Pasando",
     "chooseRoute": "Elegir ruta",
-    "acceptedOrders": "Pedidos aceptados"
+    "acceptedOrders": "Pedidos aceptados",
+    "beginShift": "Empezar el turno",
+    "krampusTitle": "¡Cuidado con Krampus!",
+    "krampusIntro": "Viene a robar los regalos de tu trineo.\nEsquívalo durante el reparto. Si te toca, te robará un regalo."
   },
   "pt-BR": {
     "title": "Papai Noel de Plantão",
-    "subtitle": "Embrulhe os desejos de Natal e entregue-os de trenó.",
+    "subtitle": "O Papai Noel precisa de ajudantes. Dê uma mão!",
     "rental": "Alugar uma rena",
     "start": "Iniciar turno",
     "name": "Nome (opcional)",
@@ -581,11 +590,14 @@
     "shiftRecap": "Você fez {n} entregas e ganhou {bonus} pontos de rapidez.",
     "enemyPassing": "Passando",
     "chooseRoute": "Escolher rota",
-    "acceptedOrders": "Pedidos aceitos"
+    "acceptedOrders": "Pedidos aceitos",
+    "beginShift": "Começar o turno",
+    "krampusTitle": "Cuidado com o Krampus!",
+    "krampusIntro": "Ele vem atrás dos presentes do seu trenó.\nDesvie dele durante as entregas. Se ele tocar em você, vai roubar um presente."
   },
   "zh-Hans": {
     "title": "圣诞老人值夜班",
-    "subtitle": "把圣诞心愿包成礼物，乘雪橇送到家。",
+    "subtitle": "圣诞老人人手不足，快来帮忙吧！",
     "rental": "租驯鹿",
     "start": "开始值班",
     "name": "名字（选填）",
@@ -727,11 +739,14 @@
     "shiftRecap": "送达{n}件，获得{bonus}分速度奖励。",
     "enemyPassing": "经过中",
     "chooseRoute": "选择路线",
-    "acceptedOrders": "已接订单"
+    "acceptedOrders": "已接订单",
+    "beginShift": "开始圣诞派送工作",
+    "krampusTitle": "小心坎卜斯！",
+    "krampusIntro": "他会扑向雪橇，抢夺正在派送的礼物。\n被他碰到就会丢失一份礼物，送货时要注意躲避。"
   },
   "fr": {
     "title": "Le Père Noël de service",
-    "subtitle": "Emballe les vœux de Noël et livre-les en traîneau.",
+    "subtitle": "Le Père Noël manque de renforts. Viens l’aider !",
     "rental": "Louer un renne",
     "start": "Commencer",
     "name": "Nom (facultatif)",
@@ -873,11 +888,14 @@
     "shiftRecap": "{n} livraisons et {bonus} points de rapidité.",
     "enemyPassing": "En passage",
     "chooseRoute": "Choisir la tournée",
-    "acceptedOrders": "Commandes acceptées"
+    "acceptedOrders": "Commandes acceptées",
+    "beginShift": "Commencer ma tournée",
+    "krampusTitle": "Attention au Krampus !",
+    "krampusIntro": "Il se jette sur ton traîneau pour voler les cadeaux.\nÉvite-le pendant la tournée. S’il te touche, il emporte un cadeau."
   },
   "de": {
     "title": "Weihnachtsmann im Einsatz",
-    "subtitle": "Pack Weihnachtswünsche ein und liefere sie per Schlitten aus.",
+    "subtitle": "Dem Weihnachtsmann fehlen Helfer. Pack mit an!",
     "rental": "Rentier mieten",
     "start": "Schicht beginnen",
     "name": "Name (optional)",
@@ -1019,11 +1037,14 @@
     "shiftRecap": "{n} Lieferungen und {bonus} Tempopunkte.",
     "enemyPassing": "Fliegt vorbei",
     "chooseRoute": "Route wählen",
-    "acceptedOrders": "Angenommene Aufträge"
+    "acceptedOrders": "Angenommene Aufträge",
+    "beginShift": "Weihnachtsschicht beginnen",
+    "krampusTitle": "Vorsicht vor Krampus!",
+    "krampusIntro": "Er hat es auf die Geschenke in deinem Schlitten abgesehen.\nWeiche ihm beim Ausliefern aus. Berührt er dich, stiehlt er ein Geschenk."
   },
   "ko": {
     "title": "산타의 야간 근무",
-    "subtitle": "크리스마스 소원을 포장해 썰매로 배달하세요.",
+    "subtitle": "일손이 부족한 산타클로스를 도와주세요!",
     "rental": "순록 빌리기",
     "start": "근무 시작",
     "name": "이름 (선택)",
@@ -1165,11 +1186,14 @@
     "shiftRecap": "{n}건을 배달하고 속도 점수 {bonus}점을 받았어요.",
     "enemyPassing": "통과 중",
     "chooseRoute": "경로 선택",
-    "acceptedOrders": "수락한 주문"
+    "acceptedOrders": "수락한 주문",
+    "beginShift": "파견 산타 근무 시작",
+    "krampusTitle": "크람푸스를 조심하세요!",
+    "krampusIntro": "배송 중인 선물을 훔치려고 썰매로 달려들어요.\n부딪히면 선물을 빼앗기니 피하면서 배달하세요."
   },
   "ru": {
     "title": "Санта на смене",
-    "subtitle": "Упакуй рождественские желания и развези их на санях.",
+    "subtitle": "Санте не хватает помощников. Помоги ему!",
     "rental": "Аренда оленя",
     "start": "Начать смену",
     "name": "Имя (по желанию)",
@@ -1311,11 +1335,14 @@
     "shiftRecap": "Доставлено: {n}. Очки за скорость: {bonus}.",
     "enemyPassing": "Пролетает",
     "chooseRoute": "Выбрать маршрут",
-    "acceptedOrders": "Принятые заказы"
+    "acceptedOrders": "Принятые заказы",
+    "beginShift": "Начать смену",
+    "krampusTitle": "Осторожно, Крампус!",
+    "krampusIntro": "Он бросается на сани, чтобы украсть подарки.\nУклоняйся во время доставки. При столкновении он украдёт подарок."
   },
   "it": {
     "title": "Babbo Natale di turno",
-    "subtitle": "Impacchetta i desideri di Natale e consegnali in slitta.",
+    "subtitle": "Babbo Natale ha bisogno di aiutanti. Dagli una mano!",
     "rental": "Noleggia una renna",
     "start": "Inizia il turno",
     "name": "Nome (facoltativo)",
@@ -1457,11 +1484,14 @@
     "shiftRecap": "Hai consegnato {n} regali e guadagnato {bonus} punti velocità.",
     "enemyPassing": "In passaggio",
     "chooseRoute": "Scegli il percorso",
-    "acceptedOrders": "Ordini accettati"
+    "acceptedOrders": "Ordini accettati",
+    "beginShift": "Inizia il turno",
+    "krampusTitle": "Attenzione a Krampus!",
+    "krampusIntro": "Si avventa sulla slitta per rubare i regali.\nEvitalo durante le consegne. Se ti tocca, ruberà un regalo."
   },
   "zh-Hant": {
     "title": "聖誕老人值夜班",
-    "subtitle": "把聖誕心願包成禮物，搭雪橇送到家。",
+    "subtitle": "聖誕老人人手不足，快來幫忙吧！",
     "rental": "租馴鹿",
     "start": "開始值班",
     "name": "名字（選填）",
@@ -1603,11 +1633,14 @@
     "shiftRecap": "送達{n}件，獲得{bonus}分速度獎勵。",
     "enemyPassing": "經過中",
     "chooseRoute": "選擇路線",
-    "acceptedOrders": "已接訂單"
+    "acceptedOrders": "已接訂單",
+    "beginShift": "開始聖誕派送工作",
+    "krampusTitle": "小心坎卜斯！",
+    "krampusIntro": "他會撲向雪橇，搶走正在派送的禮物。\n被他碰到就會失去一份禮物，送貨時要記得閃避。"
   },
   "id": {
     "title": "Sinterklas Jaga Malam",
-    "subtitle": "Bungkus harapan Natal dan antar dengan kereta salju.",
+    "subtitle": "Sinterklas kekurangan tenaga. Ayo bantu!",
     "rental": "Sewa rusa kutub",
     "start": "Mulai giliran",
     "name": "Nama (opsional)",
@@ -1749,11 +1782,14 @@
     "shiftRecap": "{n} hadiah diantar, bonus kecepatan {bonus} poin.",
     "enemyPassing": "Melintas",
     "chooseRoute": "Pilih rute",
-    "acceptedOrders": "Pesanan diterima"
+    "acceptedOrders": "Pesanan diterima",
+    "beginShift": "Mulai giliran kerja",
+    "krampusTitle": "Awas, Krampus!",
+    "krampusIntro": "Ia menerjang keretamu untuk mencuri hadiah yang sedang diantar.\nHindari dia saat mengantar. Jika dia menyentuhmu, satu hadiah akan dicuri."
   },
   "tr": {
     "title": "Noel Baba Görevde",
-    "subtitle": "Noel dileklerini paketle ve kızakla teslim et.",
+    "subtitle": "Noel Baba’nın yardımcıya ihtiyacı var. Ona yardım et!",
     "rental": "Ren geyiği kirala",
     "start": "Vardiyaya başla",
     "name": "Ad (isteğe bağlı)",
@@ -1895,11 +1931,14 @@
     "shiftRecap": "{n} teslimat yaptın, {bonus} hız puanı kazandın.",
     "enemyPassing": "Geçiyor",
     "chooseRoute": "Rota seç",
-    "acceptedOrders": "Alınan siparişler"
+    "acceptedOrders": "Alınan siparişler",
+    "beginShift": "Vardiyaya başla",
+    "krampusTitle": "Krampus’a dikkat!",
+    "krampusIntro": "Taşıdığın hediyeleri çalmak için kızağına saldırır.\nTeslimat sırasında ondan kaç. Sana dokunursa bir hediye çalar."
   },
   "vi": {
     "title": "Ông già Noel trực đêm",
-    "subtitle": "Gói những điều ước Giáng sinh và chở đến từng nhà bằng xe trượt tuyết.",
+    "subtitle": "Ông già Noel đang thiếu người. Hãy giúp ông nhé!",
     "rental": "Thuê tuần lộc",
     "start": "Bắt đầu ca",
     "name": "Tên (không bắt buộc)",
@@ -2041,11 +2080,14 @@
     "shiftRecap": "Đã giao {n} món và nhận {bonus} điểm tốc độ.",
     "enemyPassing": "Đang bay qua",
     "chooseRoute": "Chọn lộ trình",
-    "acceptedOrders": "Đơn đã nhận"
+    "acceptedOrders": "Đơn đã nhận",
+    "beginShift": "Bắt đầu ca giao quà",
+    "krampusTitle": "Coi chừng Krampus!",
+    "krampusIntro": "Hắn lao vào xe trượt tuyết để cướp quà đang giao.\nHãy né hắn lúc giao hàng. Nếu chạm phải hắn, bạn sẽ mất một món quà."
   },
   "th": {
     "title": "ซานต้าเข้ากะ",
-    "subtitle": "ห่อคำอธิษฐานวันคริสต์มาสแล้วนำไปส่งด้วยรถเลื่อน",
+    "subtitle": "ซานต้าขาดคนช่วย มาช่วยกันเถอะ!",
     "rental": "เช่ากวางเรนเดียร์",
     "start": "เริ่มกะ",
     "name": "ชื่อ (ไม่บังคับ)",
@@ -2187,6 +2229,9 @@
     "shiftRecap": "ส่งของ {n} ชิ้น ได้คะแนนความเร็ว {bonus} คะแนน",
     "enemyPassing": "กำลังบินผ่าน",
     "chooseRoute": "เลือกเส้นทาง",
-    "acceptedOrders": "คำสั่งซื้อที่รับแล้ว"
+    "acceptedOrders": "คำสั่งซื้อที่รับแล้ว",
+    "beginShift": "เริ่มงานซานต้าชั่วคราว",
+    "krampusTitle": "ระวังแครมปัส!",
+    "krampusIntro": "มันจะพุ่งเข้าหาเลื่อนเพื่อขโมยของขวัญที่คุณกำลังนำไปส่ง\nคอยหลบระหว่างส่งของ ถ้ามันชนคุณ มันจะขโมยของขวัญไปหนึ่งชิ้น"
   }
 }
