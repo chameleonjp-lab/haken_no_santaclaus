@@ -205,10 +205,10 @@ export class DeliveryModels {
     this.active = kind
   }
 
-  parkRental(kind: ReindeerType, time: number, towardCamera: number) {
+  parkRental(kind: ReindeerType, time: number, towardCamera: number, celebrate = false) {
     this.showRental(kind)
     const animal = this.deer.get(kind)
-    if (animal) animal.root.position.set(0, 0, 3.36)
+    if (animal) animal.root.position.set(0, celebrate ? .38 * Math.max(0, Math.sin(time * 4)) ** 2 : 0, 3.36)
     if (animal) animal.root.rotation.y = rentals[kind].yaw + towardCamera - this.rig.rotation.y
     if (animal) animal.update({ phase: 'summoned', progress: 1, time, home: false, strideTime: 0, lateral: 0, vertical: 0, alert: 0, accident: 0, watching: true })
     this.syncReins()
@@ -248,6 +248,7 @@ export class DeliveryModels {
   pose(human: HumanFrame, deer: DeerFrame, slots: readonly (string | null)[], leadYaw = 0) {
     const animal = this.active && this.deer.get(this.active)
     if (animal && this.rig.visible) {
+      animal.root.position.y = 0
       animal.root.position.x = Math.sin(leadYaw) * 3.36
       animal.root.position.z = Math.cos(leadYaw) * 3.36
       animal.root.rotation.y = rentals[animal.kind].yaw + leadYaw

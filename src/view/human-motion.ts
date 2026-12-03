@@ -85,7 +85,7 @@ export class HumanMotion {
       )
     }
   }
-  portrait(time: number, handshake: boolean) {
+  portrait(time: number, handshake: boolean, quotaMet = true) {
     const r = this.rider, w = this.worker
     r.reset()
     w.reset()
@@ -103,6 +103,14 @@ export class HumanMotion {
       w.turn('Forearm_R', -35 - 18 * beat)
       r.turn('UpperArm_L', -15 - 20 * (1 - speaking))
       r.turn('Forearm_L', -24 - 15 * beat * (1 - speaking))
+      return
+    }
+    if (!quotaMet) {
+      r.turn('Chest', 13, -5)
+      r.turn('Head', 22 + 2 * beat)
+      r.turn('UpperArm_L', 8, 0, -5)
+      r.turn('UpperArm_R', 8, 0, 5)
+      w.turn('Head', 8 + 4 * beat)
       return
     }
     w.turn('UpperArm_R', -26)

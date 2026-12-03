@@ -695,7 +695,7 @@ function frame(wall: number) {
   ) {
     motionInput.reading = panel === 'dispatch' || panel === 'route'
     motionInput.selected = panel === 'dispatch' && s.now - motionInput.acceptedAt < 0.4
-    if (ceremony) scene.portrait(s.phase === 'finished', motionInput.homeTime, s.rental.reindeerType)
+    if (ceremony) scene.portrait(s.phase === 'finished', motionInput.homeTime, s.rental.reindeerType, s.result?.quotaShortfall === 0)
     else scene.draw(
       s,
       home ? kind : s.rental.reindeerType,

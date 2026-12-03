@@ -751,7 +751,7 @@ export class NightScene {
     this.readyFrame = true
   }
 
-  portrait(finished: boolean, time: number, kind: ReindeerType) {
+  portrait(finished: boolean, time: number, kind: ReindeerType, quotaMet = false) {
     this.setPortrait(true)
     this.lastHome = false
     this.resize()
@@ -764,8 +764,8 @@ export class NightScene {
     rig.visible = finished
     rig.position.set(-1.7, 0, 20.9)
     rig.rotation.set(0, 1.04, 0)
-    if (finished) this.cast.parkRental(kind, time, -.15)
-    this.cast.humans?.portrait(time, finished)
+    if (finished) this.cast.parkRental(kind, time, -.15, quotaMet)
+    this.cast.humans?.portrait(time, finished, quotaMet)
     for (const [i, shadow] of this.shadows.children.entries()) {
       shadow.visible = i < 2 || finished
       const position = i === 0 ? this.player.position : i === 1 ? this.cast.foreman.position : rig.position
