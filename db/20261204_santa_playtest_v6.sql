@@ -109,7 +109,7 @@ begin
   v_shortfall := greatest(0, 8 - v_delivered);
   v_evaluation := v_base + v_speed - v_accidents * v_accident_penalty - v_thefts * v_theft_penalty - v_shortfall * 80;
   v_score := greatest(0, v_evaluation);
-  if (p_rules_version = 'santa-manual-v5' and v_score > 53436) or (v_new_rules and v_score > 86316)
+  if (p_rules_version = 'santa-manual-v5' and v_score > 53436) or (v_new_rules and v_score > 88080)
     or v_skipped < 0 or v_skipped > 360.00001
     or p_result->'delivered' is distinct from pg_catalog.to_jsonb(v_delivered)
     or p_result->'basePoints' is distinct from pg_catalog.to_jsonb(v_base)

@@ -10,7 +10,7 @@ import { shiftMaximum } from '../../src/domain/awards'
 function upperBound(rental: Rental) {
   const choices = HOUSES.map(h => {
     const outbound = (Math.hypot(h.x - DEPOT.x, h.z - DEPOT.z) - 6) / rental.forwardSpeed
-    const points = rental.capacity * (deliveryFee(h) + 3 * Math.max(0, 60 - Math.floor(2 + outbound)))
+    const points = rental.capacity * (deliveryFee(h) + 3 * Math.max(0, 60 - Math.floor(outbound)))
     return { points, outbound, cycle: 2 * outbound + 3 }
   })
   const scoreLimit = Math.ceil(360 * Math.max(...choices.map(c => c.points / c.cycle)))

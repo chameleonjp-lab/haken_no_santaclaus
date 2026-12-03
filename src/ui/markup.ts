@@ -437,7 +437,7 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
       '<div>' + stop.orderIds.map(id => {
         const o = s.orders[id]
         return icons[o.gift] + ' ' + esc(t(o.gift)) + ' #' + (o.n+1) +
-          ' · <span data-age="' + o.pickedUpAt + '"></span>'
+          (s.currentSortie ? ' · <span data-age="' + s.currentSortie.departedAt + '"></span>' : '')
       }).join('<br>') + '</div></li>'
     ).join('') + '</ol>' +
     (waiting.length ? '<h3>' + esc(t('waiting')) + '</h3>' : '') +

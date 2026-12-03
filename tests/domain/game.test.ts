@@ -188,6 +188,8 @@ test('T02 T10 T11 T17 T32 direct flight at all rental speeds delivers on roof en
     const delivery = events.find(e => e.type === 'delivered')!
     assert.equal(delivery.receipt.pickedUpAt, 0)
     near(delivery.receipt.deliveredAt, expectedAt)
+    near(delivery.receipt.elapsedSec, expectedAt - s.currentSortie!.departedAt)
+    assert.equal(delivery.receipt.speedPoints, 3 * (60 - Math.floor(delivery.receipt.elapsedSec)))
     near(Math.hypot(delivery.vehiclePose.position.x - to.x, delivery.vehiclePose.position.z - to.z), 6)
     assert.ok(events.some(e => e.type === 'cargoEmpty' && e.deliveredAll))
     assert.equal(s.vehicle.flight!.mode, 'safeReturn')
@@ -592,4 +594,22 @@ test('Straight flight can lose successive parcels, with a quiet interval between
   assert.deepEqual(s.thefts.map(hit => hit.orderId), [firstOrder, nextOrder])
   assert.equal(s.vehicle.flight!.mode, 'safeReturn')
   assert.equal(nextThreat(s), null)
+})
+
+test('倉庫で60秒待っても同じ便の速さ加点は減らない', () => {
+  const withWait = (wait: number) => {
+    const s = run('medium')
+    pack(s, accept(s))
+    advanceTo(s, s.now + wait)
+    plot(s)
+    depart(s)
+    advanceTo(s, s.now + 6)
+    const receipt = s.receipts[0]
+    assert.ok(receipt)
+    return receipt
+  }
+  const immediate = withWait(0), delayed = withWait(60)
+  near(delayed.deliveredAt - immediate.deliveredAt, 60)
+  near(delayed.elapsedSec, immediate.elapsedSec)
+  assert.equal(delayed.speedPoints, immediate.speedPoints)
 })

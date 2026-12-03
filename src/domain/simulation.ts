@@ -239,7 +239,7 @@ function deliver(s: RunState, h: string, e: Effect[]) {
       o.pickedUpAt > s.now
     )
       continue
-    const elapsedSec = clean(s.now - o.pickedUpAt),
+    const elapsedSec = clean(s.now - s.currentSortie!.departedAt),
       receipt = {
         runId: s.runId!,
         orderId: o.orderId,
