@@ -269,6 +269,13 @@ async function fetchPage(offset: number) {
   }
   paint(true)
 }
+function openReservedRoute() {
+  if (s.phase === 'active' && s.vehicle.phase === 'warehouse' &&
+      Object.values(s.orders).some(order => order.phase === 'awaitingPickup')) {
+    loadWaitingOrders()
+    setPanel('route')
+  }
+}
 function loadWaitingOrders() {
   for (const order of Object.values(s.orders)) {
     if (order.phase === 'awaitingPickup')
@@ -561,8 +568,10 @@ function advanceClock(wall: number) {
   lastClock = Math.max(wall, lastClock)
   if (s.phase !== 'active') return
   const expired = !panel && hasOrderSpace(s) && s.offers.some((o) => o && o.expiresAt <= s.now + dt)
+  const wasReturning = s.vehicle.phase === 'landing' || s.vehicle.flight?.mode === 'safeReturn'
   const lastOffer = s.nextOrderIndex
   effects(advanceTo(s, s.now + dt).effects)
+  if (wasReturning) openReservedRoute()
   if (s.phase === 'active' && panel === 'dispatch' && lastOffer !== s.nextOrderIndex) bells.ring('refresh', .4)
   if (expired && hasOrderSpace(s)) claimedUntil = wall + 2500
 }
@@ -781,7 +790,10 @@ function act(el: HTMLElement) {
     case 'sightsee':
     case 'returnNormally':
       command({ type: a, payload: rv })
-      if (a === 'skipReturn') lastClock = performance.now()
+      if (a === 'skipReturn') {
+        lastClock = performance.now()
+        openReservedRoute()
+      }
       break
     case 'pause':
       pause()

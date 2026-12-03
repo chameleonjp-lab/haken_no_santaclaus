@@ -141,4 +141,6 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await expect(act(p, 'sightsee')).toBeVisible()
   await tap(p, 'skipReturn')
   await expect(act(p, 'skipReturn')).toHaveCount(0)
+  await p.clock.fastForward(16)
+  await expect(p.locator('[data-panel=route] .stops li')).toHaveCount(1)
 })
