@@ -108,7 +108,6 @@ export type Attack = {
   phase: 'telegraph' | 'lunge' | 'retreat'
   targetOrderId: Id
   targetParcelId: Id
-  pursuit?: { at: Sec; from: Vec3; to: Vec3 }
   impact: Vec3
   fromForward: Vec3
   warnedAt: Sec
@@ -120,7 +119,7 @@ export type AttackState = {
   sortieCount: number
   nextIndex: number
   eligibleSec: Sec
-  current: Attack | null
+  active: Attack[]
 }
 export type Receipt = Readonly<{
   runId: Id

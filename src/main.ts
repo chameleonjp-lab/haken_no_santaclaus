@@ -477,8 +477,7 @@ function statusStamp() {
     s.receipts.length,
     s.thefts.length,
     s.accidents.length,
-    s.attacks.current?.attackId,
-    s.attacks.current?.phase,
+    ...s.attacks.active.map(a => a.attackId + a.phase),
     nextThreat(s)?.attackId,
   ].join('|')
 }
@@ -492,7 +491,7 @@ function controlSelector(control: Element | null) {
     .join('')
 }
 let lastVehicle = s.vehicle.phase
-let lastAttack = s.attacks.current?.phase
+let lastLunge: string | undefined
 function syncAudio() {
   bells.scene(musicFor(s), s.phase === 'paused')
   const phase = s.vehicle.phase
@@ -502,12 +501,10 @@ function syncAudio() {
     if (phase === 'flying') bells.ring('takeoff')
     if (phase === 'landing') bells.ring('land')
   }
-  const attack = s.attacks.current
-  if (s.phase === 'active' && attack && attack.phase !== lastAttack) {
-    if (attack.phase === 'lunge') bells.ring('lunge')
-  }
+  const lunging = s.attacks.active.find(a => a.phase === 'lunge')
+  if (s.phase === 'active' && lunging && lunging.attackId !== lastLunge) bells.ring('lunge')
+  lastLunge = lunging?.attackId
   lastVehicle = phase
-  lastAttack = attack?.phase
 }
 function paint(force = false) {
   syncAudio()
@@ -649,17 +646,23 @@ function paint(force = false) {
         .join(' · ')
   }
 }
-function advanceClock(wall: number) {
+function advanceClock(wall: number, presentWarning = false) {
   const dt = Math.max(0, (wall - lastClock) / 1000)
   lastClock = Math.max(wall, lastClock)
   if (s.phase !== 'active') return
   const expired = panel === 'dispatch' && hasOrderSpace(s) && s.offers.some((o) => o && o.expiresAt <= s.now + dt)
   const wasReturning = s.vehicle.phase === 'landing' || s.vehicle.flight?.mode === 'safeReturn'
   const lastOffer = s.nextOrderIndex
-  effects(advanceTo(s, s.now + dt, !krampusSeen).effects)
+  const before = s.now
+  const transition = advanceTo(s, before + dt, presentWarning || !krampusSeen)
+  const warning = transition.effects.at(-1)?.type === 'attackWarning'
+  // Draw the actual spawn before consuming the rest of this frame or later steering input.
+  if (presentWarning && warning) lastClock = wall - Math.max(0, dt - (s.now - before)) * 1000
+  effects(transition.effects)
   if (wasReturning) openOrdersOnArrival()
   if (s.phase === 'active' && panel === 'dispatch' && lastOffer !== s.nextOrderIndex) bells.ring('refresh', .4)
   if (expired && hasOrderSpace(s)) claimedUntil = wall + 2500
+  return presentWarning && warning
 }
 function inputAt(wall: number, apply: () => void) {
   const v = s.vehicle
@@ -689,11 +692,12 @@ function presentClock(wall: number) {
     return
   }
   while (pendingInputs.length && pendingInputs[0].wall <= wall) {
-    const input = pendingInputs.shift()!
-    advanceClock(input.wall)
+    const input = pendingInputs[0]
+    if (advanceClock(input.wall, true)) return
+    pendingInputs.shift()
     if (s.phase === 'active') input.apply()
   }
-  advanceClock(wall)
+  advanceClock(wall, true)
 }
 function frame(wall: number) {
   const dt = Math.max(0, (wall - lastFrame) / 1000)

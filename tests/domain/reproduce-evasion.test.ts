@@ -1,3 +1,4 @@
+import { nextThreat } from '../../src/domain/simulation'
 import test from 'node:test'
 import { DEPOT, HOUSE_BY_ID } from '../../src/content/town'
 import assert from 'node:assert/strict'
@@ -24,7 +25,7 @@ test('中型で遠い屋根に向かい、上を離した時刻と盗難を比�
       if (type !== 'confirmRoute') advanceTo(s, s.vehicle.completesAt!)
     }
     advanceTo(s, s.now + 4)
-    const a = s.attacks.current!
+    const a = nextThreat(s)!
     assert.equal(a.direction, 'front')
     assert.equal(s.now, a.warnedAt)
     send({ type: 'setEvasion', payload: { lateral: 0, vertical: 1 } })

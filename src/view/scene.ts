@@ -1,8 +1,9 @@
-import { deliveryView, frameEnemyEntry } from './flight-framing'
+import { deliveryView } from './flight-framing'
 import { enemyFacing, enemyHand } from '../domain/ambush'
 import { BLOCKS } from '../content/town'
 import { ATTACK_SPEED, summonSeconds } from '../domain/rules'
 import * as T from 'three'
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 import {
   CargoSlots,
   pulse,
@@ -27,8 +28,6 @@ type FoeActor = {
   motion: KrampusMotion
   gift: T.Group
   attack?: Attack
-  entryId?: string
-  entryOffset: T.Vector3
 }
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -567,8 +566,14 @@ export class NightScene {
         s.cast.loadHumanMotion(),
         s.cast.loadSleigh(),
         loadModel('krampus').then(g => {
-          const model = g.scene
-          {
+          for (const model of [g.scene, cloneSkeleton(g.scene)]) {
+            // Each enemy has an independent skeleton and can show a different danger colour.
+            if (model !== g.scene) {
+              model.traverse(node => {
+                if (node instanceof T.Mesh) node.material = Array.isArray(node.material)
+                  ? node.material.map(m => m.clone()) : node.material.clone()
+              })
+            }
             const root = new T.Group(), gift = new T.Group()
             root.add(model)
             const motion = new KrampusMotion(model, g.animations)
@@ -576,7 +581,7 @@ export class NightScene {
             motion.socket.add(gift)
             root.visible = false
             s.scene.add(root)
-            s.foes.push({ root, motion, gift, entryOffset: V() })
+            s.foes.push({ root, motion, gift })
           }
         }),
       ])
@@ -977,7 +982,7 @@ export class NightScene {
         lateral: this.lateral,
         vertical: this.vertical,
         accident,
-        alert: s.attacks.current ? 1 : 0,
+        alert: s.attacks.active.length ? 1 : 0,
       },
       this.cargo.slots,
       leadYaw,
@@ -1029,7 +1034,7 @@ export class NightScene {
       eye.z += Math.cos(orbit) * radius
       eye.y += 58
     } else if (flight?.mode === 'delivery') {
-      const glow = receipt && !steady && !s.attacks.current ? pulse(t - receipt.deliveredAt, .18, .88) : 0
+      const glow = receipt && !steady && !s.attacks.active.length ? pulse(t - receipt.deliveredAt, .18, .88) : 0
       deliveryView(rig.position, forward, glow, eye, aim)
     } else if (fly || v.phase === 'boarding' || v.phase === 'landing') {
       const follow = fly ? 1 : clamp01(rig.position.y / 12)
@@ -1040,7 +1045,7 @@ export class NightScene {
       eye.y += 3 + 2 * follow
       aim.copy(rig.position).addScaledVector(forward, 0.9 + 2.9 * follow)
       aim.y += 1.25
-      const glow = receipt && !steady && !s.attacks.current
+      const glow = receipt && !steady && !s.attacks.active.length
         ? .65 * pulse(t - receipt.deliveredAt, .18, .88) : 0
       if (glow && receipt) {
         const roof = HOUSES.find(h => h.id === receipt.houseId)!
@@ -1061,7 +1066,7 @@ export class NightScene {
     this.cameraAim.lerp(aim, blend)
     this.camera.lookAt(this.cameraAim)
     this.camera.updateMatrixWorld()
-    this.enemy(s, cues)
+    this.enemy(s)
     this.readyFrame = false
     this.renderer.render(this.scene, this.camera)
   }
@@ -1204,16 +1209,13 @@ export class NightScene {
       }
     }
   }
-  private enemy(s: RunState, cues: MotionCues) {
-    const active = s.attacks.current
-    const latest = active ?? cues.warning
-    const actor = this.foes[0]
-    if (actor && latest && (active || actor.attack?.attackId !== latest.attackId)) actor.attack = latest
+  private enemy(s: RunState) {
+    for (const a of s.attacks.active) this.foes[a.n % this.foes.length].attack = a
     for (const foe of this.foes) {
       const a = foe.attack
-      const stolen = !!a && s.thefts.at(-1)?.attackId === a.attackId
+      const stolen = !!a && s.thefts.some(t => t.attackId === a.attackId)
       const withdrawing = a && stolen && s.now < a.endsAt && (s.accidents.at(-1)?.at ?? -Infinity) < a.warnedAt
-      const present = !!a && (a === active || !!withdrawing) && !!s.vehicle.flight
+      const present = !!a && (s.attacks.active.includes(a) || !!withdrawing) && !!s.vehicle.flight
       if (!present && foe.root.visible) foe.motion.stop()
       foe.root.visible = present
       if (present && a) this.drawFoe(s, foe, a, stolen)
@@ -1226,16 +1228,9 @@ export class NightScene {
     foe.gift.visible = stolen
     const hand = enemyHand(a, s.now)
     const goal = this.aim.set(hand.x, hand.y, hand.z)
-    const elapsed = s.now - a.warnedAt
-    if (foe.entryId !== a.attackId) {
-      foe.entryId = a.attackId
-      frameEnemyEntry(this.camera, goal, foe.entryOffset)
-    }
-    // All rentals are still far outside contact range during the opening 0.8 seconds.
-    goal.addScaledVector(foe.entryOffset, 1 - ramp(.25, .8, elapsed))
     const slot = this.cargo.origin(a.targetParcelId)
     if (stolen && slot !== undefined) this.cast.showMovingBox(slot, foe.gift)
-    foe.root.rotation.set(0, enemyFacing(a, s.now), 0)
+    foe.root.rotation.set(0, enemyFacing(a), 0)
     // Place the actual animated hand on the same path that the simulation sweeps.
     foe.root.position.set(0, 0, 0)
     foe.motion.socket.getWorldPosition(this.socketOffset)

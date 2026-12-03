@@ -1,3 +1,4 @@
+import { nextThreat } from '../../src/domain/simulation'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DEPOT, HOUSES, HOUSE_BY_ID, RENTALS, deliveryFee } from '../../src/content/town'
@@ -56,7 +57,7 @@ test('the full-shift ceiling is attainable with ordinary orders, flight, evasion
     const time = (Math.hypot(house.x - DEPOT.x, house.z - DEPOT.z) - 6) / s.rental.forwardSpeed
     const arrival = departure + time + 0.000001
     while (s.now < arrival - 1e-8) {
-      const a = s.attacks.current
+      const a = nextThreat(s)
       if (a && !a.theftAttempted)
         send({ type: 'setEvasion', payload: { lateral: 0, vertical: a.impact.y > 14 ? -1 : 1 } })
       advanceTo(s, Math.min(arrival, s.now + 0.05))
