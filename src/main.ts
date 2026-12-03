@@ -269,6 +269,12 @@ async function fetchPage(offset: number) {
   }
   paint(true)
 }
+function loadWaitingOrders() {
+  for (const order of Object.values(s.orders)) {
+    if (order.phase === 'awaitingPickup')
+      command({ type: 'receiveParcel', payload: { orderId: order.orderId } })
+  }
+}
 function setPanel(p: string) {
   cancelStroke()
   if (p === 'route' && (draftRun !== s.runId || draftVersion !== s.route.version)) {
@@ -450,7 +456,7 @@ function paint(force = false) {
     } else if (finished && s.result) {
       art.replaceChildren()
       if (!surface.querySelector('.result')) {
-        surface.innerHTML = result(t, s.result, rankRows(t, topRows, topStatus))
+        surface.innerHTML = result(t, lang, s.result, rankRows(t, topRows, topStatus))
       } else {
         const board = surface.querySelector('.result-ranks')!
         const rows = rankRows(t, topRows, topStatus)
@@ -723,10 +729,15 @@ function act(el: HTMLElement) {
       }
       break
     case 'accept':
+      if (s.orders[d.order!]) break
       command({
         type: 'acceptOffer',
         payload: { slotIndex: Number(d.index) as 0 | 1 | 2, orderId: d.order! },
       })
+      if (s.vehicle.phase !== 'warehouse' || !s.orders[d.order!]) break
+      // Warehouse acceptance and pending in-flight reservations load together.
+      loadWaitingOrders()
+      setPanel('route')
       break
     case 'refreshOffers':
       command({ type: 'refreshOffers' })
@@ -734,11 +745,8 @@ function act(el: HTMLElement) {
     case 'pickup':
     case 'loadOrders':
       if (s.vehicle.phase === 'warehouse') {
-        for (const order of Object.values(s.orders)) {
-          if (order.phase === 'awaitingPickup')
-            command({ type: 'receiveParcel', payload: { orderId: order.orderId } })
-        }
-        setPanel('')
+        loadWaitingOrders()
+        setPanel('route')
       }
       break
     case 'toggleMap':

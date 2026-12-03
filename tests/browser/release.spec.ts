@@ -39,8 +39,7 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   ).toBe(false)
   await tap(p, 'start')
   await tap(p, 'accept')
-  await tap(p, 'loadOrders')
-  await tap(p, 'route')
+  await expect(p.locator('[data-panel=route]')).toBeVisible()
   await traceStops(p)
   await tap(p, 'confirm')
   await p.clock.fastForward(1100)
@@ -56,8 +55,8 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await expect(p.locator('[data-setting="low"]')).toBeVisible()
   await expect(act(p, 'resume')).toBeVisible()
   await tap(p, 'resume')
-  // Stop just before the first 2-second HUD tick measured from takeoff.
-  for (let i = 0; i < 6; i++) await p.clock.fastForward(250)
+  // Preserve enough time to dodge the first reach after both pause checks.
+  await p.clock.fastForward(200)
   const lastClock = await p.locator('[data-clock]').innerText()
   const lastOffers = await act(p, 'accept').evaluateAll((buttons) =>
     buttons.map((b) => b.getAttribute('data-order')),

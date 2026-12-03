@@ -5,7 +5,7 @@ import { startRun, createReadyState, applyCommand, advanceTo, type CommandBody }
 
 // 警告時の位置は中心。境界1.4mは円内に含む。
 test('中型で遠い屋根に向かい、上を離した時刻と盗難を比較する', () => {
-  for (const [held, stolen] of [[0, 1], [0.55, 1], [0.56, 1], [0.57, 0], [1, 0], [1.6, 0], [2, 0]]) {
+  for (const [held, stolen] of [[0, 1], [0.55, 1], [0.56, 1], [0.57, 0], [1, 0], [1.4, 0], [1.5, 0]]) {
     const s = createReadyState()
     let seq = 0
     const send = (body: CommandBody) => applyCommand(s, {
@@ -23,7 +23,7 @@ test('中型で遠い屋根に向かい、上を離した時刻と盗難を比�
       send({ type, payload: { routeVersion: s.route.version } })
       if (type !== 'confirmRoute') advanceTo(s, s.now + 1)
     }
-    advanceTo(s, s.now + 1.4)
+    advanceTo(s, s.now + 0.7)
     const a = s.attacks.current!
     assert.equal(a.direction, 'front')
     assert.equal(s.now, a.warnedAt)

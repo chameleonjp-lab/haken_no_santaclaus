@@ -179,11 +179,12 @@ test('T02 T10 T11 T17 T32 direct flight at all rental speeds delivers on roof en
     const s = straight(rental)
     const to = roof(ORDER_HOUSES[0])
     const expectedAt = 2 + (Math.hypot(to.x - DEPOT.x, to.z - DEPOT.z) - 6) / s.rental.forwardSpeed
-    advanceTo(s, 3.4)
-    control(s, 0, 1)
-    advanceTo(s, 4.1)
-    control(s)
-    const events = advanceTo(s, expectedAt + 0.01).effects
+    const events = []
+    while (s.now < expectedAt + 0.009) {
+      const a = s.attacks.current
+      control(s, 0, a && !a.theftAttempted ? (a.impact.y > 14 ? -1 : 1) : 0)
+      events.push(...advanceTo(s, Math.min(expectedAt + 0.01, s.now + 0.05)).effects)
+    }
     const delivery = events.find(e => e.type === 'delivered')!
     assert.equal(delivery.receipt.pickedUpAt, 0)
     near(delivery.receipt.deliveredAt, expectedAt)
@@ -280,12 +281,12 @@ test('T14 a playable tower collision freezes for 0.4 seconds, rebounds and rearm
   depart(s)
   const obstacle = OBSTACLES.find(o => o.x === 0)!
   // Evade the earlier frontal attack while staying below the tower roof.
-  advanceTo(s, 3.4)
-  control(s, 0, 1)
-  advanceTo(s, 4.2)
-  control(s)
   const hitAt = 2 + (DEPOT.z - obstacle.z - 7.25) / s.rental.forwardSpeed
-  advanceTo(s, hitAt + 0.01)
+  while (s.now < hitAt + 0.009) {
+    const a = s.attacks.current
+    control(s, 0, a && !a.theftAttempted ? (a.impact.y >= 14 ? -1 : 1) : 0)
+    advanceTo(s, Math.min(hitAt + 0.01, s.now + .025))
+  }
   assert.equal(s.accidents.length, 1)
   assert.deepEqual(s.accidents[0].obstacleIds, [obstacle.id])
   near(s.accidents[0].at, hitAt)
@@ -308,6 +309,8 @@ test('T14 repeated roof contact during recovery clearance blocks descent without
   pack(s, accept(s, 1))
   plot(s, [DEPOT, { x: 0, z: -210 }, roof(s.route.stops[0].houseId)])
   depart(s)
+  // This fixture isolates a tower recontact at t=14 from unrelated thefts.
+  s.attacks.eligibleSec = -20
   control(s, 0, 1)
   advanceTo(s, 8)
   control(s, 0, -1)
@@ -344,6 +347,7 @@ test('T14 repeated roof contact during recovery clearance blocks descent without
 
 test('Bounds keep the sleigh in town and the stick can turn it back into play', () => {
   const s = straight('small', 1)
+  s.attacks.eligibleSec = -20 // Isolate the town-edge steering limits.
   s.vehicle.position = { x: 239, y: 23.9, z: 0 }
   s.vehicle.forward = { x: 1, y: 0, z: 0 }
   control(s, 0, 1)
@@ -366,13 +370,13 @@ test('T33 T34 fixed frontal threats lock the oldest package and attempt theft on
     pack(s, older)
     plot(s)
     depart(s)
-    advanceTo(s, 3.4)
+    advanceTo(s, 2.7)
     const a = s.attacks.current!
     assert.equal(a.targetOrderId, older) // same pickup time, smaller n wins
     assert.equal(a.direction, 'front')
     assert.deepEqual(a.fromForward, s.vehicle.forward)
-    near(a.impact.x, s.vehicle.position.x + 2 * s.rental.forwardSpeed * a.fromForward.x)
-    near(a.impact.z, s.vehicle.position.z + 2 * s.rental.forwardSpeed * a.fromForward.z)
+    near(a.impact.x, s.vehicle.position.x + 2.2 * s.rental.forwardSpeed * a.fromForward.x)
+    near(a.impact.z, s.vehicle.position.z + 2.2 * s.rental.forwardSpeed * a.fromForward.z)
     assert.ok(onAttackCourse(s, a))
     const fixed = structuredClone(a.impact)
     const atWarning = { ...s.vehicle.position }
@@ -382,7 +386,7 @@ test('T33 T34 fixed frontal threats lock the oldest package and attempt theft on
     assert.equal(s.now, a.warnedAt)
     cmd(s, { type: 'resume' })
     control(s, Number(action === 'right') - Number(action === 'left'), Number(action === 'up') - Number(action === 'down'))
-    advanceTo(s, a.strikeAt - .5)
+    advanceTo(s, a.strikeAt - .5/1.3 + 1e-9)
     assert.equal(a.phase, 'lunge')
     assert.deepEqual(a.impact, fixed)
     advanceTo(s, a.strikeAt)
@@ -396,6 +400,7 @@ test('T33 T34 fixed frontal threats lock the oldest package and attempt theft on
 
 test('T16 T35 T36 sightseeing returns immediately from its real position, normal and skip agree', () => {
   const s = straight()
+  control(s, 0, 1)
   advanceTo(s, 8)
   route(s, 'sightsee')
   advanceTo(s, 65)
@@ -467,6 +472,7 @@ test('T15 T35 at the 360-second boundary timeout precedes delivery and paid retu
 test('T15 T16 a delivery pose and time are independent of frame intervals, including its opening approach', () => {
   const replay = (hz: number) => {
     const s = straight('small')
+    control(s, 0, 1)
     let pose
     for (let i = 1; i <= 12 * hz; i++) {
       const delivery = advanceTo(s, 2 + i / hz).effects.find(e => e.type === 'delivered')
@@ -500,21 +506,19 @@ test('T03 T30 manual steering can reach quota with each rental and emits the quo
   }
 })
 
-test('Warnings start after 1.4 seconds and allow a clear interval between attacks', () => {
+test('Warnings start at 0.7 seconds and repeat twice as often even while the previous arm is reaching', () => {
   const s = run('large')
   pack(s, accept(s, 1))
   plot(s, [DEPOT, { x: 210, z: 190 }, roof(s.route.stops[0].houseId)])
   depart(s)
-  for (const elapsed of [1.4, 4.8, 8.6]) {
-    advanceTo(s, 2 + elapsed)
-    const a = s.attacks.current!
-    assert.equal(a.direction, 'front')
-    near(a.warnedAt, 2 + elapsed)
-    control(s, 0, a.impact.y <= 12 ? 1 : -1)
-    advanceTo(s, a.warnedAt + 1)
-    control(s)
+  let warnings: number[] = []
+  while (s.now < 8.6) {
+    const a = s.attacks.current
+    control(s, 0, a && !a.theftAttempted ? (a.impact.y <= 13 ? 1 : -1) : 0)
+    for (const e of advanceTo(s, s.now + .05).effects)
+      if (e.type === 'attackWarning') warnings.push(e.attack.warnedAt)
   }
-  advanceTo(s, 2 + 8.6 + 3)
+  for (const [index, elapsed] of [0.7, 2.4, 4.3, 6.1].entries()) near(warnings[index], 2 + elapsed)
   assert.equal(s.thefts.length, 0)
 })
 
@@ -551,7 +555,7 @@ test('T33 T34 the empty notice counts just this sortie and never redirects an at
   const secondHouse = HOUSE_BY_ID.get(s.orders[second].houseId)!
   plot(s, [DEPOT, { x: 160, z: DEPOT.z }, roof(firstHouse.id), roof(secondHouse.id)])
   depart(s)
-  advanceTo(s, s.now + 1.4)
+  advanceTo(s, s.now + 0.7)
   const attack = s.attacks.current!
   assert.equal(attack.targetOrderId, first)
   advanceTo(s, attack.strikeAt - 0.01)

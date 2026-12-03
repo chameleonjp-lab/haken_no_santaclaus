@@ -981,7 +981,7 @@ dd {
 }
 
 .warning [data-danger] { display: block; }
-.warning.outside { background: #215245; }
+.warning.outside { background: #16496f; box-shadow: 0 0 0 2px #9fdaff; }
 [data-strike] { font-variant-numeric: tabular-nums; }
 [data-claimed]:empty { display: none; }
 .cargo { flex-wrap: wrap; }

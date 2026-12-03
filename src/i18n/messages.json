@@ -104,7 +104,7 @@
     "notice": "お知らせ",
     "preferences": "表示と音",
     "results": "勤務結果",
-    "how": "6分間で8件の配達を目指します。一覧から注文を選び、プレゼントをまとめて積み込みます。地図に配達順を描いて確定したら、そりに乗りましょう。そりは前に進み続けます。空いた場所に指を置き、左右に動かすと旋回、上下に動かすと昇降します。指を離すと向きと高度を保って飛びます。パソコンでは矢印キーで操作できます。",
+    "how": "6分間で8件の配達を目指します。受注すると自動で積み込み、ルート選択へ進みます。配達順を描いて出発を押すと、トナカイが迎えに来ます。そりは前に進み続けます。空いた場所に指を置き、左右に動かすと旋回、上下に動かすと昇降します。指を離すと向きと高度を保って飛びます。パソコンでは矢印キーで操作できます。",
     "claimed": "ほかのサンタが受注しました",
     "fromDepot": "倉庫から約",
     "approach": "敵の接近方向",
@@ -123,9 +123,12 @@
     "fitStops": "配達先を拡大",
     "awardRookie": "見習いサンタ",
     "awardCourier": "聖夜の配達人",
-    "awardStar": "聖夜のスターサンタ",
+    "awardStar": "次のサンタクロースは君だよ",
     "resumeFlight": "操縦に戻る",
-    "dodgeGuide": "白い点が球の外なら回避"
+    "dodgeGuide": "白い点が球の外なら回避",
+    "remaining": "残り時間",
+    "addOrder": "追加で受注",
+    "awardTiers": "粉雪の配達員/煙突の案内人/鐘楼の御者/雪道の熟練者/聖夜の航海士/北風の騎士/星空の守り手/極光の達人/聖夜の伝説"
   },
   "en": {
     "title": "Santa on Shift",
@@ -251,9 +254,12 @@
     "fitStops": "Fit stops",
     "awardRookie": "Apprentice Santa",
     "awardCourier": "Christmas courier",
-    "awardStar": "Star of Christmas Eve",
+    "awardStar": "You're the next Santa Claus",
     "resumeFlight": "Return to flight",
-    "dodgeGuide": "Keep the white dot outside the sphere"
+    "dodgeGuide": "Keep the white dot outside the sphere",
+    "remaining": "Time left",
+    "addOrder": "Add an order",
+    "awardTiers": "Snow courier/Chimney guide/Bell tower driver/Snow trail expert/Christmas navigator/North wind rider/Starlight guardian/Aurora master/Christmas legend"
   },
   "es": {
     "title": "Santa de turno",
@@ -379,9 +385,12 @@
     "fitStops": "Ver destinos",
     "awardRookie": "Santa aprendiz",
     "awardCourier": "Mensajero de Navidad",
-    "awardStar": "Estrella de Nochebuena",
+    "awardStar": "Tú serás el próximo Papá Noel",
     "resumeFlight": "Volver al vuelo",
-    "dodgeGuide": "Saca el punto blanco de la esfera"
+    "dodgeGuide": "Saca el punto blanco de la esfera",
+    "remaining": "Tiempo restante",
+    "addOrder": "Añadir pedido",
+    "awardTiers": "Correo de nieve/Guía de chimeneas/Cochero de campanas/Experto en nieve/Navegante navideño/Jinete del norte/Guardián estelar/Maestro de auroras/Leyenda navideña"
   },
   "pt-BR": {
     "title": "Papai Noel de Plantão",
@@ -507,9 +516,12 @@
     "fitStops": "Ver destinos",
     "awardRookie": "Aprendiz de Noel",
     "awardCourier": "Entregador de Natal",
-    "awardStar": "Estrela da véspera",
+    "awardStar": "Você é o próximo Papai Noel",
     "resumeFlight": "Voltar ao voo",
-    "dodgeGuide": "Mantenha o ponto branco fora da esfera"
+    "dodgeGuide": "Mantenha o ponto branco fora da esfera",
+    "remaining": "Tempo restante",
+    "addOrder": "Adicionar pedido",
+    "awardTiers": "Entregador da neve/Guia das chaminés/Cocheiro dos sinos/Especialista da neve/Navegador natalino/Cavaleiro do norte/Guardião estelar/Mestre das auroras/Lenda do Natal"
   },
   "zh-Hans": {
     "title": "圣诞老人值夜班",
@@ -635,9 +647,12 @@
     "fitStops": "放大目的地",
     "awardRookie": "见习圣诞老人",
     "awardCourier": "圣诞信使",
-    "awardStar": "平安夜之星",
+    "awardStar": "你就是下一位圣诞老人",
     "resumeFlight": "返回驾驶",
-    "dodgeGuide": "让白点保持在球外"
+    "dodgeGuide": "让白点保持在球外",
+    "remaining": "剩余时间",
+    "addOrder": "追加订单",
+    "awardTiers": "初雪信使/烟囱向导/钟楼车手/雪道能手/圣夜领航员/北风骑士/星光守卫/极光大师/圣夜传奇"
   },
   "fr": {
     "title": "Le Père Noël de service",
@@ -763,9 +778,12 @@
     "fitStops": "Voir les arrêts",
     "awardRookie": "Apprenti Père Noël",
     "awardCourier": "Messager de Noël",
-    "awardStar": "Étoile du réveillon",
+    "awardStar": "Le prochain Père Noël, c’est toi",
     "resumeFlight": "Reprendre le pilotage",
-    "dodgeGuide": "Gardez le point blanc hors de la sphère"
+    "dodgeGuide": "Gardez le point blanc hors de la sphère",
+    "remaining": "Temps restant",
+    "addOrder": "Ajouter une commande",
+    "awardTiers": "Courrier des neiges/Guide des cheminées/Cocher du clocher/As des pistes/Pilote de Noël/Cavalier du nord/Gardien des étoiles/Maître des aurores/Légende de Noël"
   },
   "de": {
     "title": "Weihnachtsmann im Einsatz",
@@ -891,9 +909,12 @@
     "fitStops": "Lieferziele",
     "awardRookie": "Weihnachtslehrling",
     "awardCourier": "Weihnachtsbote",
-    "awardStar": "Stern der Heiligen Nacht",
+    "awardStar": "Du bist der nächste Weihnachtsmann",
     "resumeFlight": "Zur Steuerung",
-    "dodgeGuide": "Halte den weißen Punkt außerhalb der Kugel"
+    "dodgeGuide": "Halte den weißen Punkt außerhalb der Kugel",
+    "remaining": "Restzeit",
+    "addOrder": "Auftrag hinzufügen",
+    "awardTiers": "Schneebote/Kaminführer/Glockenkutscher/Schneepfadprofi/Weihnachtsnavigator/Nordwindreiter/Sternenhüter/Polarlichtmeister/Weihnachtslegende"
   },
   "ko": {
     "title": "산타의 야간 근무",
@@ -1019,9 +1040,12 @@
     "fitStops": "목적지 확대",
     "awardRookie": "견습 산타",
     "awardCourier": "성탄 배달원",
-    "awardStar": "성탄 전야의 별",
+    "awardStar": "다음 산타클로스는 바로 너야",
     "resumeFlight": "조종으로 돌아가기",
-    "dodgeGuide": "흰 점을 구 밖으로 이동하세요"
+    "dodgeGuide": "흰 점을 구 밖으로 이동하세요",
+    "remaining": "남은 시간",
+    "addOrder": "주문 추가",
+    "awardTiers": "눈꽃 배달원/굴뚝 길잡이/종탑 마부/눈길 전문가/성탄 항해사/북풍 기사/별빛 수호자/오로라 명인/성탄의 전설"
   },
   "ru": {
     "title": "Санта на смене",
@@ -1147,9 +1171,12 @@
     "fitStops": "К адресам",
     "awardRookie": "Ученик Санты",
     "awardCourier": "Рождественский курьер",
-    "awardStar": "Звезда Сочельника",
+    "awardStar": "Следующий Санта-Клаус — это ты",
     "resumeFlight": "К управлению",
-    "dodgeGuide": "Выведите белую точку за пределы сферы"
+    "dodgeGuide": "Выведите белую точку за пределы сферы",
+    "remaining": "Осталось",
+    "addOrder": "Добавить заказ",
+    "awardTiers": "Снежный курьер/Проводник у труб/Звонкий ямщик/Знаток снегов/Зимний штурман/Северный всадник/Хранитель звёзд/Мастер сияния/Легенда Рождества"
   },
   "it": {
     "title": "Babbo Natale di turno",
@@ -1275,9 +1302,12 @@
     "fitStops": "Vedi le tappe",
     "awardRookie": "Babbo Natale apprendista",
     "awardCourier": "Corriere di Natale",
-    "awardStar": "Stella della vigilia",
+    "awardStar": "Il prossimo Babbo Natale sei tu",
     "resumeFlight": "Torna ai comandi",
-    "dodgeGuide": "Porta il punto bianco fuori dalla sfera"
+    "dodgeGuide": "Porta il punto bianco fuori dalla sfera",
+    "remaining": "Tempo rimasto",
+    "addOrder": "Aggiungi ordine",
+    "awardTiers": "Corriere della neve/Guida dei camini/Cocchiere delle campane/Esperto delle nevi/Navigatore di Natale/Cavaliere del nord/Custode stellare/Maestro delle aurore/Leggenda di Natale"
   },
   "zh-Hant": {
     "title": "聖誕老人值夜班",
@@ -1403,9 +1433,12 @@
     "fitStops": "放大目的地",
     "awardRookie": "見習聖誕老人",
     "awardCourier": "聖誕信使",
-    "awardStar": "平安夜之星",
+    "awardStar": "你就是下一位聖誕老人",
     "resumeFlight": "返回駕駛",
-    "dodgeGuide": "讓白點保持在球外"
+    "dodgeGuide": "讓白點保持在球外",
+    "remaining": "剩餘時間",
+    "addOrder": "追加訂單",
+    "awardTiers": "初雪信使/煙囪嚮導/鐘樓車手/雪道高手/聖夜領航員/北風騎士/星光守衛/極光大師/聖夜傳奇"
   },
   "id": {
     "title": "Sinterklas Jaga Malam",
@@ -1531,9 +1564,12 @@
     "fitStops": "Lihat tujuan",
     "awardRookie": "Santa magang",
     "awardCourier": "Kurir Natal",
-    "awardStar": "Bintang Malam Natal",
+    "awardStar": "Kamulah Sinterklas berikutnya",
     "resumeFlight": "Kembali terbang",
-    "dodgeGuide": "Jaga titik putih di luar bola"
+    "dodgeGuide": "Jaga titik putih di luar bola",
+    "remaining": "Waktu tersisa",
+    "addOrder": "Tambah pesanan",
+    "awardTiers": "Kurir salju/Pemandu cerobong/Kusir lonceng/Ahli jalur salju/Navigator Natal/Penunggang angin utara/Penjaga bintang/Maestro aurora/Legenda Natal"
   },
   "tr": {
     "title": "Noel Baba Görevde",
@@ -1659,9 +1695,12 @@
     "fitStops": "Duraklara odaklan",
     "awardRookie": "Çırak Noel Baba",
     "awardCourier": "Noel kuryesi",
-    "awardStar": "Noel arifesi yıldızı",
+    "awardStar": "Bir sonraki Noel Baba sensin",
     "resumeFlight": "Uçuşa dön",
-    "dodgeGuide": "Beyaz noktayı kürenin dışında tut"
+    "dodgeGuide": "Beyaz noktayı kürenin dışında tut",
+    "remaining": "Kalan süre",
+    "addOrder": "Sipariş ekle",
+    "awardTiers": "Kar kuryesi/Baca rehberi/Çan sürücüsü/Kar yolu ustası/Noel kılavuzu/Kuzey süvarisi/Yıldız koruyucusu/Kutup ışığı ustası/Noel efsanesi"
   },
   "vi": {
     "title": "Ông già Noel trực đêm",
@@ -1787,9 +1826,12 @@
     "fitStops": "Xem điểm giao",
     "awardRookie": "Ông già Noel tập sự",
     "awardCourier": "Người giao quà Giáng sinh",
-    "awardStar": "Ngôi sao đêm Giáng sinh",
+    "awardStar": "Bạn chính là ông già Noel tiếp theo",
     "resumeFlight": "Trở lại điều khiển",
-    "dodgeGuide": "Đưa chấm trắng ra ngoài khối cầu"
+    "dodgeGuide": "Đưa chấm trắng ra ngoài khối cầu",
+    "remaining": "Thời gian còn lại",
+    "addOrder": "Nhận thêm đơn",
+    "awardTiers": "Sứ giả tuyết/Hướng dẫn ống khói/Phu xe tháp chuông/Tay lái đường tuyết/Hoa tiêu Giáng sinh/Kỵ sĩ gió bắc/Người giữ ánh sao/Bậc thầy cực quang/Huyền thoại Giáng sinh"
   },
   "th": {
     "title": "ซานต้าเข้ากะ",
@@ -1915,8 +1957,11 @@
     "fitStops": "ขยายจุดส่ง",
     "awardRookie": "ซานต้าฝึกหัด",
     "awardCourier": "ผู้ส่งของขวัญคริสต์มาส",
-    "awardStar": "ดาวเด่นแห่งคืนคริสต์มาส",
+    "awardStar": "ซานตาคลอสคนต่อไปคือคุณ",
     "resumeFlight": "กลับไปบังคับเลื่อน",
-    "dodgeGuide": "ให้จุดสีขาวอยู่นอกทรงกลม"
+    "dodgeGuide": "ให้จุดสีขาวอยู่นอกทรงกลม",
+    "remaining": "เวลาที่เหลือ",
+    "addOrder": "รับงานเพิ่ม",
+    "awardTiers": "ผู้ส่งของหิมะ/ผู้นำทางปล่องไฟ/สารถีหอระฆัง/ผู้ชำนาญทางหิมะ/ต้นหนคริสต์มาส/อัศวินลมเหนือ/ผู้พิทักษ์แสงดาว/จ้าวแห่งแสงเหนือ/ตำนานคริสต์มาส"
   }
 }
