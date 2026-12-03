@@ -61,7 +61,6 @@ test('4場面で別の曲をループし、停止・消音・再開とボタン�
   expect((await state()).starts).toBe(preparation.starts)
   await tap(page, 'confirm')
   await page.clock.fastForward(1100)
-  await tap(page, 'board')
   for (let i = 0; i < 6; i++) await page.clock.fastForward(200)
   await song(27)
   const flightAudio = await state()
@@ -82,7 +81,7 @@ test('4場面で別の曲をループし、停止・消音・再開とボタン�
   await song(38)
   await tap(page, 'home')
   await song(33)
-  await expect(act(page, 'start')).toBeEnabled()
+  await expect(act(page, 'chooseRental')).toBeEnabled()
 })
 
 for (const fault of ['broken audio', 'network failure'] as const) {

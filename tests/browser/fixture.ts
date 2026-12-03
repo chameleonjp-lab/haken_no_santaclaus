@@ -6,6 +6,7 @@ export const tap = (p: Page, id: string) =>
 
 export async function openGame(page: Page) {
   await page.goto('./')
+  await act(page, 'chooseRental').click({force: true})
   await expect(act(page, 'start')).toBeEnabled({ timeout: 20000 })
 }
 

@@ -283,13 +283,11 @@ export function canScheduleAttack(s: RunState) {
   return !sweepContacts(from, impact, 0, 1).length &&
     (!target || roofEntry(from, impact, target) === null)
 }
-const warningDelays = [6, 8, 5] as const
 const attackDuration = 3
+// Eligible flight time before the first warning, then clear air between encounters.
 function warningDelay(s: RunState) {
   const count = s.attacks.sortieCount
-  const previousAttack = count ? attackDuration : 0
-  // Scale warning-to-warning time, including the previous attack's animation.
-  return (previousAttack + warningDelays[count % warningDelays.length]) / 1.5 - previousAttack
+  return count === 0 ? 3.2 : [1.2, 1.8, 1.5][(count - 1) % 3]
 }
 function attacks(s: RunState, e: Effect[]) {
   const f = s.vehicle.flight
@@ -697,9 +695,10 @@ export function applyCommand(state: RunState, c: Command): Transition {
       }
       break
     case 'board':
-      if (v.phase === 'summoned' && s.route.confirmed && routeValid(s)) {
+      if ((warehouse || v.phase === 'summoned') && s.route.confirmed && routeValid(s)) {
         v.phase = 'boarding'
-        v.completesAt = clean(s.now + 1)
+        v.boardingStartedAt = s.now
+        v.completesAt = clean(s.now + (warehouse ? 2 : 1))
       }
       break
     case 'setEvasion':

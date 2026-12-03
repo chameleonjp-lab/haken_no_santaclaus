@@ -88,6 +88,7 @@ export type Vehicle = {
     | 'boarding'
     | 'flying'
     | 'landing'
+  boardingStartedAt?: Sec
   completesAt: Sec | null
   position: Vec3
   forward: Vec3

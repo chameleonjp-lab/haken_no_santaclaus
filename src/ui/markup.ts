@@ -101,7 +101,7 @@ export function homeArt(t: Tr) {
     '</p></div>'
   )
 }
-export function home(t: Tr, name: string) {
+export function home(t: Tr, name: string, choosing: boolean) {
   const rent = (['small', 'medium', 'large'] as const)
     .map((k) => {
       const r = RENTALS[k]
@@ -133,27 +133,25 @@ export function home(t: Tr, name: string) {
       'glass icon',
       'aria-label="' + esc(t('settings')) + '"',
     ) +
-    '</nav><section class="ticket"><div class="ticket-head"><h2>' +
+    '</nav><section class="ticket"><div class="ticket-head">' + (choosing ? '<h2>' +
     esc(t('rental')) +
-    '</h2><label class="name"><span>' +
+    '</h2>' : '') + '<label class="name"><span>' +
     esc(t('name')) +
     '</span><input id="name" maxlength="20" autocomplete="off" value="' +
     esc(name) +
     '" placeholder="' +
     esc(t('namePlaceholder')) +
-    '"></label></div><div class="rentals">' +
-    rent +
-    '</div>' +
-    button('start', 'loading', t, 'primary start', '', true) +
+    '"></label></div>' +
+    (choosing ? '<div class="rentals">' + rent + '</div>' + button('start', 'loading', t, 'primary start', '', true) : button('chooseRental', 'rental', t, 'primary start')) +
     '<p role="alert" hidden>' + esc(t('loadError')) + '</p>' +
     '<div class="aux">' +
     share(t) +
     button('help', 'help', t) +
-    button('rank', 'ranking', t) +
+    button('rank', 'ranking', t) + (choosing ? button('home', 'back', t) : '') +
     '</div></section>'
   )
 }
-export function updateHomeRental(root: HTMLElement, t: Tr, kind: ReindeerType, ready: string) {
+export function updateHomeRental(root: HTMLElement, t: Tr, kind: ReindeerType, ready: string, choosing: boolean) {
   for (const rental of root.querySelectorAll<HTMLElement>('.rental')) {
     const selected = rental.dataset.value === kind
     rental.setAttribute('aria-pressed', String(selected))
@@ -161,9 +159,9 @@ export function updateHomeRental(root: HTMLElement, t: Tr, kind: ReindeerType, r
     rental.querySelector('.pin')!.textContent = selected ? '✓' : ''
   }
   const start = root.querySelector<HTMLButtonElement>('.start')!
-  start.dataset.act = ready === 'error' ? 'retry' : 'start'
-  start.textContent = t(ready === 'error' ? 'retry' : ready === 'ready' ? 'start' : 'loading')
-  start.disabled = ready === 'loading'
+  start.dataset.act = ready === 'error' ? 'retry' : choosing ? 'start' : 'chooseRental'
+  start.textContent = t(ready === 'error' ? 'retry' : !choosing ? 'rental' : ready === 'ready' ? 'start' : 'loading')
+  start.disabled = choosing && ready === 'loading'
   root.querySelector<HTMLElement>('[role="alert"]')!.hidden = ready !== 'error'
 }
 
@@ -199,27 +197,16 @@ export function result(t: Tr, r: Result, ranks: string) {
   const row = (k: Key, v: string | number) =>
     '<div><dt>' + esc(t(k)) + '</dt><dd>' + esc(v) + '</dd></div>'
   return (
-    '<section class="paper result"><div class="dateline">✦　12 / 24</div><h1>' +
-    esc(t('results')) +
-    '</h1><div class="result-total">' +
-    r.finalScore +
-    ' <small>' +
-    esc(t('score')) +
-    '</small></div><p>' +
-    esc(t(r.rental.reindeerType)) +
-    ' · ' +
-    esc(t('quota')) +
-    ' ' +
-    r.delivered +
-    ' / 8</p><div class="actions">' +
-    button('again', 'again', t, 'primary') +
-    share(t, r) +
-    button('home', 'home', t) +
-    button('rank', 'ranking', t) +
-    '</div><h2>' +
+    '<section class="paper result" aria-label="' + esc(t('results')) + '"><div class="result-summary"><h1 class="award">' +
+    esc(t(r.delivered >= 8 ? 'awardStar' : r.delivered > 0 ? 'awardCourier' : 'awardRookie')) +
+    '</h1><div class="result-total">' + r.finalScore + ' <small>' + esc(t('score')) +
+    '</small></div></div><details class="result-details"><summary>' + esc(t('receipt')) +
+    '</summary><div class="ledger"><p>' + esc(t(r.rental.reindeerType)) + ' · ' +
+    esc(t('quota')) + ' ' + r.delivered + ' / 8</p><div class="actions">' + share(t, r) +
+    button('rank', 'ranking', t) + '</div><h2>' +
     esc(t('ranking')) +
     '</h2>' +
-    ranks +
+    '<div class="result-ranks">' + ranks + '</div>' +
     '<h2>' +
     esc(t('receipt')) +
     '</h2><dl>' +
@@ -258,7 +245,8 @@ export function result(t: Tr, r: Result, ranks: string) {
           '　−' + x.penalty + '</li>',
       )
       .join('') +
-    '</ol></section>'
+    '</ol><aside id="save-state"></aside></div></details><div class="result-actions">' +
+    button('again', 'again', t, 'primary') + button('home', 'home', t) + '</div></section>'
   )
 }
 const waitingOrders = (s: RunState) => Object.values(s.orders).filter(o => o.phase === 'awaitingPickup')
@@ -272,11 +260,10 @@ export function dispatch(t: Tr, s: RunState) {
     const meters = Math.round(distance)
     const seconds = Math.ceil(distance / s.rental.forwardSpeed)
     return `<li class="dispatch-card">
-      <div class="request-meta"><span>#${String(o.n + 1).padStart(3, '0')}</span><time data-exp="${o.expiresAt}">${Math.ceil(o.expiresAt - s.now)}s</time></div>
-      <h3>${icons[o.gift]} ${esc(t(o.gift))}</h3>
-      <div class="request-trip"><span>${esc(t('warehouse'))}</span><span>${readOrder(h.id, t)}</span></div>
-      <div class="request-bottom"><span>${meters} m · ${esc(t('fromDepot'))} ${seconds} s</span>
-      ${button('accept', full ? 'capacityFull' : 'accept', t, 'terminal', `data-index="${i}" data-order="${esc(o.orderId)}"`, full)}</div></li>`
+      <span class="gift-tile" aria-hidden="true">${icons[o.gift]}</span>
+      <div class="request-copy"><div class="request-meta"><span>#${String(o.n + 1).padStart(3, '0')}</span><time data-exp="${o.expiresAt}">${Math.ceil(o.expiresAt - s.now)}s</time></div>
+      <h3>${esc(t(o.gift))}</h3><span class="request-trip">${readOrder(h.id, t)} · ${meters} m · ${seconds} s</span></div>
+      ${button('accept', full ? 'capacityFull' : 'accept', t, 'terminal', `data-index="${i}" data-order="${esc(o.orderId)}"`, full)}</li>`
   }).join('')
   return `<ol class="dispatch-list">${offers}</ol>` + (waiting.length ?
     `<h3>${esc(t('waiting'))}</h3><ul class="accepted-list">${waiting.map(o => `<li>${icons[o.gift]} ${esc(t(o.gift))} · ${readOrder(o.houseId,t)}</li>`).join('')}</ul>` : '')
@@ -445,7 +432,7 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
   return (
     '<div class="map-slot"><div class="map">' + routeMap(s, points, edit, false, townView) + '</div></div>' +
     (edit ? '<div class="trace-actions">' + button('toggleMap', townView ? 'fitStops' : 'wholeTown', t) + button('clearTrace','redraw',t) +
-      button('confirm','confirm',t,'primary','',true) + '</div>' : '') +
+      button('confirm','board',t,'primary','',true) + '</div>' : '') +
     '<div class="manifest-details">' +
     (edit ? '<p class="trace-hint">' + esc(t('traceHint')) + '</p>' : '') +
     (s.vehicle.flight?.mode === 'delivery' ? guide(t) : '') +

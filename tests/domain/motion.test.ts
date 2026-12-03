@@ -62,7 +62,7 @@ test('帰還の歩幅を保ったまま、着地の最初の姿勢へつなが�
   s.currentSortie = { sortieId: 'x', departedAt: 10, parcelIds: ['p'] }
   s.now = 40
   s.vehicle.phase = 'flying'
-  s.vehicle.flight = { mode: 'safeReturn' } as NonNullable<
+  s.vehicle.flight = { mode: 'safeReturn', distance: 20 } as NonNullable<
     typeof s.vehicle.flight
   >
   const flying = gaitTime(s, 'medium', 40, 1, 20)
@@ -70,8 +70,21 @@ test('帰還の歩幅を保ったまま、着地の最初の姿勢へつなが�
   s.vehicle.flight = null
   const landing = gaitTime(s, 'medium', 40, 0, 20)
   assert.equal(flying, landing)
-  assert.ok(Math.abs(landing - (30.62 - 3)) < 1e-9)
+  assert.ok(Math.abs(landing - (.62 + 20/5.5)) < 1e-9)
 })
+test('飛行中の脚は移動距離に同期し、停止中は進まず、速いレンタルほど周期が短い', () => {
+  const state = createReadyState()
+  state.vehicle.phase = 'flying'
+  let previous = 0
+  for (const [kind, meters] of [['large', 9], ['medium', 12], ['small', 18]] as const) {
+    state.vehicle.flight = { distance: meters } as NonNullable<typeof state.vehicle.flight>
+    const phase = gaitTime(state, kind, 1, 1, 0)
+    assert.equal(gaitTime(state, kind, 1.4, 1, 0), phase)
+    assert.ok(phase > previous)
+    previous = phase
+  }
+})
+
 test('描画を作り直しても最後の盗難の退去だけを引き継ぎ、事故・再戦で消える', () => {
   const s = createReadyState(),
     cues = new MotionCues()
@@ -101,7 +114,7 @@ test('描画を作り直しても最後の盗難の退去だけを引き継ぎ�
     at: 2,
     penalty: 250,
   })
-  s.vehicle.flight = { mode: 'safeReturn' } as NonNullable<
+  s.vehicle.flight = { mode: 'safeReturn', distance: 20 } as NonNullable<
     typeof s.vehicle.flight
   >
   assert.equal(leavingWithLastParcel(s, cues.warning), true)

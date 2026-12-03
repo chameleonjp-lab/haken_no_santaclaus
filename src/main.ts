@@ -62,6 +62,7 @@ let lang = detect(prefs.lang, navigator.languages),
   kind: ReindeerType = 'medium',
   name = '',
   s = createReadyState()
+let previewScene: NightScene | undefined
 let scene: NightScene | undefined,
   readiness = 'loading',
   panel = '',
@@ -75,7 +76,8 @@ let page = 0,
 let topRows: typeof rankData = [],
   topStatus = 'loading',
   topRequest = 0
-let homeLanguage: Lang | undefined
+let choosing = false
+let homeLanguage: string | undefined
 let signature = '',
   panelSignature = '',
   messageUntil = 0,
@@ -303,7 +305,8 @@ function pause(gap = false) {
   retiring = false
   paint(true)
 }
-function reset() {
+function reset(replay = false) {
+  choosing = replay
   s = createReadyState()
   claimedUntil = 0
   clearInput()
@@ -430,24 +433,28 @@ function paint(force = false) {
   const stamp = statusStamp(),
     homePage = s.phase === 'ready',
     finished = s.phase === 'finished',
-    key = [stamp, lang, kind, readiness, topStatus].join('/')
+    key = [stamp, lang, kind, choosing, readiness, topStatus].join('/')
   if (force || signature !== key) {
     signature = key
     const mode = homePage ? 'home' : finished ? 'finished' : 'working'
-    shell.className = mode
+    shell.className = mode + (homePage && choosing ? ' choosing' : '')
     if (!homePage) homeLanguage = undefined
     if (homePage) {
-      if (homeLanguage !== lang) {
-        art.innerHTML = homeArt(t)
-        surface.innerHTML = home(t, name)
-        homeLanguage = lang
+      if (homeLanguage !== lang + choosing) {
+        art.innerHTML = choosing ? '' : homeArt(t)
+        surface.innerHTML = home(t, name, choosing)
+        homeLanguage = lang + choosing
       }
-      updateHomeRental(surface, t, kind, readiness)
+      updateHomeRental(surface, t, kind, readiness, choosing)
     } else if (finished && s.result) {
       art.replaceChildren()
-      surface.innerHTML =
-        result(t, s.result, rankRows(t, topRows, topStatus)) +
-        '<aside id="save-state"></aside>'
+      if (!surface.querySelector('.result')) {
+        surface.innerHTML = result(t, s.result, rankRows(t, topRows, topStatus))
+      } else {
+        const board = surface.querySelector('.result-ranks')!
+        const rows = rankRows(t, topRows, topStatus)
+        if (board.innerHTML !== rows) board.innerHTML = rows
+      }
     } else {
       art.replaceChildren()
       surface.innerHTML = work(t, s)
@@ -591,18 +598,24 @@ function frame(wall: number) {
   if (wall >= messageUntil && toast.classList.contains('visible'))
     toast.classList.remove('visible')
   const home = s.phase === 'ready',
-    show = home || s.phase === 'active'
-  motionInput.homeTime = homeClock.sample(wall, home && !document.hidden)
+    ceremony = s.phase === 'finished' || (home && !choosing),
+    show = home || ceremony || s.phase === 'active'
+  motionInput.homeTime = homeClock.sample(wall, (home || ceremony) && !document.hidden)
+  if (!scene && previewScene?.cast.humans && home && !document.hidden && wall - lastTiming > 42) {
+    previewScene.portrait(false, motionInput.homeTime, kind)
+    lastTiming = wall
+  }
   if (
     scene &&
-    readiness === 'ready' &&
+    (readiness === 'ready' || (ceremony && scene.cast.humans)) &&
     show &&
     !document.hidden &&
-    (!home || wall - lastTiming > 42)
+    (!(home || ceremony) || wall - lastTiming > 42)
   ) {
     motionInput.reading = panel === 'dispatch' || panel === 'route'
     motionInput.selected = panel === 'dispatch' && s.now - motionInput.acceptedAt < 0.4
-    scene.draw(
+    if (ceremony) scene.portrait(s.phase === 'finished', motionInput.homeTime, s.rental.reindeerType)
+    else scene.draw(
       s,
       home ? kind : s.rental.reindeerType,
       Math.min(dt, 0.25),
@@ -677,6 +690,12 @@ function act(el: HTMLElement) {
     case 'bind':
       binding = d.key!
       break
+    case 'chooseRental':
+      choosing = true
+      selectRental(kind)
+      paint(true)
+      shell.focus({ preventScroll: true })
+      break
     case 'rental':
       if (s.phase === 'ready') selectRental(d.value as ReindeerType)
       break
@@ -741,7 +760,7 @@ function act(el: HTMLElement) {
       if (s.route.version !== rv.routeVersion) {
         command({ type: 'confirmRoute', payload: { routeVersion: s.route.version } })
         if (s.route.confirmed) {
-          command({ type: 'summon', payload: { routeVersion: s.route.version } })
+          command({ type: 'board', payload: { routeVersion: s.route.version } })
           setPanel('')
         }
       }
@@ -778,7 +797,7 @@ function act(el: HTMLElement) {
       break
     case 'again':
     case 'home':
-      reset()
+      reset(a === 'again')
       break
     case 'next':
       if (nextPage !== null) void fetchPage(nextPage)
@@ -1093,7 +1112,9 @@ function selectRental(selected: ReindeerType) {
         current.renderer.getContext().isContextLost()
       )
         return
-      current.draw(
+      if (s.phase === 'finished' || (s.phase === 'ready' && !choosing))
+        current.portrait(s.phase === 'finished', motionInput.homeTime, selected)
+      else current.draw(
         s,
         selected,
         0,
@@ -1115,6 +1136,7 @@ function selectRental(selected: ReindeerType) {
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault()
   sceneVersion++
+  previewScene = undefined
   rentalVersion++
   pause()
   readiness = 'loading'
@@ -1133,16 +1155,23 @@ async function loadScene() {
     if (contentErrors.length)
       throw new Error('Invalid town data: ' + contentErrors[0])
     contentReady = true
-    const next = await NightScene.load(canvas)
+    const next = await NightScene.load(canvas, (preview) => {
+      if (version === sceneVersion && s.phase === 'ready') {
+        previewScene = preview
+        preview.portrait(false, 0, kind)
+      }
+    })
     if (version !== sceneVersion) {
       next.dispose()
       return
     }
+    previewScene = undefined
     scene = next
     scene.quality(prefs.quality === 'low')
     selectRental(s.phase === 'ready' ? kind : s.rental.reindeerType)
   } catch (e) {
     if (version !== sceneVersion) return
+    previewScene = undefined
     console.error('Santa scene:', e)
     readiness = 'error'
   }

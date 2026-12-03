@@ -124,6 +124,7 @@ export interface DeerFrame {
   phase: Vehicle['phase']
   progress: number
   home: boolean
+  watching?: boolean
   strideTime: number
   lateral: number
   vertical: number
@@ -171,9 +172,7 @@ export class ReindeerMotion {
     this.pose.reset()
     this.gait.setEffectiveWeight(weight)
     this.gait.time =
-      ((f.strideTime % this.gait.getClip().duration) +
-        this.gait.getClip().duration) %
-      this.gait.getClip().duration
+      (f.strideTime % 1) * this.gait.getClip().duration
     this.mixer.update(0)
     const impulse = boarding
       ? pulse(p - c.brace, 0.38 - c.brace, c.push - c.brace)
@@ -265,6 +264,7 @@ export class ReindeerMotion {
           bone.quaternion.slerp(identity, 1 - (12 * rad) / angle)
       }
     }
+    if (f.watching) turn(c.neck, -4, 13 - 6 * Math.sin(tau * f.time / 5))
     if (this.kind === 'large')
       turn('TailTip', 0, f.lateral * 3 + f.accident * 3 * swing)
   }

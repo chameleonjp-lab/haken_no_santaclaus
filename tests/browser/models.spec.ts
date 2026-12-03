@@ -50,8 +50,20 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
     if (request.url().endsWith('.glb'))
       loads.push(request.url().split('/').pop()!)
   })
-  await openGame(game)
+  let loadMotion!: () => void
+  const gate = new Promise<void>(resolve => { loadMotion = resolve })
+  await game.route('**/human-motion-*.js', async route => { await gate; await route.continue() })
+  await game.goto('./')
   const parts = () => game.evaluate(() => window.renderedSantaParts())
+  await expect.poll(parts, {timeout: 20000}).toContain('Santa')
+  expect(await parts()).toContain('DeliveryCourier')
+  expect(await parts()).not.toContain('Krampus')
+  const headPose = () => game.evaluate(() => window.visibleJoint('Head', 'Santa'))
+  const rest = await headPose()
+  loadMotion()
+  await expect.poll(async () => { await game.clock.fastForward(180); return headPose() }, {timeout: 20000}).not.toEqual(rest)
+  await tap(game, 'chooseRental')
+  await expect(act(game, 'start')).toBeEnabled({timeout: 20000})
   await expect.poll(parts).toContain('DeliverySleigh')
   expect(await parts()).toEqual(
     expect.arrayContaining(['ReindeerBellMesh', 'DeliveryCourier']),
@@ -130,8 +142,8 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   const boxes = async () =>
     (await parts()).filter((n) => /^Parcel_\d_\d$/.test(n))
   expect(await boxes()).toHaveLength(1)
-  await tap(game, 'board')
-  await game.clock.fastForward(900)
+  await game.clock.fastForward(700)
+  await game.clock.fastForward(200)
   await game.clock.fastForward(200)
   expect(await parts()).toEqual(
     expect.arrayContaining([

@@ -179,6 +179,22 @@ function town() {
     )
     p.put('box', '#efe3c5', x + 0.8, 1.02, 11.28, 0.38, 0.035, 0.27)
   }
+  // Lit firs and a garland frame the depot entrance and the two portrait scenes.
+  for (const side of [-1, 1]) {
+    const x = side * 2.45, z = 22.2
+    pine(p, x, 0, z, 3.65)
+    for (let i = 0; i < 23; i++) {
+      const y = .6 + .118 * i, a = i * 1.04, radius = (3.6 - y) * .28
+      p.put('ball', i % 3 ? '#ffe3a1' : '#bd263e', x + radius * Math.cos(a), y, z + radius * Math.sin(a), .082, .092, .082)
+    }
+    parcel(p, x - .35, .22, z + .75, .45, '#9f2336')
+    parcel(p, x + .15, .15, z + .95, .3, '#347452')
+  }
+  for (let i = 0; i <= 34; i++) {
+    const x = (i - 17) * .16, y = 3.32 - .45 * Math.cos(x * .55)
+    p.put('ball', '#215e44', x, y, 21.8, .17, .13, .11)
+    if (i % 2 === 0) p.put('ball', i % 4 ? '#ffc878' : '#aa253a', x, y - .11, 21.91, .055, .07, .055)
+  }
   // Counter at the actual reach of the courier's rigid right glove.
   p.put('box', '#946245', 0.29, 0.67, 16.52, 1.52, 0.1, 0.77)
   p.put('box', '#b77c52', -0.12, 0.865, 16.35, 0.52, 0.1, 0.46)
@@ -265,6 +281,25 @@ function giftMesh(size: number, color: string) {
   parcel(p, 0, 0, 0, size, color)
   return p.mesh()
 }
+function portraitShadows() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 64
+  const ctx = canvas.getContext('2d')!
+  const shade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+  shade.addColorStop(0, '#1a1524aa')
+  shade.addColorStop(.52, '#21203265')
+  shade.addColorStop(1, '#27263700')
+  ctx.fillStyle = shade
+  ctx.fillRect(0, 0, 64, 64)
+  const material = new T.MeshBasicMaterial({ map: new T.CanvasTexture(canvas), transparent: true, depthWrite: false })
+  const shadow = new T.Mesh(new T.PlaneGeometry(1, 1), material)
+  shadow.rotation.x = -Math.PI / 2
+  const group = new T.Group()
+  group.add(shadow, shadow.clone(), shadow.clone(), shadow.clone())
+  group.visible = false
+  return group
+}
+
 function housePlate() {
   const canvas = document.createElement('canvas')
   canvas.width = 256
@@ -323,6 +358,7 @@ export class NightScene {
   )
   private glitter: T.Points
   private krampus = new T.Group()
+  private foeAcross = V()
   private foeMotion?: KrampusMotion
   private socketOffset = V()
   private parcelTilt = new T.Euler()
@@ -395,6 +431,7 @@ export class NightScene {
     slot,
   }))
   private activePickup = ''
+  private flightDistance = 0
   private workTime = -Infinity
   private lateral = 0
   private vertical = 0
@@ -451,6 +488,7 @@ export class NightScene {
       moon,
       town(),
       this.cast.rig,
+      this.shadows,
       this.player,
       this.cast.foreman,
       this.marker,
@@ -527,17 +565,23 @@ export class NightScene {
     this.observer.observe(canvas)
     this.resize()
   }
-  static async load(c: HTMLCanvasElement) {
+  static async load(c: HTMLCanvasElement, preview: (scene: NightScene) => void) {
     const s = new NightScene(c)
     try {
-      const g = await loadModel('krampus')
-      s.krampus.add(g.scene)
-      s.foeMotion = new KrampusMotion(g.scene, g.animations)
-      s.stolenGift = new T.Group()
-      s.stolenGift.name = 'StolenParcel'
-      s.foeMotion.socket.add(s.stolenGift)
-      s.krampus.visible = false
-      await s.cast.loadPeopleAndSleigh()
+      await s.cast.loadPeople()
+      preview(s)
+      await Promise.all([
+        s.cast.loadHumanMotion(),
+        s.cast.loadSleigh(),
+        loadModel('krampus').then(g => {
+          s.krampus.add(g.scene)
+          s.foeMotion = new KrampusMotion(g.scene, g.animations)
+          s.stolenGift = new T.Group()
+          s.stolenGift.name = 'StolenParcel'
+          s.foeMotion.socket.add(s.stolenGift)
+          s.krampus.visible = false
+        }),
+      ])
       return s
     } catch (e) {
       s.dispose()
@@ -554,17 +598,6 @@ export class NightScene {
     this.renderer.setPixelRatio(dpr)
     this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
-    if (this.lastHome) {
-      const mobile = width < 640
-      this.camera.setViewOffset(
-        width,
-        height,
-        -width * (mobile ? 0.2 : 0.2),
-        height * (mobile ? 0.14 : -0.03),
-        width,
-        height,
-      )
-    } else this.camera.clearViewOffset()
     this.camera.updateProjectionMatrix()
   }
   quality(low: boolean) {
@@ -707,6 +740,54 @@ export class NightScene {
     this.crowd.instanceMatrix.needsUpdate = true
     this.crowdSled.instanceMatrix.needsUpdate = true
   }
+  private shadows = portraitShadows()
+  private portraitActive = false
+  private setPortrait(active: boolean) {
+    if (active === this.portraitActive) return
+    this.portraitActive = active
+    this.shadows.visible = active
+    for (const item of [this.crowd, this.arms, this.legs, this.workBoxes, this.distantGifts, this.crowdSled])
+      item.visible = !active
+    if (active) {
+      for (const item of [this.heldGift, this.pickupGift, this.addressSlip, this.krampus, this.playerMarker,
+        this.dangerRing, this.marker, this.plate.sprite, ...this.beltGifts.map(b => b.mesh),
+        ...this.deliveries.flatMap(d => [d.gift, d.windows, d.flash])]) item.visible = false
+    }
+    this.readyFrame = true
+  }
+
+  portrait(finished: boolean, time: number, kind: ReindeerType) {
+    this.setPortrait(true)
+    this.lastHome = false
+    this.resize()
+    this.player.position.set(finished ? .42 : .55, 0, 25)
+    this.player.rotation.set(0, -1.22, 0)
+    this.cast.foreman.visible = true
+    this.cast.foreman.position.set(finished ? -.34 : -.55, 0, 25)
+    this.cast.foreman.rotation.set(0, 1.16, 0)
+    const rig = this.cast.rig
+    rig.visible = finished
+    rig.position.set(-1.7, 0, 20.9)
+    rig.rotation.set(0, 1.04, 0)
+    if (finished) this.cast.parkRental(kind, time, -.15)
+    this.cast.humans?.portrait(time, finished)
+    for (const [i, shadow] of this.shadows.children.entries()) {
+      shadow.visible = i < 2 || finished
+      const position = i === 0 ? this.player.position : i === 1 ? this.cast.foreman.position : rig.position
+      shadow.position.set(position.x, .005, position.z)
+      if (i === 3) shadow.position.addScaledVector(this.lookDir.set(Math.sin(rig.rotation.y), 0, Math.cos(rig.rotation.y)), 3.36)
+      shadow.scale.set(i < 2 ? .95 : 2.0, i < 2 ? .75 : 1.4, 1)
+    }
+    this.keyLight.intensity = 39
+    this.keyLight.position.set(-1, 3, 27.5)
+    this.glitter.position.set(0, -(time * .24) % 3, 25)
+    const aspect = this.camera.aspect
+    const distance = Math.max(finished ? 3.95 : 2.55, (finished ? 3.3 : 1.75) / aspect)
+    this.camera.position.set(0, 1.45 + distance * .13, 25 + distance)
+    this.camera.lookAt(0, 1.12, 25)
+    this.renderer.render(this.scene, this.camera)
+  }
+
   draw(
     s: RunState,
     kind: ReindeerType,
@@ -716,6 +797,9 @@ export class NightScene {
     cues = new MotionCues(),
     sound?: (name: WorkshopSound) => void,
   ) {
+    this.setPortrait(false)
+    this.keyLight.intensity = 68
+    this.cast.rig.visible = true
     this.cast.showRental(kind)
     if (this.lastHome !== home) {
       this.lastHome = home
@@ -740,7 +824,9 @@ export class NightScene {
     const v = s.vehicle,
       fly = v.phase === 'flying',
       rig = this.cast.rig
-    const progress = clamp01(1 - ((v.completesAt ?? s.now) - s.now))
+    const duration = v.phase === 'boarding' && v.boardingStartedAt !== undefined
+      ? v.completesAt! - v.boardingStartedAt : 1
+    const progress = clamp01(1 - ((v.completesAt ?? s.now) - s.now) / duration)
     const forward = this.forward.set(v.forward.x, 0, v.forward.z).normalize()
     if (v.phase === 'boarding' && s.route.trace.length >= 2) {
       const [start, next] = s.route.trace
@@ -758,13 +844,12 @@ export class NightScene {
     rig.rotation.set(0, Math.atan2(forward.x, forward.z), 0)
     let mounted = home || fly ? 1 : 0
     if (home) {
-      rig.position.set(0, 16 + Math.sin(t * 0.8) * 0.09, 30)
-      rig.rotation.set(0.025, -0.72, -0.075)
+      rig.position.set(.4, 2.7 + Math.sin(t * 0.8) * 0.09, 23)
+      rig.rotation.set(0.015, -0.85, -0.025)
     } else if (fly) {
       rig.position.copy(v.position)
-    } else if (v.phase === 'warehouse' || v.phase === 'summoning') {
-      // Wait beside the packing counter, then pull up to the boarding position.
-      rig.position.x = -2.4 * (v.phase === 'warehouse' ? 1 : 1 - smooth(progress))
+    } else if (v.phase === 'summoning') {
+      rig.position.x = -.3 * Math.sin(Math.PI * progress)
     } else if (v.phase === 'boarding' || v.phase === 'landing') {
       const boarding = v.phase === 'boarding'
       mounted = boarding
@@ -810,8 +895,9 @@ export class NightScene {
     if (v.phase === 'landing' || v.phase === 'boarding')
       this.player.position.addScaledVector(
         right,
-        0.7 * Math.sin(Math.PI * travel),
+        0.32 * Math.sin(Math.PI * travel),
       )
+    if (v.phase === 'boarding') this.player.position.y += .24 * Math.sin(Math.PI * travel)
     this.player.quaternion.slerpQuaternions(
       this.groundRotation,
       rig.quaternion,
@@ -837,11 +923,8 @@ export class NightScene {
     }
     look += 18 * pulse(t - (theft?.at ?? -Infinity), 0.16, 0.55)
     const returning = !!flight && flight.mode !== 'delivery'
-    const endOfLoad = Math.max(
-      receipt?.deliveredAt ?? -Infinity,
-      theft?.at ?? -Infinity,
-    )
-    const strideTime = gaitTime(s, kind, t, progress, endOfLoad)
+    if (flight) this.flightDistance = flight.distance
+    const strideTime = gaitTime(s, kind, t, progress, this.flightDistance)
     const pickupAge =
       v.phase === 'warehouse' && !home ? t - this.cargo.latestPickup : Infinity
     if (sound && !home && v.phase === 'warehouse' && elapsed > 0 && elapsed < 0.5) {
@@ -917,15 +1000,14 @@ export class NightScene {
     const eye = this.eye,
       aim = this.aim
     if (home) {
-      const mobile = this.canvas.clientWidth < 640
-      eye.copy(rig.position)
-      eye.x += mobile ? 6.6 : 4.6
-      eye.y += mobile ? 2.8 : 2.05
-      eye.z += mobile ? 7.6 : 6.7
       aim.copy(rig.position)
-      aim.x -= 0.93
-      aim.y += 1.35
-      aim.z += 1.0
+      aim.x -= 1
+      aim.y += 1.05
+      aim.z += 1.15
+      const distance = Math.max(3.9, 5.9 / this.camera.aspect)
+      eye.copy(aim)
+      eye.y += 1.1
+      eye.z += distance
     } else if (fly || v.phase === 'boarding' || v.phase === 'landing') {
       const follow = fly ? 1 : clamp01(rig.position.y / 12)
       eye
@@ -1124,7 +1206,7 @@ export class NightScene {
     this.krampus.rotation.set(0, Math.atan2(-dir.x, -dir.z), 0, 'YXZ')
     const distance =
       age < 1.5
-        ? 6 - age
+        ? 13 - 8.5 * ramp(0, 1.5, age)
         : age < 2
           ? 4.5 * (1 - ramp(1.5, 2, age))
           : 8 * ramp(2, 3, age)
@@ -1139,7 +1221,13 @@ export class NightScene {
       .copy(goal)
       .sub(this.socketOffset)
       .addScaledVector(dir, distance)
-    if (u > 0) this.krampus.position.addScaledVector(this.right, distance * 0.8)
+    const approach = 1 - ramp(.5, 1.95, age)
+    const side = a.n % 2 === 0 ? 1 : -1
+    const across = this.foeAcross.set(-dir.z, 0, dir.x)
+    this.krampus.position.addScaledVector(across, side * (2.6 + .9 * Math.sin(age * 5)) * approach)
+    this.krampus.position.y += (.8 + .42 * Math.sin(age * 7)) * approach + 1.4 * ramp(2, 3, age)
+    this.krampus.rotation.z = side * .2 * Math.sin(age * 5) * approach
+    if (u > 0) this.krampus.position.addScaledVector(across, side * distance * 0.8)
     if (this.stolenGift?.visible) {
       // Match the box's rack orientation at contact, then turn it with the hand.
       this.foeMotion!.socket.getWorldQuaternion(this.parcelRotation).invert()
