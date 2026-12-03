@@ -1,12 +1,26 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { ReindeerType, DeliveryPose } from '../domain/types'
+import motionUrl from 'virtual:human-motion-url'
 import type { HumanMotion, HumanFrame } from './human-motion'
 import {
   ReindeerMotion,
   broadAntlerGait,
   type DeerFrame,
 } from './reindeer-motion'
+
+let motionAttempts = 0
+async function loadMotionModule(): Promise<typeof import('./human-motion')> {
+  const url = new URL(motionUrl)
+  // A failed module URL can stay rejected for the lifetime of the document.
+  if (motionAttempts) url.searchParams.set('retry', String(motionAttempts))
+  try {
+    return await import(/* @vite-ignore */ url.href)
+  } catch (error) {
+    motionAttempts++
+    throw error
+  }
+}
 
 const loader = new GLTFLoader()
 export const loadModel = (file: string) =>
@@ -103,7 +117,7 @@ export class DeliveryModels {
   }
 
   async loadHumanMotion() {
-    const { HumanMotion } = await import('./human-motion')
+    const { HumanMotion } = await loadMotionModule()
     if (!this.disposed) this.humans = new HumanMotion(this.player, this.foreman)
   }
 

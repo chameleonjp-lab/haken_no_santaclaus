@@ -668,7 +668,6 @@ function act(el: HTMLElement) {
   switch (a) {
     case 'retry':
       if (scene) selectRental(kind)
-      else if (s.phase === 'ready') location.reload()
       else void loadScene()
       break
     case 'lang':

@@ -245,13 +245,21 @@ test('描画が中断した間はレンタルを選び直しても勤務を始�
   await expect(game.locator('.cargo')).toContainText('/ 2')
 })
 
-test('ホームのモーション通信が一度失敗しても再試行で勤務を始められる', async ({ appPage: page }) => {
-  let requests = 0
-  await page.route('**/human-motion-*.js', route => ++requests === 1 ? route.abort() : route.continue())
+test('ホームのモーション通信が続けて失敗しても同じ画面から再試行できる', async ({ appPage: page }) => {
+  const urls: string[] = []
+  await page.route(url => /\/human-motion-[^/]+\.js$/.test(url.pathname), async route => {
+    urls.push(route.request().url())
+    if (urls.length <= 2) await route.abort()
+    else await route.continue()
+  })
   await page.goto('./')
-  await expect(act(page, 'retry')).toBeVisible({ timeout: 20000 })
-  await tap(page, 'retry')
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await expect(act(page, 'retry')).toBeVisible({ timeout: 20000 })
+    await tap(page, 'retry')
+  }
   await tap(page, 'chooseRental')
   await expect(act(page, 'start')).toBeEnabled({ timeout: 20000 })
-  expect(requests).toBe(2)
+  await tap(page, 'start')
+  await expect(page.locator('[data-panel="dispatch"]')).toBeVisible()
+  expect(new Set(urls).size).toBe(3)
 })
