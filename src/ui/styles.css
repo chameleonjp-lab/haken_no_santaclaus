@@ -980,7 +980,8 @@ dd {
   }
 }
 
-.warning [data-danger] { display: block; }
+.warning { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.warning b { font-size: 1.65em; line-height: .85; vertical-align: middle; }
 .warning.outside { background: #16496f; box-shadow: 0 0 0 2px #9fdaff; }
 [data-strike] { font-variant-numeric: tabular-nums; }
 [data-claimed]:empty { display: none; }

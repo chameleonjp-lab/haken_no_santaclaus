@@ -1,4 +1,5 @@
-import { nextThreat, onAttackCourse } from '../domain/simulation'
+import { expectedContact } from '../domain/ambush'
+import { nextThreat } from '../domain/simulation'
 import { deliveryFee, DEPOT, HOUSE_BY_ID } from '../content/town'
 import { routeMap, updateFlightMap } from './route-map'
 import type { RoutePoint } from '../domain/types'
@@ -275,11 +276,13 @@ export function dispatchFooter(t: Tr, s: RunState) {
 export function attackWarning(t: Tr, s: RunState, terminal = false) {
   const warn = nextThreat(s)
   if (!warn) return ''
-  const message = '⚠ ' + esc(t('approach')) + ' · ' + esc(t(warn.direction)) +
-    ' <span data-strike="' + warn.strikeAt + '"></span><b data-danger></b>'
+  const arrow = { front: '↑', frontLeft: '↖', frontRight: '↗', above: '↓' }[warn.direction]
+  const eta = expectedContact(warn, s.rental.forwardSpeed, s.rental.reindeerType)
+  const message = '<b aria-hidden="true">' + arrow + '</b> ' + esc(t(warn.direction)) +
+    ' · ' + esc(t('approach')) + ' <span data-strike="' + eta + '"></span>'
   return terminal
-    ? btn('close', message + '<strong>↩ ' + esc(t('resumeFlight')) + '</strong>', 'warning terminal-warning')
-    : '<aside class="warning" role="status">' + message + '<small>' + esc(t('dodgeGuide')) + '</small></aside>'
+    ? btn('close', message + '　↩', 'warning terminal-warning', 'title="' + esc(t('resumeFlight')) + '"')
+    : '<aside class="warning" role="status">' + message + '</aside>'
 }
 export function work(t: Tr, s: RunState) {
   const v = s.vehicle, f = v.flight, w = waitingOrders(s)
@@ -376,17 +379,7 @@ export function updateTimes(t: Tr, s: RunState) {
   if (c) c.textContent = clock(s)
   for (const a of document.querySelectorAll<HTMLElement>('[data-strike]'))
     a.textContent =
-      Math.max(0, Number(a.dataset.strike) - s.now).toFixed(1) + 's'
-  const threat = nextThreat(s)
-  for (const danger of document.querySelectorAll<HTMLElement>('[data-danger]')) {
-    if (!threat || !s.vehicle.flight) continue
-    const inside = onAttackCourse(s, threat)
-    const label = (inside ? '⚠ ' : '✓ ') + t(inside ? 'inside' : 'outside')
-    if (danger.textContent !== label) {
-      danger.textContent = label
-      danger.parentElement!.classList.toggle('outside', !inside)
-    }
-  }
+      Math.max(0, Number(a.dataset.strike) - s.now).toFixed(1) + t('seconds')
   updateFlightMap(s)
   const q = document.querySelector('[data-quote]')
   if (q) {
