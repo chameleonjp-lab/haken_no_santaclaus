@@ -35,7 +35,8 @@ const validTime = (n: number) => Number.isFinite(n) && n >= 0
 const carried = (s: RunState) =>
   Object.values(s.orders).filter((o) => o.phase === 'carrying')
 const stopIds = (s: RunState) => s.route.stops.map((x) => x.houseId)
-const active = (s: RunState) => s.phase === 'active' && s.now < 360
+const shiftEnd = (s: RunState) => s.firstDepartureAt === null ? Infinity : clean(s.firstDepartureAt + 360)
+const active = (s: RunState) => s.phase === 'active' && s.now < shiftEnd(s)
 const resetCollision = () => ({
   armed: true,
   clearSince: null,
@@ -49,6 +50,7 @@ export function createReadyState(): RunState {
     rulesVersion: RULES_VERSION,
     scenarioId: SCENARIO_ID,
     now: 0,
+    firstDepartureAt: null,
     rental: RENTALS.medium,
     nextOrderIndex: 0,
     nextHouseIndex: 0,
@@ -391,6 +393,7 @@ function vehicleEvent(s: RunState) {
   } else if (v.phase === 'boarding') {
     const h = s.route.stops[0].houseId
     v.phase = 'flying'
+    s.firstDepartureAt ??= s.now
     v.position = DEPOT
     v.forward = heading(DEPOT, s.route.trace[1])
     v.flight = {
@@ -426,7 +429,7 @@ function moveEmpty(s: RunState, f: Flight, to: number) {
   s.vehicle.position = arrived ? next : lerp(from, next, speed * dt / length)
   s.now = arrived ? Math.min(to, clean(s.now + dt)) : to
   f.distance += dt * speed
-  if (s.now >= 360 || !arrived) return
+  if (s.now >= shiftEnd(s) || !arrived) return
   f.safeWaypoints.shift()
   if (f.safeWaypoints.length) return
   if (f.mode === 'safeReturn') land(s)
@@ -483,7 +486,7 @@ function move(s: RunState, f: Flight, to: number, effects: Effect[]) {
   if (f.mode !== 'delivery') return moveEmpty(s, f, to)
   if (s.collision.recoveringUntil !== null) {
     s.now = Math.min(to, s.collision.recoveringUntil)
-    if (s.now >= s.collision.recoveringUntil - EPS && s.now < 360) {
+    if (s.now >= s.collision.recoveringUntil - EPS && s.now < shiftEnd(s)) {
       s.collision.recoveringUntil = null
       s.collision.clearSince = s.now
     }
@@ -516,7 +519,7 @@ function move(s: RunState, f: Flight, to: number, effects: Effect[]) {
   s.vehicle.position = moved.position
   s.vehicle.forward = moved.forward
   s.now = eventTime
-  if (s.now >= 360) return
+  if (s.now >= shiftEnd(s)) return
   if (charging) s.attacks.eligibleSec = Math.min(warningDelay(s), s.attacks.eligibleSec + eventTime - from)
   if (contacts.length && contacts[0].at <= s.now + EPS)
     collide(s, f, contacts, effects)
@@ -534,17 +537,16 @@ function move(s: RunState, f: Flight, to: number, effects: Effect[]) {
 export function advanceTo(state: RunState, toSec: number): Transition {
   const effects: Effect[] = []
   if (!validTime(toSec) || state.phase !== 'active') return { state, effects }
-  const end = Math.min(360, toSec)
-  while (end - state.now > 1e-10) {
+  while (toSec - state.now > 1e-10) {
     const next = Math.min(
-      end,
+      toSec, shiftEnd(state),
       state.vehicle.completesAt ?? Infinity,
       ...state.offers.map((o) => o?.expiresAt ?? Infinity),
     )
     const f = state.vehicle.flight
     if (f) move(state, f, next, effects)
     else state.now = next
-    if (state.now >= 360) {
+    if (state.now >= shiftEnd(state)) {
       finish(state, 'timeout', effects)
       break
     }
@@ -718,14 +720,14 @@ export function applyCommand(state: RunState, c: Command): Transition {
     case 'skipReturn': {
       const q = quoteReturn(s)
       if (!q) break
-      const toSec = Math.min(360, q.arrivalAt)
+      const toSec = Math.min(shiftEnd(s), q.arrivalAt)
       const record = {
         commandId: c.id,
         routeVersion: q.routeVersion,
         fromSec: s.now,
         toSec,
         skippedSec: clean(toSec - s.now),
-        reachedWarehouse: q.arrivalAt < 360,
+        reachedWarehouse: q.arrivalAt < shiftEnd(s),
       }
       s.returnSkips.push(record)
       e.push({ type: 'returnSkipped', record })

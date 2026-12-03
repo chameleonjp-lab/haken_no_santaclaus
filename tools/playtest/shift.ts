@@ -51,7 +51,7 @@ export function shift(rental: ReindeerType, hold: number, nearest: boolean) {
     const key = s.vehicle.flight?.mode === 'delivery' ? 'delivery'
       : s.vehicle.flight || s.vehicle.phase === 'landing' ? 'empty' : 'warehouse'
     const from = s.now
-    const { effects } = advanceTo(s, Math.min(360, from + seconds))
+    const { effects } = advanceTo(s, from + seconds)
     warnings += effects.filter(e => e.type === 'attackWarning').length
     quotaEvents += effects.filter(e => e.type === 'quotaReached').length
     time[key] += s.now - from

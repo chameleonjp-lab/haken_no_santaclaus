@@ -189,6 +189,7 @@ export type RunState = {
   scenarioId: string
   phase: 'ready' | 'active' | 'paused' | 'finished'
   now: Sec
+  firstDepartureAt: Sec | null
   rental: Rental
   nextOrderIndex: number
   nextHouseIndex: number

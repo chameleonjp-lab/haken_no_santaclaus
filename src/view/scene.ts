@@ -179,22 +179,6 @@ function town() {
     )
     p.put('box', '#efe3c5', x + 0.8, 1.02, 11.28, 0.38, 0.035, 0.27)
   }
-  // Lit firs and a garland frame the depot entrance and the two portrait scenes.
-  for (const side of [-1, 1]) {
-    const x = side * 3.15, z = 22.2
-    pine(p, x, 0, z, 3.65)
-    for (let i = 0; i < 23; i++) {
-      const y = .6 + .118 * i, a = i * 1.04, radius = (3.6 - y) * .28
-      p.put('ball', i % 3 ? '#ffe3a1' : '#bd263e', x + radius * Math.cos(a), y, z + radius * Math.sin(a), .082, .092, .082)
-    }
-    parcel(p, x - .35, .22, z + .75, .45, '#9f2336')
-    parcel(p, x + .15, .15, z + .95, .3, '#347452')
-  }
-  for (let i = 0; i <= 34; i++) {
-    const x = (i - 17) * .16, y = 3.32 - .45 * Math.cos(x * .55)
-    p.put('ball', '#215e44', x, y, 21.8, .17, .13, .11)
-    if (i % 2 === 0) p.put('ball', i % 4 ? '#ffc878' : '#aa253a', x, y - .11, 21.91, .055, .07, .055)
-  }
   // Counter at the actual reach of the courier's rigid right glove.
   p.put('box', '#946245', 0.29, 0.67, 16.52, 1.52, 0.1, 0.77)
   p.put('box', '#b77c52', -0.12, 0.865, 16.35, 0.52, 0.1, 0.46)
@@ -281,6 +265,29 @@ function giftMesh(size: number, color: string) {
   parcel(p, 0, 0, 0, size, color)
   return p.mesh()
 }
+function portraitDecorations() {
+  const p = new Pieces()
+  // Lit firs and a garland frame the depot entrance and the two portrait scenes.
+  for (const side of [-1, 1]) {
+    const x = side * 3.15, z = 22.2
+    pine(p, x, 0, z, 3.65)
+    for (let i = 0; i < 23; i++) {
+      const y = .6 + .118 * i, a = i * 1.04, radius = (3.6 - y) * .28
+      p.put('ball', i % 3 ? '#ffe3a1' : '#bd263e', x + radius * Math.cos(a), y, z + radius * Math.sin(a), .082, .092, .082)
+    }
+    parcel(p, x - .35, .22, z + .75, .45, '#9f2336')
+    parcel(p, x + .15, .15, z + .95, .3, '#347452')
+  }
+  for (let i = 0; i <= 34; i++) {
+    const x = (i - 17) * .16, y = 3.32 - .45 * Math.cos(x * .55)
+    p.put('ball', '#215e44', x, y, 21.8, .17, .13, .11)
+    if (i % 2 === 0) p.put('ball', i % 4 ? '#ffc878' : '#aa253a', x, y - .11, 21.91, .055, .07, .055)
+  }
+  const display = p.mesh()
+  display.visible = false
+  return display
+}
+
 function portraitShadows() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 64
@@ -489,6 +496,7 @@ export class NightScene {
       town(),
       this.cast.rig,
       this.shadows,
+      this.holidayDisplay,
       this.player,
       this.cast.foreman,
       this.marker,
@@ -740,12 +748,14 @@ export class NightScene {
     this.crowd.instanceMatrix.needsUpdate = true
     this.crowdSled.instanceMatrix.needsUpdate = true
   }
+  private holidayDisplay = portraitDecorations()
   private shadows = portraitShadows()
   private portraitActive = false
   private setPortrait(active: boolean) {
     if (active === this.portraitActive) return
     this.portraitActive = active
     this.shadows.visible = active
+    this.holidayDisplay.visible = active
     for (const item of [this.crowd, this.arms, this.legs, this.workBoxes, this.distantGifts, this.crowdSled])
       item.visible = !active
     if (active) {

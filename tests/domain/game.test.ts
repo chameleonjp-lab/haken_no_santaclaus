@@ -91,6 +91,8 @@ test('T01 T03 T04 T05 T06 readiness, expired offers, duplicate commands, capacit
   assert.equal(s.now, 8)
   cmd(s, { type: 'resume' })
   advanceTo(s, 360)
+  assert.equal(s.phase, 'active')
+  cmd(s, { type: 'retire' })
   assert.equal(s.result!.evaluationTotal, -640)
   assert.equal(s.result!.finalScore, 0)
   assert.equal(s.orders[first.orderId].phase, 'handedOver')
@@ -118,7 +120,7 @@ test('All 200 unique roofs can appear on the terminal before timeout; the gift c
     const s = run()
     assert.deepEqual(s.offers.map(o => o!.houseId), ORDER_HOUSES.slice(0, 3))
     if (openOppositeHalf) accept(s)
-    while (s.phase === 'active') {
+    while (s.now < 360) {
       for (const o of s.offers) {
         seen.add(o!.houseId)
         assert.equal(o!.gift, GIFTS[o!.n % GIFTS.length])
@@ -415,9 +417,33 @@ test('T16 T35 T36 sightseeing returns immediately from its real position, normal
   assert.equal(s.accidents.length, 0)
 })
 
+test('初回離陸で6分の勤務時計を始め、注文の更新と再出発を別に扱う', () => {
+  const s = run()
+  advanceTo(s, 410)
+  assert.equal(s.phase, 'active')
+  assert.equal(s.firstDepartureAt, null)
+  assert.ok(s.nextOrderIndex > 3)
+  pack(s, accept(s))
+  plot(s)
+  route(s, 'confirmRoute')
+  route(s, 'board')
+  advanceTo(s, 411)
+  assert.equal(s.vehicle.phase, 'boarding')
+  assert.equal(s.firstDepartureAt, null)
+  advanceTo(s, 412)
+  assert.equal(s.firstDepartureAt, 412)
+  advanceTo(s, 771.99)
+  assert.equal(s.phase, 'active')
+  advanceTo(s, 780)
+  assert.equal(s.result?.reason, 'timeout')
+  assert.equal(s.now, 772)
+})
+
 test('T15 T35 at the 360-second boundary timeout precedes delivery and paid return skip', () => {
   for (const early of [0.001, 0]) {
     const s = run()
+    // A later sortie in an already-running shift.
+    s.firstDepartureAt = 0
     advanceTo(s, 357.8)
     const id = accept(s)
     pack(s, id)

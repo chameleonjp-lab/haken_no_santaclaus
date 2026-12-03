@@ -80,7 +80,8 @@ export const button = (
 export const close = (t: Tr) =>
   btn('close', '×', 'icon', 'aria-label="' + esc(t('close')) + '"')
 const readOrder = (id: string, t: Tr) => esc(t('house')) + ' ' + esc(id)
-function clock(sec: number) {
+function clock(s: RunState) {
+  const sec = s.firstDepartureAt === null ? 0 : s.now - s.firstDepartureAt
   const m = Math.min(1440, 1260 + Math.floor(sec / 2))
   return (
     String(Math.floor(m / 60)).padStart(2, '0') +
@@ -308,7 +309,7 @@ export function work(t: Tr, s: RunState) {
     '<header class="hud"><div><small>' +
     esc(t('clock')) +
     '</small><b data-clock>' +
-    clock(s.now) +
+    clock(s) +
     '</b></div><div><small>' +
     esc(t('score')) +
     '</small><b>' +
@@ -375,7 +376,7 @@ export function updateTimes(t: Tr, s: RunState) {
           Math.max(0, Math.ceil(Number(el.dataset.exp) - s.now)) + 's'),
     )
   const c = document.querySelector('[data-clock]')
-  if (c) c.textContent = clock(s.now)
+  if (c) c.textContent = clock(s)
   const a = document.querySelector<HTMLElement>('[data-strike]')
   if (a)
     a.textContent =

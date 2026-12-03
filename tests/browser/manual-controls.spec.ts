@@ -1,4 +1,4 @@
-import messages from '../../src/i18n/messages.json'
+import messages from '../../src/i18n/messages.json' with { type: 'json' }
 import type { Locator, Page } from '@playwright/test'
 import { act, expect, test, traceStops } from './fixture'
 

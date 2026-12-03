@@ -1,4 +1,4 @@
-import messages from '../../src/i18n/messages.json'
+import messages from '../../src/i18n/messages.json' with { type: 'json' }
 import { traceStops, act, expect, tap, test } from './fixture'
 
 test('T21 T23 T24 T28 languages, stored choices, private share and mobile controls', async ({
