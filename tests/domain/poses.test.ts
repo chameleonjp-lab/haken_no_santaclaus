@@ -322,3 +322,21 @@ test('握手の上下動で二人の右の手のひらが接したまま動く',
   }
   assert.ok(Math.max(...heights) - Math.min(...heights) > .05)
 })
+
+test('結果画面の跳躍は3種類とも地面を離れ、次の通常姿勢で元に戻る', () => {
+  for (const [kind, file] of [
+    ['small', 'reindeer-teal-harness'], ['medium', 'reindeer-bell'], ['large', 'broad-antler-reindeer'],
+  ] as const) {
+    const root = skeleton(file)
+    new T.Group().add(root)
+    const motion = new ReindeerMotion(root, kind, sourceClips(file)[0] ?? broadAntlerGait(root))
+    const frame = { time: Math.PI / 8, phase: 'summoned' as const, progress: 1, home: false,
+      watching: true, strideTime: 0, lateral: 0, vertical: 0, alert: 0, accident: 0 }
+    motion.update(frame)
+    const ground = root.position.y
+    motion.update({ ...frame, celebrate: true })
+    assert.ok(root.position.y - ground > .3, kind)
+    motion.update(frame)
+    assert.equal(root.position.y, ground)
+  }
+})

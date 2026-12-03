@@ -208,9 +208,9 @@ export class DeliveryModels {
   parkRental(kind: ReindeerType, time: number, towardCamera: number, celebrate = false) {
     this.showRental(kind)
     const animal = this.deer.get(kind)
-    if (animal) animal.root.position.set(0, celebrate ? .38 * Math.max(0, Math.sin(time * 4)) ** 2 : 0, 3.36)
+    if (animal) animal.root.position.set(0, 0, 3.36)
     if (animal) animal.root.rotation.y = rentals[kind].yaw + towardCamera - this.rig.rotation.y
-    if (animal) animal.update({ phase: 'summoned', progress: 1, time, home: false, strideTime: 0, lateral: 0, vertical: 0, alert: 0, accident: 0, watching: true })
+    if (animal) animal.update({ phase: 'summoned', progress: 1, time, home: false, strideTime: 0, lateral: 0, vertical: 0, alert: 0, accident: 0, watching: true, celebrate })
     this.syncReins()
     for (const box of this.boxes) box.visible = false
     if (this.strap) this.strap.visible = false
