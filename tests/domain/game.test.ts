@@ -6,7 +6,7 @@ import {
 } from '../../src/domain/game'
 import { clearance, DEPOT, GIFTS, HOUSES, HOUSE_BY_ID, OBSTACLES, ORDER_HOUSES } from '../../src/content/town'
 import { roofEntry, sweepContacts } from '../../src/domain/geometry'
-import { nextThreat, onAttackCourse } from '../../src/domain/simulation'
+import { nextThreat } from '../../src/domain/simulation'
 import { plotStops, shift, stick } from '../../tools/playtest/shift'
 
 const ready = { scene: true, input: true, content: true }
@@ -377,7 +377,6 @@ test('T33 T34 fixed frontal threats lock the oldest package and attempt theft on
     assert.deepEqual(a.fromForward, s.vehicle.forward)
     near(a.impact.x, s.vehicle.position.x + 2.2 * s.rental.forwardSpeed * a.fromForward.x)
     near(a.impact.z, s.vehicle.position.z + 2.2 * s.rental.forwardSpeed * a.fromForward.z)
-    assert.ok(onAttackCourse(s, a))
     const fixed = structuredClone(a.impact)
     const atWarning = { ...s.vehicle.position }
     cmd(s, { type: 'pause' })
@@ -390,7 +389,6 @@ test('T33 T34 fixed frontal threats lock the oldest package and attempt theft on
     assert.equal(a.phase, 'lunge')
     assert.deepEqual(a.impact, fixed)
     advanceTo(s, a.strikeAt)
-    assert.equal(a.theftAttempted, true)
     assert.equal(s.thefts.length, Number(action === 'none'))
     advanceTo(s, a.endsAt)
     assert.equal(s.thefts.length, Number(action === 'none'))
@@ -512,13 +510,13 @@ test('Each departure has four safe seconds and each attacker leaves before anoth
   plot(s, [DEPOT, { x: 210, z: 190 }, roof(s.route.stops[0].houseId)])
   depart(s)
   let warnings: number[] = []
-  while (s.now < 20) {
+  while (s.now < 25) {
     const a = s.attacks.current
     control(s, 0, a && !a.theftAttempted ? (a.impact.y <= 13 ? 1 : -1) : 0)
     for (const e of advanceTo(s, s.now + .05).effects)
       if (e.type === 'attackWarning') warnings.push(e.attack.warnedAt)
   }
-  for (const [index, elapsed] of [4, 4 + 2.28 + 4, 4 + 2.28 + 4 + 2.28 + 5].entries()) near(warnings[index], 2 + elapsed)
+  for (const [index, elapsed] of [4, 4 + 2.2 + 1/1.3 + 4, 4 + 2*(2.2 + 1/1.3) + 9].entries()) near(warnings[index], s.firstDepartureAt! + elapsed)
   assert.equal(s.thefts.length, 0)
 })
 
@@ -564,9 +562,9 @@ test('T33 T34 the empty notice counts just this sortie and never redirects an at
   advanceTo(s, attack.strikeAt - 0.005)
   assert.equal(s.orders[first].phase, 'delivered')
   s.vehicle.position = attack.impact
-  assert.equal(onAttackCourse(s, attack), false)
+  assert.equal(nextThreat(s), null)
   advanceTo(s, attack.strikeAt)
-  assert.equal(attack.theftAttempted, true)
+  assert.equal(s.orders[first].phase, 'delivered')
   assert.equal(s.orders[second].phase, 'carrying')
   assert.equal(s.thefts.length, 1)
   s.vehicle.position = { x: secondHouse.x, y: 12, z: secondHouse.z }

@@ -13,7 +13,7 @@ import {
   RENTALS,
   samplePath,
 } from '../content/town'
-import { ATTACK_END, BOARDING_SECONDS, STRIKE_DELAY, LUNGE_DURATION, DANGER_RADIUS, RULES_VERSION, SCENARIO_ID, THEFT_PENALTY } from './rules'
+import { ATTACK_END, BOARDING_SECONDS, STRIKE_DELAY, LUNGE_DURATION, RULES_VERSION, SCENARIO_ID, THEFT_PENALTY } from './rules'
 import { enemyContact } from './ambush'
 import { roofEntry, sweepContacts } from './geometry'
 import { distance, fly, heading, passedWaypoint, safeWaypoints, snappedTrace } from './manual-flight'
@@ -274,16 +274,9 @@ function projected(s: RunState, seconds: number): Vec3 {
   const travel = s.rental.forwardSpeed * Math.max(0, seconds)
   return { x: position.x + travel * forward.x, y: position.y, z: position.z + travel * forward.z }
 }
-export function projectedStrikePosition(s: RunState, attack: Readonly<Attack>) {
-  return projected(s, attack.strikeAt - s.now)
-}
-export function onAttackCourse(s: RunState, attack: Readonly<Attack>) {
-  return s.parcels[attack.targetParcelId]?.phase === 'carried' &&
-    distance(projectedStrikePosition(s, attack), attack.impact) <= DANGER_RADIUS + EPS
-}
 export function nextThreat(s: RunState) {
   const a = s.attacks.current
-  return a && !a.theftAttempted && s.parcels[a.targetParcelId]?.phase === 'carried' ? a : null
+  return a && a.phase !== 'retreat' && !a.theftAttempted && s.parcels[a.targetParcelId]?.phase === 'carried' ? a : null
 }
 export function canScheduleAttack(s: RunState) {
   if (s.vehicle.flight?.mode !== 'delivery' || !s.collision.armed || s.attacks.current) return false
@@ -305,9 +298,7 @@ function attacks(s: RunState, e: Effect[], contact?: Attack) {
   if (!f || f.mode !== 'delivery') return
   const a = s.attacks.current
   if (a) {
-    if (s.now >= a.endsAt - EPS) {
-      s.attacks.current = null
-    } else if ((contact === a || s.now >= a.strikeAt - EPS) && !a.theftAttempted) {
+    if (contact === a && !a.theftAttempted) {
       a.theftAttempted = true
       a.phase = 'retreat'
       const p = s.parcels[a.targetParcelId],
@@ -316,8 +307,7 @@ function attacks(s: RunState, e: Effect[], contact?: Attack) {
         p?.phase === 'carried' &&
         o?.phase === 'carrying' &&
         p.orderId === o.orderId &&
-        o.parcelId === p.parcelId &&
-        contact === a
+        o.parcelId === p.parcelId
       ) {
         p.phase = 'stolen'
         o.phase = 'stolen'
@@ -336,7 +326,12 @@ function attacks(s: RunState, e: Effect[], contact?: Attack) {
         syncTarget(s)
         empty(s, e)
       }
-    } else if (a.phase === 'telegraph' && s.now >= a.strikeAt - LUNGE_DURATION - EPS)
+    }
+    if (s.now >= a.endsAt - EPS) {
+      a.theftAttempted = true
+      s.attacks.current = null
+    } else if (s.now >= a.strikeAt - EPS) a.phase = 'retreat'
+    else if (a.phase === 'telegraph' && s.now >= a.strikeAt - LUNGE_DURATION - EPS)
       a.phase = 'lunge'
   }
   if (s.attacks.eligibleSec < warningDelay(s) - EPS || !canScheduleAttack(s)) return
@@ -349,7 +344,7 @@ function attacks(s: RunState, e: Effect[], contact?: Attack) {
   const attack = {
     attackId: s.runId + ':attack:' + n,
     n,
-    direction: 'front' as const,
+    direction: (['front', 'frontLeft', 'above', 'frontRight'] as const)[n % 4],
     phase: 'telegraph' as const,
     targetOrderId: target.orderId,
     targetParcelId: target.parcelId!,

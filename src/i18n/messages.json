@@ -128,7 +128,9 @@
     "dodgeGuide": "白い点が球の外なら回避",
     "remaining": "残り時間",
     "addOrder": "追加で受注",
-    "awardTiers": "粉雪の配達員/煙突の案内人/鐘楼の御者/雪道の熟練者/聖夜の航海士/北風の騎士/星空の守り手/極光の達人/聖夜の伝説"
+    "awardTiers": "粉雪の配達員/煙突の案内人/鐘楼の御者/雪道の熟練者/聖夜の航海士/北風の騎士/星空の守り手/極光の達人/聖夜の伝説",
+    "frontLeft": "左前",
+    "frontRight": "右前"
   },
   "en": {
     "title": "Santa on Shift",
@@ -259,7 +261,9 @@
     "dodgeGuide": "Keep the white dot outside the sphere",
     "remaining": "Time left",
     "addOrder": "Add an order",
-    "awardTiers": "Snow courier/Chimney guide/Bell tower driver/Snow trail expert/Christmas navigator/North wind rider/Starlight guardian/Aurora master/Christmas legend"
+    "awardTiers": "Snow courier/Chimney guide/Bell tower driver/Snow trail expert/Christmas navigator/North wind rider/Starlight guardian/Aurora master/Christmas legend",
+    "frontLeft": "Front left",
+    "frontRight": "Front right"
   },
   "es": {
     "title": "Santa de turno",
@@ -390,7 +394,9 @@
     "dodgeGuide": "Saca el punto blanco de la esfera",
     "remaining": "Tiempo restante",
     "addOrder": "Añadir pedido",
-    "awardTiers": "Correo de nieve/Guía de chimeneas/Cochero de campanas/Experto en nieve/Navegante navideño/Jinete del norte/Guardián estelar/Maestro de auroras/Leyenda navideña"
+    "awardTiers": "Correo de nieve/Guía de chimeneas/Cochero de campanas/Experto en nieve/Navegante navideño/Jinete del norte/Guardián estelar/Maestro de auroras/Leyenda navideña",
+    "frontLeft": "Delante a la izquierda",
+    "frontRight": "Delante a la derecha"
   },
   "pt-BR": {
     "title": "Papai Noel de Plantão",
@@ -521,7 +527,9 @@
     "dodgeGuide": "Mantenha o ponto branco fora da esfera",
     "remaining": "Tempo restante",
     "addOrder": "Adicionar pedido",
-    "awardTiers": "Entregador da neve/Guia das chaminés/Cocheiro dos sinos/Especialista da neve/Navegador natalino/Cavaleiro do norte/Guardião estelar/Mestre das auroras/Lenda do Natal"
+    "awardTiers": "Entregador da neve/Guia das chaminés/Cocheiro dos sinos/Especialista da neve/Navegador natalino/Cavaleiro do norte/Guardião estelar/Mestre das auroras/Lenda do Natal",
+    "frontLeft": "Frente à esquerda",
+    "frontRight": "Frente à direita"
   },
   "zh-Hans": {
     "title": "圣诞老人值夜班",
@@ -652,7 +660,9 @@
     "dodgeGuide": "让白点保持在球外",
     "remaining": "剩余时间",
     "addOrder": "追加订单",
-    "awardTiers": "初雪信使/烟囱向导/钟楼车手/雪道能手/圣夜领航员/北风骑士/星光守卫/极光大师/圣夜传奇"
+    "awardTiers": "初雪信使/烟囱向导/钟楼车手/雪道能手/圣夜领航员/北风骑士/星光守卫/极光大师/圣夜传奇",
+    "frontLeft": "左前方",
+    "frontRight": "右前方"
   },
   "fr": {
     "title": "Le Père Noël de service",
@@ -783,7 +793,9 @@
     "dodgeGuide": "Gardez le point blanc hors de la sphère",
     "remaining": "Temps restant",
     "addOrder": "Ajouter une commande",
-    "awardTiers": "Courrier des neiges/Guide des cheminées/Cocher du clocher/As des pistes/Pilote de Noël/Cavalier du nord/Gardien des étoiles/Maître des aurores/Légende de Noël"
+    "awardTiers": "Courrier des neiges/Guide des cheminées/Cocher du clocher/As des pistes/Pilote de Noël/Cavalier du nord/Gardien des étoiles/Maître des aurores/Légende de Noël",
+    "frontLeft": "Avant gauche",
+    "frontRight": "Avant droit"
   },
   "de": {
     "title": "Weihnachtsmann im Einsatz",
@@ -914,7 +926,9 @@
     "dodgeGuide": "Halte den weißen Punkt außerhalb der Kugel",
     "remaining": "Restzeit",
     "addOrder": "Auftrag hinzufügen",
-    "awardTiers": "Schneebote/Kaminführer/Glockenkutscher/Schneepfadprofi/Weihnachtsnavigator/Nordwindreiter/Sternenhüter/Polarlichtmeister/Weihnachtslegende"
+    "awardTiers": "Schneebote/Kaminführer/Glockenkutscher/Schneepfadprofi/Weihnachtsnavigator/Nordwindreiter/Sternenhüter/Polarlichtmeister/Weihnachtslegende",
+    "frontLeft": "Vorne links",
+    "frontRight": "Vorne rechts"
   },
   "ko": {
     "title": "산타의 야간 근무",
@@ -1045,7 +1059,9 @@
     "dodgeGuide": "흰 점을 구 밖으로 이동하세요",
     "remaining": "남은 시간",
     "addOrder": "주문 추가",
-    "awardTiers": "눈꽃 배달원/굴뚝 길잡이/종탑 마부/눈길 전문가/성탄 항해사/북풍 기사/별빛 수호자/오로라 명인/성탄의 전설"
+    "awardTiers": "눈꽃 배달원/굴뚝 길잡이/종탑 마부/눈길 전문가/성탄 항해사/북풍 기사/별빛 수호자/오로라 명인/성탄의 전설",
+    "frontLeft": "왼쪽 앞",
+    "frontRight": "오른쪽 앞"
   },
   "ru": {
     "title": "Санта на смене",
@@ -1176,7 +1192,9 @@
     "dodgeGuide": "Выведите белую точку за пределы сферы",
     "remaining": "Осталось",
     "addOrder": "Добавить заказ",
-    "awardTiers": "Снежный курьер/Проводник у труб/Звонкий ямщик/Знаток снегов/Зимний штурман/Северный всадник/Хранитель звёзд/Мастер сияния/Легенда Рождества"
+    "awardTiers": "Снежный курьер/Проводник у труб/Звонкий ямщик/Знаток снегов/Зимний штурман/Северный всадник/Хранитель звёзд/Мастер сияния/Легенда Рождества",
+    "frontLeft": "Спереди слева",
+    "frontRight": "Спереди справа"
   },
   "it": {
     "title": "Babbo Natale di turno",
@@ -1307,7 +1325,9 @@
     "dodgeGuide": "Porta il punto bianco fuori dalla sfera",
     "remaining": "Tempo rimasto",
     "addOrder": "Aggiungi ordine",
-    "awardTiers": "Corriere della neve/Guida dei camini/Cocchiere delle campane/Esperto delle nevi/Navigatore di Natale/Cavaliere del nord/Custode stellare/Maestro delle aurore/Leggenda di Natale"
+    "awardTiers": "Corriere della neve/Guida dei camini/Cocchiere delle campane/Esperto delle nevi/Navigatore di Natale/Cavaliere del nord/Custode stellare/Maestro delle aurore/Leggenda di Natale",
+    "frontLeft": "Davanti a sinistra",
+    "frontRight": "Davanti a destra"
   },
   "zh-Hant": {
     "title": "聖誕老人值夜班",
@@ -1438,7 +1458,9 @@
     "dodgeGuide": "讓白點保持在球外",
     "remaining": "剩餘時間",
     "addOrder": "追加訂單",
-    "awardTiers": "初雪信使/煙囪嚮導/鐘樓車手/雪道高手/聖夜領航員/北風騎士/星光守衛/極光大師/聖夜傳奇"
+    "awardTiers": "初雪信使/煙囪嚮導/鐘樓車手/雪道高手/聖夜領航員/北風騎士/星光守衛/極光大師/聖夜傳奇",
+    "frontLeft": "左前方",
+    "frontRight": "右前方"
   },
   "id": {
     "title": "Sinterklas Jaga Malam",
@@ -1569,7 +1591,9 @@
     "dodgeGuide": "Jaga titik putih di luar bola",
     "remaining": "Waktu tersisa",
     "addOrder": "Tambah pesanan",
-    "awardTiers": "Kurir salju/Pemandu cerobong/Kusir lonceng/Ahli jalur salju/Navigator Natal/Penunggang angin utara/Penjaga bintang/Maestro aurora/Legenda Natal"
+    "awardTiers": "Kurir salju/Pemandu cerobong/Kusir lonceng/Ahli jalur salju/Navigator Natal/Penunggang angin utara/Penjaga bintang/Maestro aurora/Legenda Natal",
+    "frontLeft": "Kiri depan",
+    "frontRight": "Kanan depan"
   },
   "tr": {
     "title": "Noel Baba Görevde",
@@ -1700,7 +1724,9 @@
     "dodgeGuide": "Beyaz noktayı kürenin dışında tut",
     "remaining": "Kalan süre",
     "addOrder": "Sipariş ekle",
-    "awardTiers": "Kar kuryesi/Baca rehberi/Çan sürücüsü/Kar yolu ustası/Noel kılavuzu/Kuzey süvarisi/Yıldız koruyucusu/Kutup ışığı ustası/Noel efsanesi"
+    "awardTiers": "Kar kuryesi/Baca rehberi/Çan sürücüsü/Kar yolu ustası/Noel kılavuzu/Kuzey süvarisi/Yıldız koruyucusu/Kutup ışığı ustası/Noel efsanesi",
+    "frontLeft": "Sol ön",
+    "frontRight": "Sağ ön"
   },
   "vi": {
     "title": "Ông già Noel trực đêm",
@@ -1831,7 +1857,9 @@
     "dodgeGuide": "Đưa chấm trắng ra ngoài khối cầu",
     "remaining": "Thời gian còn lại",
     "addOrder": "Nhận thêm đơn",
-    "awardTiers": "Sứ giả tuyết/Hướng dẫn ống khói/Phu xe tháp chuông/Tay lái đường tuyết/Hoa tiêu Giáng sinh/Kỵ sĩ gió bắc/Người giữ ánh sao/Bậc thầy cực quang/Huyền thoại Giáng sinh"
+    "awardTiers": "Sứ giả tuyết/Hướng dẫn ống khói/Phu xe tháp chuông/Tay lái đường tuyết/Hoa tiêu Giáng sinh/Kỵ sĩ gió bắc/Người giữ ánh sao/Bậc thầy cực quang/Huyền thoại Giáng sinh",
+    "frontLeft": "Chếch trái",
+    "frontRight": "Chếch phải"
   },
   "th": {
     "title": "ซานต้าเข้ากะ",
@@ -1962,6 +1990,8 @@
     "dodgeGuide": "ให้จุดสีขาวอยู่นอกทรงกลม",
     "remaining": "เวลาที่เหลือ",
     "addOrder": "รับงานเพิ่ม",
-    "awardTiers": "ผู้ส่งของหิมะ/ผู้นำทางปล่องไฟ/สารถีหอระฆัง/ผู้ชำนาญทางหิมะ/ต้นหนคริสต์มาส/อัศวินลมเหนือ/ผู้พิทักษ์แสงดาว/จ้าวแห่งแสงเหนือ/ตำนานคริสต์มาส"
+    "awardTiers": "ผู้ส่งของหิมะ/ผู้นำทางปล่องไฟ/สารถีหอระฆัง/ผู้ชำนาญทางหิมะ/ต้นหนคริสต์มาส/อัศวินลมเหนือ/ผู้พิทักษ์แสงดาว/จ้าวแห่งแสงเหนือ/ตำนานคริสต์มาส",
+    "frontLeft": "เฉียงซ้าย",
+    "frontRight": "เฉียงขวา"
   }
 }

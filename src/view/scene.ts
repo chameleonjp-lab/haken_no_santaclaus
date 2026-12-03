@@ -1,5 +1,4 @@
 import { approachAxis, enemyHand } from '../domain/ambush'
-import { onAttackCourse } from '../domain/simulation'
 import { BLOCKS } from '../content/town'
 import { ATTACK_SPEED } from '../domain/rules'
 import * as T from 'three'
@@ -27,7 +26,6 @@ type FoeActor = {
   motion: KrampusMotion
   gift: T.Group
   attack?: Attack
-  contact: T.Vector3
 }
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -573,7 +571,7 @@ export class NightScene {
             motion.socket.add(gift)
             root.visible = false
             s.scene.add(root)
-            s.foes.push({ root, motion, gift, contact: V() })
+            s.foes.push({ root, motion, gift })
           }
         }),
       ])
@@ -1171,17 +1169,13 @@ export class NightScene {
   }
   private enemy(s: RunState, cues: MotionCues) {
     const active = s.attacks.current
-    for (const latest of [active ?? cues.warning]) {
-      if (!latest || !this.foes.length) continue
-      const foe = this.foes[latest.n % this.foes.length]
-      if (foe.attack?.attackId !== latest.attackId) foe.contact.set(0, 0, 0)
-      if (latest === active || foe.attack?.attackId !== latest.attackId) foe.attack = latest
-    }
+    const latest = active ?? cues.warning
+    const actor = this.foes[0]
+    if (actor && latest && (active || actor.attack?.attackId !== latest.attackId)) actor.attack = latest
     for (const foe of this.foes) {
       const a = foe.attack
       const stolen = !!a && s.thefts.at(-1)?.attackId === a.attackId
-      const withdrawing = a && (a.theftAttempted || stolen) &&
-        s.now < a.strikeAt + 1 / ATTACK_SPEED && (s.accidents.at(-1)?.at ?? -Infinity) < a.strikeAt
+      const withdrawing = a && stolen && s.now < a.endsAt && (s.accidents.at(-1)?.at ?? -Infinity) < a.warnedAt
       const present = !!a && (a === active || !!withdrawing) && !!s.vehicle.flight
       if (!present && foe.root.visible) foe.motion.stop()
       foe.root.visible = present
@@ -1190,8 +1184,7 @@ export class NightScene {
   }
   private drawFoe(s: RunState, foe: FoeActor, a: Attack, stolen: boolean) {
     const u = s.now - a.strikeAt, age = 2 + u * ATTACK_SPEED
-    const inside = onAttackCourse(s, a)
-    foe.motion.setDanger(u < 0 && inside)
+    foe.motion.setDanger(u < 0 && !stolen)
     foe.motion.pose(age, stolen)
     foe.gift.visible = stolen
     const axis = approachAxis(a)
@@ -1205,7 +1198,6 @@ export class NightScene {
     foe.root.position.set(0, 0, 0)
     foe.motion.socket.getWorldPosition(this.socketOffset)
     foe.root.position.copy(goal).sub(this.socketOffset)
-    if (u > 0) foe.root.position.y += 3 * ramp(2, 3, age)
     if (foe.gift.visible) {
       // Match the box's rack orientation at contact, then turn it with the hand.
       foe.motion.socket.getWorldQuaternion(this.parcelRotation).invert()

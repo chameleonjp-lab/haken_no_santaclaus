@@ -104,7 +104,7 @@ export type CollisionEpisode = {
 export type Attack = {
   attackId: Id
   n: number
-  direction: 'front'
+  direction: 'front' | 'frontLeft' | 'frontRight' | 'above'
   phase: 'telegraph' | 'lunge' | 'retreat'
   targetOrderId: Id
   targetParcelId: Id

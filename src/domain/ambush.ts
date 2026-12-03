@@ -2,13 +2,18 @@ import type { Attack, ReindeerType, Vec3 } from './types'
 
 // The animated grabbing hand follows this world-space path even when the pilot turns.
 export function approachAxis(a: Readonly<Attack>): Vec3 {
-  return a.fromForward
+  const f = a.fromForward
+  if (a.direction === 'front') return f
+  if (a.direction === 'above') return { x: .28 * f.x, y: .96, z: .28 * f.z }
+  const side = a.direction === 'frontLeft' ? -0.8 : 0.8
+  return { x: .6*f.x - side*f.z, y: 0, z: .6*f.z + side*f.x }
 }
 
 export function enemyHand(a: Readonly<Attack>, at: number): Vec3 {
   const axis = approachAxis(a)
   const travel = (a.strikeAt - at) * 9
-  return { x: a.impact.x + axis.x * travel, y: a.impact.y + 0.95 + axis.y * travel,
+  const rise = Math.max(0, at - a.strikeAt) * 4
+  return { x: a.impact.x + axis.x * travel, y: a.impact.y + .95 + axis.y * travel + rise,
     z: a.impact.z + axis.z * travel }
 }
 
@@ -31,10 +36,11 @@ export function enemyContact(a: Readonly<Attack>, from: number, to: number,
   before: Pose, after: Pose, kind: ReindeerType) {
   const hand0 = enemyHand(a, from), hand1 = enemyHand(a, to)
   const axis = approachAxis(a)
+  const yawLength = Math.hypot(axis.x, axis.z)
   const relative = (hand: Vec3, pose: Pose, along: number, height: number, body: number) => ({
-    x: hand.x + axis.x*body - pose.position.x - pose.forward.x*along,
-    y: hand.y + axis.y*body - pose.position.y - height,
-    z: hand.z + axis.z*body - pose.position.z - pose.forward.z*along,
+    x: hand.x + axis.x/yawLength*body - pose.position.x - pose.forward.x*along,
+    y: hand.y - pose.position.y - height,
+    z: hand.z + axis.z/yawLength*body - pose.position.z - pose.forward.z*along,
   })
   let first = Infinity
   // Overlapping volumes follow the sleigh tub and the animal tethered 3.36 m ahead.
@@ -46,4 +52,13 @@ export function enemyContact(a: Readonly<Attack>, from: number, to: number,
     }
   }
   return first
+}
+
+// Contact time on the route shown when the warning opened. Steering can change the outcome.
+export function expectedContact(a: Readonly<Attack>, speed: number, kind: ReindeerType) {
+  const duration = a.strikeAt - a.warnedAt, forward = a.fromForward
+  const position = { x: a.impact.x - forward.x * speed * duration, y: a.impact.y,
+    z: a.impact.z - forward.z * speed * duration }
+  const fraction = enemyContact(a, a.warnedAt, a.strikeAt, { position, forward }, { position: a.impact, forward }, kind)
+  return a.warnedAt + duration * Math.min(1, fraction)
 }
