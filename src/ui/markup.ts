@@ -302,7 +302,7 @@ export function work(t: Tr, s: RunState) {
     action =
       btn(
         'skipReturn',
-        esc(t('skip')) + ' <span data-quote></span>',
+        '<span data-quote></span>',
         'primary',
       ) +
       button(
@@ -392,8 +392,10 @@ export function updateTimes(t: Tr, s: RunState) {
           unit,
           unitDisplay: 'short',
         }).format(Math.ceil(amount))
-      q.textContent =
-        duration(quote.durationSec, 'second')
+      const remaining = s.firstDepartureAt! + 360 - s.now
+      q.textContent = quote.durationSec >= remaining
+        ? t('cleared') + ' · ' + t('remaining') + ' ' + duration(remaining, 'second')
+        : t('skip').replace('{n}', duration(quote.durationSec, 'second'))
     } else {
       q.textContent = ''
     }
