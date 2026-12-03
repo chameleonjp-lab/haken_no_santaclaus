@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { act, expect, openGame, tap, test, traceStops } from './fixture'
 
 declare global {
@@ -6,7 +7,7 @@ declare global {
   }
 }
 
-test('4場面で別の曲をループし、停止・消音・再開とボタン音を反映する', async ({ appPage: page }) => {
+async function observeAudio(page: Page) {
   // Observe real sources going to the audio graph, without a game-only test API.
   await page.addInitScript(() => {
     const log = { song: 0, offset: 0, starts: 0, stops: 0, tones: 0 }
@@ -31,6 +32,10 @@ test('4場面で別の曲をループし、停止・消音・再開とボタン�
       return tone.apply(this, args)
     }
   })
+}
+
+test('4場面で別の曲をループし、停止・消音・再開とボタン音を反映する', async ({ appPage: page }) => {
+  await observeAudio(page)
   const state = () => page.evaluate(() => window.soundLog)
   const song = (seconds: number) => expect.poll(async () => (await state()).song).toBe(seconds)
   await openGame(page)
@@ -78,4 +83,53 @@ test('4場面で別の曲をループし、停止・消音・再開とボタン�
   await tap(page, 'home')
   await song(33)
   await expect(act(page, 'start')).toBeEnabled()
+})
+
+for (const fault of ['broken audio', 'network failure'] as const) {
+  test('ホームの曲が無操作で回復する ' + fault, async ({ appPage: page }) => {
+    await observeAudio(page)
+    let available = false
+    let recoveries = 0
+    await page.route('**/audio/home.mp3', async route => {
+      if (available) {
+        recoveries++
+        return route.continue()
+      }
+      if (fault === 'network failure') return route.abort()
+      await route.fulfill({ contentType: 'audio/mpeg', body: 'broken' })
+    })
+    await openGame(page)
+    await tap(page, 'settings')
+    available = true
+    await expect.poll(async () => {
+      await page.clock.fastForward(1100)
+      return page.evaluate(() => window.soundLog.song)
+    }).toBe(33)
+    expect(recoveries).toBe(1)
+  })
+}
+
+test('消音中に遅れて届いた曲は再生せず、音を戻すと一度だけ流れる', async ({ appPage: page }) => {
+  await observeAudio(page)
+  let complete!: () => void
+  const gate = new Promise<void>(resolve => { complete = resolve })
+  let requested = 0
+  await page.route('**/audio/home.mp3', async route => {
+    requested++
+    await gate
+    await route.continue()
+  })
+  await openGame(page)
+  await tap(page, 'settings')
+  await expect.poll(() => requested).toBe(1)
+  const sound = page.locator('[data-setting="sound"]')
+  await sound.uncheck()
+  const received = page.waitForResponse('**/audio/home.mp3')
+  complete()
+  await (await received).finished()
+  await page.clock.fastForward(8000)
+  expect(await page.evaluate(() => window.soundLog.starts)).toBe(0)
+  await sound.check()
+  await expect.poll(() => page.evaluate(() => window.soundLog.starts)).toBe(1)
+  expect(requested).toBe(1)
 })

@@ -73,6 +73,8 @@ export class Bells {
   private decoded?: Promise<AudioBuffer>
   private generation = 0
   private starting = false
+  private retryTimer?: number
+  private retries = 0
   private effects = new Set<OscillatorNode>()
   private pendingCue?: { name: CueName; at: number }
   private lastCue: Partial<Record<CueName, number>> = {}
@@ -149,6 +151,9 @@ export class Bells {
   }
 
   private stopMusic() {
+    window.clearTimeout(this.retryTimer)
+    this.retryTimer = undefined
+    this.retries = 0
     ++this.generation
     this.starting = false
     if (!this.source || !this.ctx) return
@@ -162,11 +167,15 @@ export class Bells {
 
   private startMusic() {
     const ctx = this.ctx
-    if (!ctx || ctx.state !== 'running' || !this.enabled || !this.visible || this.paused || this.source || this.starting) return
+    if (!ctx || ctx.state !== 'running' || !this.enabled || !this.visible || this.paused || this.source || this.starting || this.retryTimer !== undefined) return
     const track = this.track, token = this.generation
     this.starting = true
     if (!this.decoded) {
-      this.decoded = this.bytes(track).then(data => ctx.decodeAudioData(data.slice(0)))
+      const bytes = this.bytes(track)
+      this.decoded = bytes.then(data => ctx.decodeAudioData(data.slice(0))).catch(error => {
+        if (this.compressed.get(track) === bytes) this.compressed.delete(track)
+        throw error
+      })
     }
     const pending = this.decoded
     void pending.then(buffer => {
@@ -182,8 +191,15 @@ export class Bells {
       this.startedAt = ctx.currentTime - this.offset
       this.source = src
       this.musicGain = gain
+      this.retries = 0
     }).catch(() => {
       if (this.decoded === pending) this.decoded = undefined
+      if (token === this.generation && this.retries < 3) {
+        this.retryTimer = window.setTimeout(() => {
+          this.retryTimer = undefined
+          this.startMusic()
+        }, 1000 * 2 ** this.retries++)
+      }
     }).finally(() => {
       if (token === this.generation) this.starting = false
     })
