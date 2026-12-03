@@ -39,6 +39,7 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   ).toBe(false)
   await tap(p, 'start')
   await tap(p, 'accept')
+  await tap(p, 'loadOrders')
   await expect(p.locator('[data-panel=route]')).toBeVisible()
   await traceStops(p)
   await tap(p, 'confirm')
@@ -142,12 +143,15 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await tap(p, 'skipReturn')
   await expect(act(p, 'skipReturn')).toHaveCount(0)
   await p.clock.fastForward(16)
+  await expect(p.locator('[data-panel=dispatch] .accepted-list li')).toHaveCount(1)
+  await tap(p, 'loadOrders')
   await expect(p.locator('[data-panel=route] .stops li')).toHaveCount(1)
 })
 
 test('自動召喚から離陸をまたぐ7秒の描画中断では荷物と勤務時間を保つ', async ({ game }) => {
   await tap(game, 'start')
   await act(game, 'accept').nth(2).tap({ force: true })
+  await tap(game, 'loadOrders')
   await traceStops(game)
   await tap(game, 'confirm')
   await game.clock.fastForward(7000)

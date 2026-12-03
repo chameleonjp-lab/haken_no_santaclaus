@@ -11,7 +11,9 @@ export function approachAxis(a: Readonly<Attack>): Vec3 {
 
 export function enemyHand(a: Readonly<Attack>, at: number): Vec3 {
   const axis = approachAxis(a)
-  const travel = (a.strikeAt - at) * 9
+  // Side and overhead foes start in the forward field of view on portrait phones.
+  const approachSpeed = a.direction === 'front' || at >= a.strikeAt ? 9 : 2.7
+  const travel = (a.strikeAt - at) * approachSpeed
   const rise = Math.max(0, at - a.strikeAt) * 4
   return { x: a.impact.x + axis.x * travel, y: a.impact.y + .95 + axis.y * travel + rise,
     z: a.impact.z + axis.z * travel }

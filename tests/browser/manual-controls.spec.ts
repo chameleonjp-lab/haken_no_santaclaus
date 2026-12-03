@@ -7,6 +7,7 @@ const press = (page: Page, action: string) => act(page, action).first().click({ 
 async function collectParcel(page: Page, slot = 0) {
   if (!await page.locator('[data-panel="dispatch"]').count()) await page.locator('[data-act=dispatch]:visible').last().click({ force: true })
   await act(page, 'accept').nth(slot).click({ force: true })
+  await press(page, 'loadOrders')
   await expect(page.locator('[data-panel=route]')).toBeVisible()
 }
 
@@ -227,7 +228,8 @@ test.describe('横画面の荷物一覧', () => {
     await act(game, 'rental').last().click()
     await expect(act(game, 'start')).toBeEnabled()
     await press(game, 'start')
-    for (let i = 0; i < 6; i++) await collectParcel(game)
+    for (let i = 0; i < 6; i++) await press(game, 'accept')
+    await expect(game.locator('[data-panel=route]')).toBeVisible()
     const board = game.locator('[data-trace-board]')
     const before = await board.boundingBox()
     const confirm = await act(game, 'confirm').boundingBox()

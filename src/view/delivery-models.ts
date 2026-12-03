@@ -263,6 +263,11 @@ export class DeliveryModels {
     if (this.strap) this.strap.visible = !deer.home && slots.every(Boolean)
   }
 
+  deerShoulder(target: T.Vector3) {
+    const animal = this.active && this.deer.get(this.active)
+    return animal?.foreShoulder.getWorldPosition(target)
+  }
+
   private syncReins() {
     const animal = this.active && this.deer.get(this.active)
     if (!animal) return

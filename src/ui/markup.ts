@@ -255,7 +255,8 @@ export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
 }
 const waitingOrders = (s: RunState) => Object.values(s.orders).filter(o => o.phase === 'awaitingPickup')
 export function dispatch(t: Tr, s: RunState) {
-  const waiting = waitingOrders(s)
+  const accepted = Object.values(s.orders).filter(o => o.phase === 'awaitingPickup' ||
+    (s.vehicle.phase === 'warehouse' && o.phase === 'carrying'))
   const full = !hasOrderSpace(s)
   const offers = s.offers.map((o, i) => {
     if (!o) return ''
@@ -269,14 +270,14 @@ export function dispatch(t: Tr, s: RunState) {
       <h3>${esc(t(o.gift))}</h3><span class="request-trip">${readOrder(h.id, t)} · ${meters} m · ${esc(t('flightEstimate').replace('{n}', String(seconds)))} · ${deliveryFee(h)} pt</span></div>
       ${button('accept', full ? 'capacityFull' : 'accept', t, 'terminal', `data-index="${i}" data-order="${esc(o.orderId)}"`, full)}</li>`
   }).join('')
-  return `<ol class="dispatch-list">${offers}</ol>` + (waiting.length ?
-    `<h3>${esc(t('waiting'))}</h3><ul class="accepted-list">${waiting.map(o => `<li>${icons[o.gift]} ${esc(t(o.gift))} · ${readOrder(o.houseId,t)}</li>`).join('')}</ul>` : '')
+  return `<ol class="dispatch-list">${offers}</ol>` + (accepted.length ?
+    `<h3>${esc(t('acceptedOrders'))}</h3><ul class="accepted-list">${accepted.map(o => `<li>${icons[o.gift]} ${esc(t(o.gift))} · ${readOrder(o.houseId,t)}</li>`).join('')}</ul>` : '')
 }
 export function dispatchFooter(t: Tr, s: RunState) {
   const waiting = waitingOrders(s).length
   const used = waiting + Object.values(s.orders).filter(o => o.phase === 'carrying').length
   return `<footer class="dispatch-footer"><small data-claimed role="status"></small><b>${esc(t('capacity'))}　${used} / ${s.rental.capacity}</b>` +
-    (waiting && s.vehicle.phase === 'warehouse' ? button('loadOrders','loadOrders',t,'primary') : '') + '</footer>'
+    (s.vehicle.phase === 'warehouse' ? button('loadOrders', 'chooseRoute', t, 'primary', '', used === 0) : '') + '</footer>'
 }
 export function attackWarning(t: Tr, s: RunState, terminal = false) {
   const warn = nextThreat(s)

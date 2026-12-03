@@ -112,6 +112,7 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   const standing = await riderLeg()
   expect(standing).toHaveLength(4)
   await tap(game, 'accept')
+  await tap(game, 'loadOrders')
   const head = () =>
     game.evaluate(() => window.visibleJoint('Head', 'DeliveryCourier'))
   const waiting = await head()
@@ -159,6 +160,14 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   await game.keyboard.up('ArrowUp')
   await expect(game.locator('.hud')).toContainText('1 / 8')
   expect(await boxes()).toHaveLength(0)
+  // Let the empty sleigh fly back and finish landing without pressing a return control.
+  for (let i = 0; i < 160 && !await game.locator('[data-panel=dispatch]').count(); i++)
+    await game.clock.fastForward(200)
+  await expect(game.locator('[data-panel=dispatch]')).toBeVisible()
+  await expect(act(game, 'loadOrders')).toBeDisabled()
+  await tap(game, 'close')
+  await game.clock.fastForward(200)
+  await expect(game.getByRole('dialog')).toHaveCount(0)
 })
 
 test('トナカイを続けて選んだときは最新の選択を使い、読込失敗後は再試行できる', async ({

@@ -205,7 +205,9 @@ function command(c: CommandBody, clock = s.now) {
 function effects(list: readonly Effect[]) {
   if (!list.length) return
   const messages: string[] = []
-  const emphasis = ['quotaReached', 'stolen', 'delivered', 'accident'] as const
+  const incidents: string[] = []
+  let incident: 'stolen' | 'accident' = 'accident'
+  const emphasis = ['quotaReached', 'delivered'] as const
   const event = emphasis.find(type => list.some(e => e.type === type))
   const sounded = new Set<Effect['type']>()
   for (const e of list) {
@@ -243,10 +245,11 @@ function effects(list: readonly Effect[]) {
         break
       }
       case 'accident':
-        messages.push(t('accident') + '　−' + e.accident.penalty)
+        incidents.push(t('accident') + '　−' + e.accident.penalty)
         break
       case 'stolen':
-        messages.push('⚠ ' + t('stolen') + '　−' + e.theft.penalty)
+        incident = 'stolen'
+        incidents.push('⚠ ' + t('stolen') + '　−' + e.theft.penalty)
         break
       case 'quotaReached':
         messages.unshift('★ ' + t('quotaMet') + ' · 8/8')
@@ -262,6 +265,7 @@ function effects(list: readonly Effect[]) {
         clearInput()
         break
       case 'finished':
+        toast.classList.remove('visible')
         clearInput()
         panel = ''
         retiring = false
@@ -270,11 +274,13 @@ function effects(list: readonly Effect[]) {
         break
     }
   }
-  if (event === 'delivered' || event === 'quotaReached') {
+  if (s.phase === 'finished') return
+  if (messages.length && (event || incidents.length)) {
     deliveryNotice = messages.join(' · ')
-    deliveryNoticeAt = s.now + 0.45
+    deliveryNoticeAt = s.now + (event ? 0.45 : 0)
     deliveryNoticeUntil = deliveryNoticeAt + 2.5
-  } else if (messages.length) say(messages.join('\n'), event)
+  } else if (messages.length) say(messages.join('\n'))
+  if (incidents.length) say(incidents.join('\n'), incident)
 }
 async function fetchTop() {
   const id = ++topRequest
@@ -311,12 +317,11 @@ async function fetchPage(offset: number) {
   }
   paint(true)
 }
-function openReservedRoute() {
-  if (s.phase === 'active' && s.vehicle.phase === 'warehouse' &&
-      Object.values(s.orders).some(order => order.phase === 'awaitingPickup')) {
-    loadWaitingOrders()
-    setPanel('route')
-  }
+function openOrdersOnArrival() {
+  if (s.phase !== 'active' || s.vehicle.phase !== 'warehouse') return
+  if (toast.dataset.event === 'stolen' || toast.dataset.event === 'accident') toast.classList.remove('visible')
+  loadWaitingOrders()
+  setPanel('dispatch')
 }
 function loadWaitingOrders() {
   const extendDraft = draftRun === s.runId && draftVersion === s.route.version
@@ -633,7 +638,7 @@ function advanceClock(wall: number) {
   const wasReturning = s.vehicle.phase === 'landing' || s.vehicle.flight?.mode === 'safeReturn'
   const lastOffer = s.nextOrderIndex
   effects(advanceTo(s, s.now + dt).effects)
-  if (wasReturning) openReservedRoute()
+  if (wasReturning) openOrdersOnArrival()
   if (s.phase === 'active' && panel === 'dispatch' && lastOffer !== s.nextOrderIndex) bells.ring('refresh', .4)
   if (expired && hasOrderSpace(s)) claimedUntil = wall + 2500
 }
@@ -704,6 +709,8 @@ function frame(wall: number) {
       motionInput,
       workshopSound,
     )
+    if (toast.classList.contains('visible') && (toast.dataset.event === 'stolen' || toast.dataset.event === 'accident'))
+      toast.style.setProperty('--deer-height', scene.deerScreenHeight())
     lastTiming = wall
   }
   paint()
@@ -807,9 +814,8 @@ function act(el: HTMLElement) {
         payload: { slotIndex: Number(d.index) as 0 | 1 | 2, orderId: d.order! },
       })
       if (s.vehicle.phase !== 'warehouse' || !s.orders[d.order!]) break
-      // Warehouse acceptance and pending in-flight reservations load together.
       loadWaitingOrders()
-      setPanel('route')
+      if (!hasOrderSpace(s)) setPanel('route')
       break
     case 'refreshOffers':
       command({ type: 'refreshOffers' })
@@ -855,7 +861,7 @@ function act(el: HTMLElement) {
       command({ type: a, payload: rv })
       if (a === 'skipReturn') {
         lastClock = performance.now()
-        openReservedRoute()
+        openOrdersOnArrival()
       }
       break
     case 'pause':
