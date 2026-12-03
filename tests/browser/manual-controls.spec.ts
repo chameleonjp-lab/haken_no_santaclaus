@@ -95,7 +95,7 @@ test.describe('キーボード操縦', () => {
     await map.focus()
     await game.keyboard.press('Enter')
     await game.clock.fastForward(50)
-    await expect(act(game, 'close')).toBeFocused()
+    await expect(game.getByRole('button', { name: '閉じる', exact: true })).toBeFocused()
     const altitude = game.locator('.flight-nav [data-altitude]')
     await game.keyboard.down('w')
     await game.clock.fastForward(200)
@@ -122,7 +122,7 @@ test.describe('キーボード操縦', () => {
     await expect(map).toBeFocused()
     await game.keyboard.press('Enter')
     await game.clock.fastForward(50)
-    await expect(act(game, 'close')).toBeFocused()
+    await expect(game.getByRole('button', { name: '閉じる', exact: true })).toBeFocused()
   })
 })
 
