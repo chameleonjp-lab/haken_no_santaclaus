@@ -1,4 +1,4 @@
--- Use after both migrations in an isolated database.
+-- Use after the v1, v3 and v4 migrations in an isolated database.
 begin;
 set local role anon;
 do $test$
@@ -13,9 +13,9 @@ declare
   game constant text := 'haken_no_santaclaus';
   person constant uuid := '00000000-0000-4000-8000-000000000004';
 begin
-  for version in 1..3 loop
-    rules := case version when 3 then 'santa-manual-v3' else 'santa-autopilot-v' || version end;
-    scenario := case version when 3 then 'christmas-blocks-v3' else 'christmas-flight-v' || version end;
+  for version in 1..4 loop
+    rules := case when version >= 3 then 'santa-manual-v' || version else 'santa-autopilot-v' || version end;
+    scenario := case when version >= 3 then 'christmas-blocks-v' || version else 'christmas-flight-v' || version end;
     run := ('00000000-0000-4000-8000-00000000000' || version)::uuid;
     expected := case version when 1 then 250 else 90 end;
     score := 840 - 60 - expected - 160;
@@ -37,9 +37,9 @@ begin
     perform public.santa_submit_result_v1(game,rules,scenario,run,person,'Santa',payload);
     perform public.santa_record_start_v1(game,rules,scenario,run,'medium');
   end loop;
-  for version in 1..3 loop
-    rules := case version when 3 then 'santa-manual-v3' else 'santa-autopilot-v' || version end;
-    scenario := case version when 3 then 'christmas-blocks-v3' else 'christmas-flight-v' || version end;
+  for version in 1..4 loop
+    rules := case when version >= 3 then 'santa-manual-v' || version else 'santa-autopilot-v' || version end;
+    scenario := case when version >= 3 then 'christmas-blocks-v' || version else 'christmas-flight-v' || version end;
     select p.score into strict score from public.santa_ranking_page_v1(
       game,rules,scenario,0,30) p;
     if score <> (case version when 1 then 370 else 530 end) then

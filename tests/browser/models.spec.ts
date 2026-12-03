@@ -153,8 +153,12 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
     ]),
   )
   expect(await riderLeg()).not.toEqual(standing)
-  for (let i = 0; i < 250 && !(await act(game, 'skipReturn').count()); i++)
+  for (let i = 0; i < 250 && !(await act(game, 'skipReturn').count()); i++) {
+    if (await game.locator('.warning:not(.outside)').count()) await game.keyboard.down('ArrowUp')
+    else await game.keyboard.up('ArrowUp')
     await game.clock.fastForward(200)
+  }
+  await game.keyboard.up('ArrowUp')
   await expect(game.locator('.hud')).toContainText('1 / 8')
   expect(await boxes()).toHaveLength(0)
 })
@@ -239,4 +243,23 @@ test('描画が中断した間はレンタルを選び直しても勤務を始�
   await expect(act(game, 'start')).toBeEnabled({ timeout: 20000 })
   await tap(game, 'start')
   await expect(game.locator('.cargo')).toContainText('/ 2')
+})
+
+test('ホームのモーション通信が続けて失敗しても同じ画面から再試行できる', async ({ appPage: page }) => {
+  const urls: string[] = []
+  await page.route(url => /\/human-motion-[^/]+\.js$/.test(url.pathname), async route => {
+    urls.push(route.request().url())
+    if (urls.length <= 2) await route.abort()
+    else await route.continue()
+  })
+  await page.goto('./')
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await expect(act(page, 'retry')).toBeVisible({ timeout: 20000 })
+    await tap(page, 'retry')
+  }
+  await tap(page, 'chooseRental')
+  await expect(act(page, 'start')).toBeEnabled({ timeout: 20000 })
+  await tap(page, 'start')
+  await expect(page.locator('[data-panel="dispatch"]')).toBeVisible()
+  expect(new Set(urls).size).toBe(3)
 })

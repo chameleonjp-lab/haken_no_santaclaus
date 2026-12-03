@@ -1,4 +1,4 @@
-import { onAttackCourse } from '../domain/simulation'
+import { onAttackCourse, projectedStrikePosition } from '../domain/simulation'
 import { BLOCKS } from '../content/town'
 import { DANGER_RADIUS } from '../domain/rules'
 import * as T from 'three'
@@ -401,7 +401,7 @@ export class NightScene {
     }),
   )
   private dangerFill = new T.Mesh(
-    new T.CircleGeometry(DANGER_RADIUS, 48),
+    new T.SphereGeometry(DANGER_RADIUS, 24, 16),
     new T.MeshBasicMaterial({
       color: 0xff582f,
       transparent: true,
@@ -409,6 +409,10 @@ export class NightScene {
       side: T.DoubleSide,
       depthWrite: false,
     }),
+  )
+  private courseDot = new T.Mesh(
+    new T.SphereGeometry(0.19, 12, 8),
+    new T.MeshBasicMaterial({ color: 0xffffff, depthTest: false }),
   )
   private knownAttack: Attack | null = null
   private workBoxes: T.InstancedMesh
@@ -519,7 +523,8 @@ export class NightScene {
     }
     this.playerMarker.rotation.x = -Math.PI / 2
     this.scene.add(this.playerMarker)
-    this.dangerRing.add(this.dangerFill)
+    this.dangerRing.add(this.dangerFill, this.courseDot)
+    this.courseDot.renderOrder = 3
     for (const d of this.deliveries) {
       this.scene.add(d.gift, d.flash, d.windows)
       d.flash.rotation.x = -Math.PI / 2
@@ -1200,11 +1205,18 @@ export class NightScene {
     if (this.stolenGift) this.stolenGift.visible = stolen && u >= 0
     const center = this.dangerWorld.set(a.impact.x, a.impact.y, a.impact.z)
     const dir = this.foeDirection.set(a.fromForward.x, 0, a.fromForward.z)
-    if (this.dangerRing.visible)
-      this.dangerRing.material.color.setHex(onAttackCourse(s, a) ? 0xff884e : 0x80efca)
+
     this.dangerRing.position.copy(center)
     this.dangerRing.rotation.y = Math.atan2(dir.x, dir.z)
     this.dangerRing.material.opacity = 0.75 + 0.23 * Math.cos(age * 12)
+    if (this.dangerRing.visible) {
+      const hit = onAttackCourse(s, a)
+      this.dangerRing.material.color.setHex(hit ? 0xff663e : 0x52efbc)
+      this.dangerFill.material.color.copy(this.dangerRing.material.color)
+      const point = projectedStrikePosition(s, a)
+      this.courseDot.position.set(point.x, point.y, point.z)
+      this.dangerRing.worldToLocal(this.courseDot.position)
+    }
     const slot = this.cargo.origin(a.targetParcelId)
     if (stolen && slot !== undefined && this.stolenGift)
       this.cast.showMovingBox(slot, this.stolenGift)

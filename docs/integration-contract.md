@@ -12,7 +12,7 @@
 
 ## サンタ専用の受付
 
-[データベースの変更](../db/20261201_santa_records_v1.sql) は、開始と結果を非公開の表に保存する。公開側には下の三つの受付を用意する。新しい採点の公開前に[手動操縦版の更新](../db/20261202_santa_manual_v3.sql)を適用する。過去の送信待ちは旧版として再送し、順位を分けて読む。各受付に `p_game_slug = haken_no_santaclaus`、`p_rules_version = santa-manual-v3`、`p_scenario_id = christmas-blocks-v3` を渡す。受付はルールとシナリオがともに第1版、第2版、または手動操縦の第3版となる組だけを許可する。採点と順位を組ごとに分ける。
+[データベースの変更](../db/20261201_santa_records_v1.sql) は、開始と結果を非公開の表に保存する。公開側には下の三つの受付を用意する。新しい採点の公開前に[手動操縦版の更新](../db/20261202_santa_manual_v3.sql)を適用する。過去の送信待ちは旧版として再送し、順位を分けて読む。各受付に `p_game_slug = haken_no_santaclaus`、`p_rules_version = santa-manual-v4`、`p_scenario_id = christmas-blocks-v4` を渡す。[襲撃変更版の更新](../db/20261203_santa_manual_v4.sql)で第4版を追加し、第1〜3版の再送も受け付ける。採点と順位を組ごとに分ける。
 
 | 受付 | 追加で送る項目 | 返答 |
 | --- | --- | --- |

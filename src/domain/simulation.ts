@@ -272,8 +272,11 @@ function projected(s: RunState, seconds: number): Vec3 {
   const travel = s.rental.forwardSpeed * Math.max(0, seconds)
   return { x: position.x + travel * forward.x, y: position.y, z: position.z + travel * forward.z }
 }
+export function projectedStrikePosition(s: RunState, attack: Readonly<Attack>) {
+  return projected(s, attack.strikeAt - s.now)
+}
 export function onAttackCourse(s: RunState, attack: Readonly<Attack>) {
-  return distance(projected(s, attack.strikeAt - s.now), attack.impact) <= DANGER_RADIUS + EPS
+  return distance(projectedStrikePosition(s, attack), attack.impact) <= DANGER_RADIUS + EPS
 }
 export function canScheduleAttack(s: RunState) {
   if (s.vehicle.flight?.mode !== 'delivery' || !s.collision.armed || s.attacks.current) return false
@@ -289,7 +292,7 @@ const attackDuration = 3
 // Eligible flight time before the first warning, then clear air between encounters.
 function warningDelay(s: RunState) {
   const count = s.attacks.sortieCount
-  return count === 0 ? 3.2 : [1.2, 1.8, 1.5][(count - 1) % 3]
+  return count === 0 ? 1.4 : [0.4, 0.8, 0.6][(count - 1) % 3]
 }
 function attacks(s: RunState, e: Effect[]) {
   const f = s.vehicle.flight

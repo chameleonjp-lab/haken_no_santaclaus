@@ -123,7 +123,9 @@
     "fitStops": "配達先を拡大",
     "awardRookie": "見習いサンタ",
     "awardCourier": "聖夜の配達人",
-    "awardStar": "聖夜のスターサンタ"
+    "awardStar": "聖夜のスターサンタ",
+    "resumeFlight": "操縦に戻る",
+    "dodgeGuide": "白い点が球の外なら回避"
   },
   "en": {
     "title": "Santa on Shift",
@@ -249,7 +251,9 @@
     "fitStops": "Fit stops",
     "awardRookie": "Apprentice Santa",
     "awardCourier": "Christmas courier",
-    "awardStar": "Star of Christmas Eve"
+    "awardStar": "Star of Christmas Eve",
+    "resumeFlight": "Return to flight",
+    "dodgeGuide": "Keep the white dot outside the sphere"
   },
   "es": {
     "title": "Santa de turno",
@@ -375,7 +379,9 @@
     "fitStops": "Ver destinos",
     "awardRookie": "Santa aprendiz",
     "awardCourier": "Mensajero de Navidad",
-    "awardStar": "Estrella de Nochebuena"
+    "awardStar": "Estrella de Nochebuena",
+    "resumeFlight": "Volver al vuelo",
+    "dodgeGuide": "Saca el punto blanco de la esfera"
   },
   "pt-BR": {
     "title": "Papai Noel de Plantão",
@@ -501,7 +507,9 @@
     "fitStops": "Ver destinos",
     "awardRookie": "Aprendiz de Noel",
     "awardCourier": "Entregador de Natal",
-    "awardStar": "Estrela da véspera"
+    "awardStar": "Estrela da véspera",
+    "resumeFlight": "Voltar ao voo",
+    "dodgeGuide": "Mantenha o ponto branco fora da esfera"
   },
   "zh-Hans": {
     "title": "圣诞老人值夜班",
@@ -627,7 +635,9 @@
     "fitStops": "放大目的地",
     "awardRookie": "见习圣诞老人",
     "awardCourier": "圣诞信使",
-    "awardStar": "平安夜之星"
+    "awardStar": "平安夜之星",
+    "resumeFlight": "返回驾驶",
+    "dodgeGuide": "让白点保持在球外"
   },
   "fr": {
     "title": "Le Père Noël de service",
@@ -753,7 +763,9 @@
     "fitStops": "Voir les arrêts",
     "awardRookie": "Apprenti Père Noël",
     "awardCourier": "Messager de Noël",
-    "awardStar": "Étoile du réveillon"
+    "awardStar": "Étoile du réveillon",
+    "resumeFlight": "Reprendre le pilotage",
+    "dodgeGuide": "Gardez le point blanc hors de la sphère"
   },
   "de": {
     "title": "Weihnachtsmann im Einsatz",
@@ -879,7 +891,9 @@
     "fitStops": "Lieferziele",
     "awardRookie": "Weihnachtslehrling",
     "awardCourier": "Weihnachtsbote",
-    "awardStar": "Stern der Heiligen Nacht"
+    "awardStar": "Stern der Heiligen Nacht",
+    "resumeFlight": "Zur Steuerung",
+    "dodgeGuide": "Halte den weißen Punkt außerhalb der Kugel"
   },
   "ko": {
     "title": "산타의 야간 근무",
@@ -1005,7 +1019,9 @@
     "fitStops": "목적지 확대",
     "awardRookie": "견습 산타",
     "awardCourier": "성탄 배달원",
-    "awardStar": "성탄 전야의 별"
+    "awardStar": "성탄 전야의 별",
+    "resumeFlight": "조종으로 돌아가기",
+    "dodgeGuide": "흰 점을 구 밖으로 이동하세요"
   },
   "ru": {
     "title": "Санта на смене",
@@ -1131,7 +1147,9 @@
     "fitStops": "К адресам",
     "awardRookie": "Ученик Санты",
     "awardCourier": "Рождественский курьер",
-    "awardStar": "Звезда Сочельника"
+    "awardStar": "Звезда Сочельника",
+    "resumeFlight": "К управлению",
+    "dodgeGuide": "Выведите белую точку за пределы сферы"
   },
   "it": {
     "title": "Babbo Natale di turno",
@@ -1257,7 +1275,9 @@
     "fitStops": "Vedi le tappe",
     "awardRookie": "Babbo Natale apprendista",
     "awardCourier": "Corriere di Natale",
-    "awardStar": "Stella della vigilia"
+    "awardStar": "Stella della vigilia",
+    "resumeFlight": "Torna ai comandi",
+    "dodgeGuide": "Porta il punto bianco fuori dalla sfera"
   },
   "zh-Hant": {
     "title": "聖誕老人值夜班",
@@ -1383,7 +1403,9 @@
     "fitStops": "放大目的地",
     "awardRookie": "見習聖誕老人",
     "awardCourier": "聖誕信使",
-    "awardStar": "平安夜之星"
+    "awardStar": "平安夜之星",
+    "resumeFlight": "返回駕駛",
+    "dodgeGuide": "讓白點保持在球外"
   },
   "id": {
     "title": "Sinterklas Jaga Malam",
@@ -1509,7 +1531,9 @@
     "fitStops": "Lihat tujuan",
     "awardRookie": "Santa magang",
     "awardCourier": "Kurir Natal",
-    "awardStar": "Bintang Malam Natal"
+    "awardStar": "Bintang Malam Natal",
+    "resumeFlight": "Kembali terbang",
+    "dodgeGuide": "Jaga titik putih di luar bola"
   },
   "tr": {
     "title": "Noel Baba Görevde",
@@ -1635,7 +1659,9 @@
     "fitStops": "Duraklara odaklan",
     "awardRookie": "Çırak Noel Baba",
     "awardCourier": "Noel kuryesi",
-    "awardStar": "Noel arifesi yıldızı"
+    "awardStar": "Noel arifesi yıldızı",
+    "resumeFlight": "Uçuşa dön",
+    "dodgeGuide": "Beyaz noktayı kürenin dışında tut"
   },
   "vi": {
     "title": "Ông già Noel trực đêm",
@@ -1761,7 +1787,9 @@
     "fitStops": "Xem điểm giao",
     "awardRookie": "Ông già Noel tập sự",
     "awardCourier": "Người giao quà Giáng sinh",
-    "awardStar": "Ngôi sao đêm Giáng sinh"
+    "awardStar": "Ngôi sao đêm Giáng sinh",
+    "resumeFlight": "Trở lại điều khiển",
+    "dodgeGuide": "Đưa chấm trắng ra ngoài khối cầu"
   },
   "th": {
     "title": "ซานต้าเข้ากะ",
@@ -1887,6 +1915,8 @@
     "fitStops": "ขยายจุดส่ง",
     "awardRookie": "ซานต้าฝึกหัด",
     "awardCourier": "ผู้ส่งของขวัญคริสต์มาส",
-    "awardStar": "ดาวเด่นแห่งคืนคริสต์มาส"
+    "awardStar": "ดาวเด่นแห่งคืนคริสต์มาส",
+    "resumeFlight": "กลับไปบังคับเลื่อน",
+    "dodgeGuide": "ให้จุดสีขาวอยู่นอกทรงกลม"
   }
 }

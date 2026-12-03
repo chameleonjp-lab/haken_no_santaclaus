@@ -19,6 +19,7 @@ import { Bells, musicFor } from './view/audio'
 import { records } from './integration/ranking'
 import { detect, names, translator, type Key, type Lang } from './i18n'
 import {
+  attackWarning,
   btn,
   button,
   close,
@@ -501,7 +502,8 @@ function paint(force = false) {
         '</h2>' +
         (panel === 'dispatch' ? button('refreshOffers', 'refreshOffers', t, 'refresh-orders') : '') +
         (panel === 'pause' ? '' : close(t)) +
-        '</header><div class="dialog-body">' +
+        '</header>' + ((panel === 'dispatch' || panel === 'route') ? attackWarning(t, s, true) : '') +
+        '<div class="dialog-body">' +
         modalBody() +
         '</div>' + (panel === 'dispatch' ? dispatchFooter(t, s) : '') + '</section></div>'
       : ''
