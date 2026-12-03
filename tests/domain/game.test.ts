@@ -616,3 +616,27 @@ test('倉庫で60秒待っても同じ便の速さ加点は減らない', () => 
   near(delayed.elapsedSec, immediate.elapsedSec)
   assert.equal(delayed.speedPoints, immediate.speedPoints)
 })
+
+test('通過中も接触の可能性がある間は警告を保ち、安全になったときだけ回避音を出す', () => {
+  for (const intercept of [false, true]) {
+    const s = straight('medium', 2)
+    s.vehicle.position = { x: -80, y: 12, z: 150 }
+    s.vehicle.forward = { x: 0, y: 0, z: -1 }
+    advanceTo(s, s.now + 4)
+    const foe = nextThreat(s)!
+    control(s, 0, 1)
+    const approach = advanceTo(s, foe.strikeAt)
+    assert.equal(s.thefts.length, 0)
+    assert.equal(nextThreat(s)?.attackId, foe.attackId)
+    assert.ok(!approach.effects.some(e => e.type === 'dodged'))
+    if (intercept) {
+      s.vehicle.position = { x: foe.impact.x - 6.8, y: foe.impact.y + .9, z: foe.impact.z + 1.8 }
+      s.vehicle.forward = { x: 1, y: 0, z: 0 }
+      control(s)
+    }
+    const pass = advanceTo(s, foe.endsAt + .01)
+    assert.equal(s.thefts.length, Number(intercept))
+    assert.equal(pass.effects.filter(e => e.type === 'dodged').length, Number(!intercept))
+    assert.equal(nextThreat(s), null)
+  }
+})

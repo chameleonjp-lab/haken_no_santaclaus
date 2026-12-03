@@ -1206,7 +1206,7 @@ export class NightScene {
   }
   private drawFoe(s: RunState, foe: FoeActor, a: Attack, stolen: boolean) {
     const u = s.now - a.strikeAt, age = 2 + u * ATTACK_SPEED
-    foe.motion.setDanger(u < 0 && !stolen)
+    foe.motion.setDanger(!stolen && s.parcels[a.targetParcelId]?.phase === 'carried')
     foe.motion.pose(age, stolen)
     foe.gift.visible = stolen
     const axis = approachAxis(a)

@@ -140,7 +140,8 @@
     "allRanks": "すべての順位を見る",
     "nextAward": "次の称号まであと{n}点",
     "earlyThefts": "盗難{all}回のうち{n}回は離陸10秒以内。最初の矢印で進路を変えてみよう。",
-    "shiftRecap": "配達{n}件。速さ加点で{bonus}点を獲得しました。"
+    "shiftRecap": "配達{n}件。速さ加点で{bonus}点を獲得しました。",
+    "enemyPassing": "通過中"
   },
   "en": {
     "title": "Santa on Shift",
@@ -283,7 +284,8 @@
     "allRanks": "View all places",
     "nextAward": "{n} points to the next title",
     "earlyThefts": "{n} of {all} thefts came within 10s of takeoff. Turn at the first arrow.",
-    "shiftRecap": "You delivered {n} and earned {bonus} speed points."
+    "shiftRecap": "You delivered {n} and earned {bonus} speed points.",
+    "enemyPassing": "Passing"
   },
   "es": {
     "title": "Santa de turno",
@@ -426,7 +428,8 @@
     "allRanks": "Ver todos los puestos",
     "nextAward": "Faltan {n} puntos para el próximo título",
     "earlyThefts": "{n} de {all} robos fueron en los primeros 10 s. Gira con la primera flecha.",
-    "shiftRecap": "Entregaste {n} y ganaste {bonus} puntos por rapidez."
+    "shiftRecap": "Entregaste {n} y ganaste {bonus} puntos por rapidez.",
+    "enemyPassing": "Pasando"
   },
   "pt-BR": {
     "title": "Papai Noel de Plantão",
@@ -569,7 +572,8 @@
     "allRanks": "Ver todas as posições",
     "nextAward": "Faltam {n} pontos para o próximo título",
     "earlyThefts": "{n} de {all} roubos aconteceram nos primeiros 10 s. Vire na primeira seta.",
-    "shiftRecap": "Você fez {n} entregas e ganhou {bonus} pontos de rapidez."
+    "shiftRecap": "Você fez {n} entregas e ganhou {bonus} pontos de rapidez.",
+    "enemyPassing": "Passando"
   },
   "zh-Hans": {
     "title": "圣诞老人值夜班",
@@ -712,7 +716,8 @@
     "allRanks": "查看全部名次",
     "nextAward": "距下一称号还差{n}分",
     "earlyThefts": "{all}次失窃中有{n}次在起飞10秒内。看到第一个箭头就转向。",
-    "shiftRecap": "送达{n}件，获得{bonus}分速度奖励。"
+    "shiftRecap": "送达{n}件，获得{bonus}分速度奖励。",
+    "enemyPassing": "经过中"
   },
   "fr": {
     "title": "Le Père Noël de service",
@@ -855,7 +860,8 @@
     "allRanks": "Voir toutes les places",
     "nextAward": "Encore {n} points pour le prochain titre",
     "earlyThefts": "{n} vols sur {all} dans les 10 s du départ. Virez dès la première flèche.",
-    "shiftRecap": "{n} livraisons et {bonus} points de rapidité."
+    "shiftRecap": "{n} livraisons et {bonus} points de rapidité.",
+    "enemyPassing": "En passage"
   },
   "de": {
     "title": "Weihnachtsmann im Einsatz",
@@ -998,7 +1004,8 @@
     "allRanks": "Alle Plätze ansehen",
     "nextAward": "Noch {n} Punkte bis zum nächsten Titel",
     "earlyThefts": "{n} von {all} Diebstählen in den ersten 10 s. Beim ersten Pfeil abdrehen.",
-    "shiftRecap": "{n} Lieferungen und {bonus} Tempopunkte."
+    "shiftRecap": "{n} Lieferungen und {bonus} Tempopunkte.",
+    "enemyPassing": "Fliegt vorbei"
   },
   "ko": {
     "title": "산타의 야간 근무",
@@ -1141,7 +1148,8 @@
     "allRanks": "전체 순위 보기",
     "nextAward": "다음 칭호까지 {n}점",
     "earlyThefts": "도난 {all}회 중 {n}회는 이륙 후 10초 이내였어요. 첫 화살표에서 방향을 바꿔 보세요.",
-    "shiftRecap": "{n}건을 배달하고 속도 점수 {bonus}점을 받았어요."
+    "shiftRecap": "{n}건을 배달하고 속도 점수 {bonus}점을 받았어요.",
+    "enemyPassing": "통과 중"
   },
   "ru": {
     "title": "Санта на смене",
@@ -1284,7 +1292,8 @@
     "allRanks": "Все места",
     "nextAward": "До следующего звания: {n} очк.",
     "earlyThefts": "{n} из {all} краж в первые 10 с. Поворачивайте при первой стрелке.",
-    "shiftRecap": "Доставлено: {n}. Очки за скорость: {bonus}."
+    "shiftRecap": "Доставлено: {n}. Очки за скорость: {bonus}.",
+    "enemyPassing": "Пролетает"
   },
   "it": {
     "title": "Babbo Natale di turno",
@@ -1427,7 +1436,8 @@
     "allRanks": "Vedi tutte le posizioni",
     "nextAward": "Mancano {n} punti al prossimo titolo",
     "earlyThefts": "{n} furti su {all} nei primi 10 s. Gira alla prima freccia.",
-    "shiftRecap": "Hai consegnato {n} regali e guadagnato {bonus} punti velocità."
+    "shiftRecap": "Hai consegnato {n} regali e guadagnato {bonus} punti velocità.",
+    "enemyPassing": "In passaggio"
   },
   "zh-Hant": {
     "title": "聖誕老人值夜班",
@@ -1570,7 +1580,8 @@
     "allRanks": "查看全部名次",
     "nextAward": "距下一稱號還差{n}分",
     "earlyThefts": "{all}次失竊中有{n}次在起飛10秒內。看到第一個箭頭就轉向。",
-    "shiftRecap": "送達{n}件，獲得{bonus}分速度獎勵。"
+    "shiftRecap": "送達{n}件，獲得{bonus}分速度獎勵。",
+    "enemyPassing": "經過中"
   },
   "id": {
     "title": "Sinterklas Jaga Malam",
@@ -1713,7 +1724,8 @@
     "allRanks": "Lihat semua posisi",
     "nextAward": "Kurang {n} poin ke gelar berikutnya",
     "earlyThefts": "{n} dari {all} pencurian terjadi dalam 10 dtk pertama. Belok saat panah muncul.",
-    "shiftRecap": "{n} hadiah diantar, bonus kecepatan {bonus} poin."
+    "shiftRecap": "{n} hadiah diantar, bonus kecepatan {bonus} poin.",
+    "enemyPassing": "Melintas"
   },
   "tr": {
     "title": "Noel Baba Görevde",
@@ -1856,7 +1868,8 @@
     "allRanks": "Tüm sıraları gör",
     "nextAward": "Sonraki unvana {n} puan",
     "earlyThefts": "{all} hırsızlığın {n} tanesi ilk 10 sn içinde. İlk okta dön.",
-    "shiftRecap": "{n} teslimat yaptın, {bonus} hız puanı kazandın."
+    "shiftRecap": "{n} teslimat yaptın, {bonus} hız puanı kazandın.",
+    "enemyPassing": "Geçiyor"
   },
   "vi": {
     "title": "Ông già Noel trực đêm",
@@ -1999,7 +2012,8 @@
     "allRanks": "Xem mọi vị trí",
     "nextAward": "Còn {n} điểm đến danh hiệu tiếp theo",
     "earlyThefts": "{n}/{all} vụ mất quà trong 10 giây đầu. Hãy rẽ khi thấy mũi tên đầu tiên.",
-    "shiftRecap": "Đã giao {n} món và nhận {bonus} điểm tốc độ."
+    "shiftRecap": "Đã giao {n} món và nhận {bonus} điểm tốc độ.",
+    "enemyPassing": "Đang bay qua"
   },
   "th": {
     "title": "ซานต้าเข้ากะ",
@@ -2142,6 +2156,7 @@
     "allRanks": "ดูทุกอันดับ",
     "nextAward": "อีก {n} คะแนนถึงฉายาถัดไป",
     "earlyThefts": "ถูกขโมย {n} จาก {all} ครั้งใน 10 วิแรก เลี้ยวเมื่อลูกศรแรกขึ้น",
-    "shiftRecap": "ส่งของ {n} ชิ้น ได้คะแนนความเร็ว {bonus} คะแนน"
+    "shiftRecap": "ส่งของ {n} ชิ้น ได้คะแนนความเร็ว {bonus} คะแนน",
+    "enemyPassing": "กำลังบินผ่าน"
   }
 }

@@ -277,7 +277,7 @@ function projected(s: RunState, seconds: number): Vec3 {
 }
 export function nextThreat(s: RunState) {
   const a = s.attacks.current
-  return a && a.phase !== 'retreat' && !a.theftAttempted && s.parcels[a.targetParcelId]?.phase === 'carried' ? a : null
+  return a && !a.theftAttempted && s.parcels[a.targetParcelId]?.phase === 'carried' ? a : null
 }
 export function canScheduleAttack(s: RunState) {
   if (s.vehicle.flight?.mode !== 'delivery' || !s.collision.armed || s.attacks.current) return false
@@ -330,6 +330,7 @@ function attacks(s: RunState, e: Effect[], contact?: Attack) {
       }
     }
     if (s.now >= a.endsAt - EPS) {
+      if (!a.theftAttempted && s.parcels[a.targetParcelId]?.phase === 'carried') e.push({ type: 'dodged' })
       a.theftAttempted = true
       s.attacks.current = null
     } else if (s.now >= a.strikeAt - EPS) a.phase = 'retreat'

@@ -482,7 +482,6 @@ function syncAudio() {
   const attack = s.attacks.current
   if (s.phase === 'active' && attack && attack.phase !== lastAttack) {
     if (attack.phase === 'lunge') bells.ring('lunge')
-    if (attack.phase === 'retreat' && s.thefts.at(-1)?.attackId !== attack.attackId) bells.ring('dodged')
   }
   lastVehicle = phase
   lastAttack = attack?.phase

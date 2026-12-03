@@ -284,7 +284,8 @@ export function attackWarning(t: Tr, s: RunState, terminal = false) {
   const arrow = { front: '↑', frontLeft: '↖', frontRight: '↗', above: '↓' }[warn.direction]
   const eta = expectedContact(warn, s.rental.forwardSpeed, s.rental.reindeerType)
   const message = '<b aria-hidden="true">' + arrow + '</b> ' + esc(t(warn.direction)) +
-    ' · ' + esc(t('approach')) + ' <span data-strike="' + eta + '"></span>'
+    ' · <span data-approach>' + esc(t('approach')) + '</span> <span data-contact="' + eta +
+    '" data-end="' + warn.endsAt + '" data-strike="' + eta + '"></span>'
   return terminal
     ? btn('close', message + '　↩', 'warning terminal-warning', 'title="' + esc(t('resumeFlight')) + '"')
     : '<aside class="warning" role="status">' + message + '</aside>'
@@ -382,9 +383,16 @@ export function updateTimes(t: Tr, s: RunState) {
     )
   const c = document.querySelector('[data-clock]')
   if (c) c.textContent = clock(s)
-  for (const a of document.querySelectorAll<HTMLElement>('[data-strike]'))
-    a.textContent =
-      Math.max(0, Number(a.dataset.strike) - s.now).toFixed(1) + t('seconds')
+  for (const timer of document.querySelectorAll<HTMLElement>('[data-strike]')) {
+    const contact = Number(timer.dataset.contact)
+    const passing = s.now >= contact
+    const until = passing ? Number(timer.dataset.end) : contact
+    timer.dataset.strike = String(until)
+    timer.textContent = Math.max(0, until - s.now).toFixed(1) + t('seconds')
+    const label = timer.parentElement!.querySelector('[data-approach]')!
+    const copy = t(passing ? 'enemyPassing' : 'approach')
+    if (label.textContent !== copy) label.textContent = copy
+  }
   updateFlightMap(s)
   const q = document.querySelector('[data-quote]')
   if (q) {

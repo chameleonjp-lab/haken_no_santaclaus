@@ -1117,3 +1117,5 @@ dd {
   .points-ledger > :nth-child(4) { animation-delay: .45s; }
   .points-ledger > :nth-child(5) { animation-delay: .60s; }
 }
+
+#shell[inert] .warning { visibility: hidden; }

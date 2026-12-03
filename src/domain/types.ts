@@ -220,6 +220,7 @@ export type Effect =
   | { type: 'delivered'; receipt: Receipt; vehiclePose: DeliveryPose }
   | { type: 'accident'; accident: Accident }
   | { type: 'attackWarning'; attack: Readonly<Attack> }
+  | { type: 'dodged' }
   | { type: 'stolen'; theft: Theft }
   | { type: 'cargoEmpty'; deliveredAll: boolean; stolenCount: number }
   | { type: 'quotaReached'; runId: Id }
