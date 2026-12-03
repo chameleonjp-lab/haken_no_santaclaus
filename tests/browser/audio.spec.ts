@@ -34,7 +34,7 @@ async function observeAudio(page: Page) {
   })
 }
 
-test('4場面で別の曲をループし、停止・消音・再開とボタン音を反映する', async ({ appPage: page }) => {
+test('勤務中は指定の曲を続けて流し、停止・消音・再開とボタン音を反映する', async ({ appPage: page }) => {
   await observeAudio(page)
   const state = () => page.evaluate(() => window.soundLog)
   const song = (seconds: number) => expect.poll(async () => (await state()).song).toBe(seconds)
@@ -52,7 +52,7 @@ test('4場面で別の曲をループし、停止・消音・再開とボタン�
   await tap(page, 'close')
   expect((await state()).tones).toBeGreaterThan(before.tones)
   await tap(page, 'start')
-  await song(34)
+  await song(85)
   const preparation = await state()
   await tap(page, 'accept')
   await tap(page, 'loadOrders')
@@ -62,7 +62,8 @@ test('4場面で別の曲をループし、停止・消音・再開とボタン�
   await tap(page, 'confirm')
   await page.clock.fastForward(3100)
   for (let i = 0; i < 6; i++) await page.clock.fastForward(200)
-  await song(27)
+  await song(85)
+  expect((await state()).starts).toBe(preparation.starts)
   const flightAudio = await state()
   await page.keyboard.down('ArrowRight')
   await page.clock.fastForward(50)

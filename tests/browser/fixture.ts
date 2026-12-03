@@ -19,6 +19,7 @@ export const test = base.extend<{ appPage: Page; game: Page }>({
       (url) => /^https?:$/.test(url.protocol) && url.origin !== origin,
       (route) => route.abort(),
     )
+    await page.addInitScript(() => localStorage.setItem('haken-no-santaclaus:krampus-introduction', '1'))
     await page.clock.install({ time: new Date('2026-12-01T10:00:00Z') })
     await page.clock.pauseAt(new Date('2026-12-01T10:00:01Z'))
     await use(page)

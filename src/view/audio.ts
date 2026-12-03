@@ -1,11 +1,10 @@
 import type { Effect, RunState } from '../domain/types'
 
-export type Track = 'home' | 'workshop' | 'flight' | 'results'
+export type Track = 'home' | 'shift' | 'results'
 export function musicFor(s: RunState): Track {
   if (s.phase === 'ready') return 'home'
   if (s.phase === 'finished') return 'results'
-  // Keep the flight arrangement on the empty return leg and during landing.
-  return s.vehicle.phase === 'flying' || s.vehicle.phase === 'landing' ? 'flight' : 'workshop'
+  return 'shift'
 }
 
 type Voice = 'bell' | 'wood' | 'soft' | 'reed'
@@ -44,6 +43,7 @@ const cues = {
   quotaReached: ['bell', [523, 659, 784, 1047], .115, .32],
   cargoEmpty: ['soft', [587, 440], .105, .19],
   returnSkipped: ['soft', [784, 587, 392], .065, .14],
+  personalBest: ['bell', [784, 988, 1175, 1568, 1319, 1568, 1976, 2093], .14, .56],
   finished: ['bell', [784, 988, 1175, 1568], .11, .34],
 } satisfies Record<string, Cue>
 type CueName = keyof typeof cues
@@ -55,7 +55,7 @@ const actionCues: Record<string, CueName> = {
   retire:'close', cancelRetire:'open', again:'open', home:'open', sightsee:'switch', returnNormally:'switch',
   retry:'refresh', retryRanks:'refresh', share:'open',
 }
-const levels: Record<Track, number> = { home: .64, workshop: .33, flight: .30, results: .65 }
+const levels: Record<Track, number> = { home: .64, shift: .30, results: .65 }
 
 export class Bells {
   private ctx?: AudioContext

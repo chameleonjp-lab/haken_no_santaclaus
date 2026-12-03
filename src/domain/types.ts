@@ -108,6 +108,7 @@ export type Attack = {
   phase: 'telegraph' | 'lunge' | 'retreat'
   targetOrderId: Id
   targetParcelId: Id
+  pursuit?: { at: Sec; from: Vec3; to: Vec3 }
   impact: Vec3
   fromForward: Vec3
   warnedAt: Sec

@@ -9,14 +9,37 @@ export function approachAxis(a: Readonly<Attack>): Vec3 {
   return { x: .6*f.x - side*f.z, y: 0, z: .6*f.z + side*f.x }
 }
 
+const zero = { x: 0, y: 0, z: 0 }
+const sampleInterval = .5
+function pursuitOffset(a: Readonly<Attack>, at: number): Vec3 {
+  if (!a.pursuit) return zero
+  const { from, to } = a.pursuit
+  const t = Math.max(0, Math.min(1, (at - a.pursuit.at) / sampleInterval))
+  return { x: from.x + (to.x-from.x)*t, y: from.y + (to.y-from.y)*t, z: from.z + (to.z-from.z)*t }
+}
+
+// Sample the pilot's new heading on the simulation clock. Limit how fast the attacker can turn or climb.
+export function nextPursuitSample(a: Readonly<Attack>) {
+  const next = (a.pursuit?.at ?? a.warnedAt) + sampleInterval
+  return !a.theftAttempted && next < a.strikeAt - sampleInterval ? next : Infinity
+}
+export function pursue(a: Attack, at: number, target: Vec3) {
+  const from = pursuitOffset(a, at)
+  const dx = target.x - a.impact.x - from.x, dz = target.z - a.impact.z - from.z
+  const factor = Math.min(1, 5 / (Math.hypot(dx, dz) || 1))
+  const dy = Math.max(-.30, Math.min(.30, target.y - a.impact.y - from.y))
+  a.pursuit = { at, from, to: { x: from.x + dx*factor, y: from.y + dy, z: from.z + dz*factor } }
+}
+
 export function enemyHand(a: Readonly<Attack>, at: number): Vec3 {
   const axis = approachAxis(a)
   // Side and overhead foes start in the forward field of view on portrait phones.
   const approachSpeed = a.direction === 'front' || at >= a.strikeAt ? 9 : 2.7
   const travel = (a.strikeAt - at) * approachSpeed
   const rise = Math.max(0, at - a.strikeAt) * 4
-  return { x: a.impact.x + axis.x * travel, y: a.impact.y + .95 + axis.y * travel + rise,
-    z: a.impact.z + axis.z * travel }
+  const offset = pursuitOffset(a, at)
+  return { x: a.impact.x + offset.x + axis.x * travel, y: a.impact.y + offset.y + .95 + axis.y * travel + rise,
+    z: a.impact.z + offset.z + axis.z * travel }
 }
 
 type Pose = { position: Vec3; forward: Vec3 }
