@@ -1,6 +1,6 @@
 import { approachAxis, enemyHand } from '../domain/ambush'
 import { BLOCKS } from '../content/town'
-import { ATTACK_SPEED } from '../domain/rules'
+import { ATTACK_SPEED, summonSeconds } from '../domain/rules'
 import * as T from 'three'
 import {
   CargoSlots,
@@ -820,7 +820,7 @@ export class NightScene {
       fly = v.phase === 'flying',
       rig = this.cast.rig
     const duration = v.phase === 'boarding' && v.boardingStartedAt !== undefined
-      ? v.completesAt! - v.boardingStartedAt : 1
+      ? v.completesAt! - v.boardingStartedAt : v.phase === 'summoning' ? summonSeconds(s.firstDepartureAt) : 1
     const progress = clamp01(1 - ((v.completesAt ?? s.now) - s.now) / duration)
     const forward = this.forward.set(v.forward.x, 0, v.forward.z).normalize()
     if (v.phase === 'boarding' && s.route.trace.length >= 2) {

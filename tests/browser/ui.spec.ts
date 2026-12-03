@@ -106,7 +106,7 @@ test('T05 T16 T22 stale offer, held key, pause and reload', async ({
   const rect = (await offer.boundingBox())!
   await p.mouse.move(rect.x + 12, rect.y + 12)
   await p.mouse.down()
-  await p.clock.fastForward(8050)
+  await p.clock.fastForward(14050)
   await p.mouse.up()
   await expect(offer).not.toHaveAttribute('data-order', old!)
   await expect(act(p, 'pickup')).toHaveCount(0)
@@ -156,7 +156,7 @@ test('T21 T31 six accepted parcels, scrollable stops and route ordering', async 
   expect(bounds.width).toBeGreaterThanOrEqual(44)
   expect(bounds.height).toBeGreaterThanOrEqual(44)
   await tap(p, 'confirm')
-  await p.clock.fastForward(1000)
+  await p.clock.fastForward(1600)
   await expect(p.locator('.work-actions')).toContainText('乗車中')
 })
 

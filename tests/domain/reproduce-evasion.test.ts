@@ -21,7 +21,7 @@ test('中型で遠い屋根に向かい、上を離した時刻と盗難を比�
     ] } })
     for (const type of ['confirmRoute', 'summon', 'board'] as const) {
       send({ type, payload: { routeVersion: s.route.version } })
-      if (type !== 'confirmRoute') advanceTo(s, s.now + 1)
+      if (type !== 'confirmRoute') advanceTo(s, s.vehicle.completesAt!)
     }
     advanceTo(s, s.now + 4)
     const a = s.attacks.current!

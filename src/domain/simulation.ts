@@ -13,7 +13,7 @@ import {
   RENTALS,
   samplePath,
 } from '../content/town'
-import { ATTACK_END, BOARDING_SECONDS, STRIKE_DELAY, LUNGE_DURATION, RULES_VERSION, SCENARIO_ID, speedBonus, ACCIDENT_PENALTY, THEFT_PENALTY } from './rules'
+import { ATTACK_END, boardingSeconds, summonSeconds, STRIKE_DELAY, LUNGE_DURATION, RULES_VERSION, SCENARIO_ID, speedBonus, ACCIDENT_PENALTY, THEFT_PENALTY } from './rules'
 import { enemyContact } from './ambush'
 import { roofEntry, sweepContacts } from './geometry'
 import { distance, fly, heading, passedWaypoint, safeWaypoints, snappedTrace } from './manual-flight'
@@ -392,7 +392,7 @@ function vehicleEvent(s: RunState) {
       v.autoBoard = false
       v.phase = 'boarding'
       v.boardingStartedAt = s.now
-      v.completesAt = clean(s.now + BOARDING_SECONDS)
+      v.completesAt = clean(s.now + boardingSeconds(s.firstDepartureAt))
     } else v.phase = 'summoned'
   }
   else if (v.phase === 'landing') {
@@ -700,7 +700,7 @@ export function applyCommand(state: RunState, c: Command): Transition {
     case 'summon':
       if (warehouse && s.route.confirmed && routeValid(s)) {
         v.phase = 'summoning'
-        v.completesAt = clean(s.now + 1)
+        v.completesAt = clean(s.now + summonSeconds(s.firstDepartureAt))
       }
       break
     case 'backToWarehouse':
@@ -715,7 +715,7 @@ export function applyCommand(state: RunState, c: Command): Transition {
         v.phase = warehouse ? 'summoning' : 'boarding'
         v.autoBoard = warehouse
         v.boardingStartedAt = warehouse ? undefined : s.now
-        v.completesAt = clean(s.now + (warehouse ? 1 : BOARDING_SECONDS))
+        v.completesAt = clean(s.now + (warehouse ? summonSeconds(s.firstDepartureAt) : boardingSeconds(s.firstDepartureAt)))
       }
       break
     case 'setEvasion':

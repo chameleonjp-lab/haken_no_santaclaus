@@ -1,7 +1,7 @@
 import { HomeClock, MotionCues } from './view/motion-state'
 import './ui/styles.css'
 import { HOUSE_BY_ID } from './content/town'
-import { BOARDING_SECONDS } from './domain/rules'
+import { boardingSeconds } from './domain/rules'
 import { nextThreat } from './domain/simulation'
 import type { RoutePoint } from './domain/types'
 import { addTracePoint, boardPoint, markVisits, startTrace } from './ui/route-map'
@@ -645,7 +645,7 @@ function presentClock(wall: number) {
   const gap = (wall - lastFrame) / 1000
   const v = s.vehicle
   const departureAt = v.phase === 'boarding' ? v.completesAt :
-    v.autoBoard && v.completesAt !== null ? v.completesAt + BOARDING_SECONDS : null
+    v.autoBoard && v.completesAt !== null ? v.completesAt + boardingSeconds(s.firstDepartureAt) : null
   if (
     s.phase === 'active' &&
     gap > 0.25000001 &&

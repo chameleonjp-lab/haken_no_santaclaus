@@ -80,9 +80,9 @@ export function shift(rental: ReindeerType, hold: number, nearest: boolean) {
     send({ type: 'setTrace', payload: { points: plotStops(s, nearest), routeVersion: s.route.version } })
     route('confirmRoute')
     route('summon')
-    step(1)
+    step(s.vehicle.completesAt! - s.now)
     route('board')
-    step(1)
+    step(s.vehicle.completesAt! - s.now)
     while (s.phase === 'active' && String(s.vehicle.phase) !== 'warehouse') {
       const dt = 0.1
       if (s.vehicle.flight?.mode === 'delivery')

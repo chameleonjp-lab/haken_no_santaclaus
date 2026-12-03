@@ -50,7 +50,8 @@ test('the full-shift ceiling is attainable with ordinary orders, flight, evasion
     }
     send({ type: 'setTrace', payload: { points: [DEPOT, { ...house, houseId: house.id }], routeVersion: s.route.version } })
     for (const type of ['confirmRoute','board'] as const) send({ type, payload: { routeVersion: s.route.version } })
-    advanceTo(s, s.now + 2)
+    advanceTo(s, s.vehicle.completesAt!)
+    advanceTo(s, s.vehicle.completesAt!)
     const departure = s.now
     const time = (Math.hypot(house.x - DEPOT.x, house.z - DEPOT.z) - 6) / s.rental.forwardSpeed
     const arrival = departure + time + 0.000001
