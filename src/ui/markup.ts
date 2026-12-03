@@ -209,13 +209,11 @@ export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
     row('stolen', r.thefts.length + ' (−' + r.theftPenalty + ')') +
     row('shortfall', r.quotaShortfall + ' (−' + r.quotaPenalty + ')') +
     '</dl><div class="actions">' + share(t, r) +
-    button('rank', 'ranking', t) + '</div><h2>' +
+    button('rank', 'allRanks', t) + '</div><h2>' +
     esc(t('ranking')) +
     '</h2>' +
     '<div class="result-ranks">' + ranks + '</div>' +
-    '<h2>' +
-    esc(t('receipt')) +
-    '</h2><dl>' +
+    '<dl>' +
     row('total', r.evaluationTotal) +
     row('skipped', r.skippedSec.toFixed(1) + ' ' + t('seconds')) +
     row('best', records.getBest()?.finalScore ?? r.finalScore) +
