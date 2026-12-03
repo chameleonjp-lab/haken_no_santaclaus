@@ -145,6 +145,7 @@ export type Theft = Readonly<{
   orderId: Id
   parcelId: Id
   at: Sec
+  secondsFromTakeoff?: Sec
   penalty: 70 | 90 | 250
 }>
 export type ReturnQuote = Readonly<{

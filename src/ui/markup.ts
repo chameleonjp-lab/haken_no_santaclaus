@@ -194,6 +194,9 @@ export function rankRows(
     : '<p class="muted">' + esc(t('empty')) + '</p>'
 }
 export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
+  const early = r.thefts.filter(theft => theft.secondsFromTakeoff !== undefined && theft.secondsFromTakeoff <= 10).length
+  const recap = early ? t('earlyThefts').replace('{all}', String(r.thefts.length)).replace('{n}', String(early)) :
+    t('shiftRecap').replace('{n}', String(r.delivered)).replace('{bonus}', String(r.speedPoints))
   const remaining = pointsToNextAward(r.finalScore)
   const row = (k: Key, v: string | number) =>
     '<div><dt>' + esc(t(k)) + '</dt><dd>' + esc(v) + '</dd></div>'
@@ -202,7 +205,7 @@ export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
     esc(awardName(lang, t, r.finalScore)) +
     '</h1><div class="result-total"><span data-score-count>' + r.finalScore + '</span>' + ' <small>' + esc(t('score')) +
     '</small></div>' + (remaining === null ? '' : '<small>' + esc(t('nextAward').replace('{n}', String(remaining))) + '</small>') + '</div><details class="result-details" open><summary data-act="breakdown">' + esc(t('receipt')) +
-    '</summary><div class="ledger"><p>' + esc(t(r.rental.reindeerType)) + ' · ' +
+    '</summary><div class="ledger"><p class="shift-recap">' + esc(recap) + '</p><p>' + esc(t(r.rental.reindeerType)) + ' · ' +
     esc(t('quota')) + ' ' + r.delivered + ' / 8</p>' +
     '<dl class="points-ledger">' +
     row('base', r.basePoints) +

@@ -138,7 +138,9 @@
     "guideFly": "空いた所を押したまま左右で旋回、上下で昇降。矢印キーでも操縦できます。",
     "guideRoute": "倉庫から光る家まで指で線を引いたら「出発」を押そう。",
     "allRanks": "すべての順位を見る",
-    "nextAward": "次の称号まであと{n}点"
+    "nextAward": "次の称号まであと{n}点",
+    "earlyThefts": "盗難{all}回のうち{n}回は離陸10秒以内。最初の矢印で進路を変えてみよう。",
+    "shiftRecap": "配達{n}件。速さ加点で{bonus}点を獲得しました。"
   },
   "en": {
     "title": "Santa on Shift",
@@ -279,7 +281,9 @@
     "guideFly": "Hold open space and drag to turn or change height. Arrow keys work too.",
     "guideRoute": "Trace from the depot to each glowing house, then press Depart.",
     "allRanks": "View all places",
-    "nextAward": "{n} points to the next title"
+    "nextAward": "{n} points to the next title",
+    "earlyThefts": "{n} of {all} thefts came within 10s of takeoff. Turn at the first arrow.",
+    "shiftRecap": "You delivered {n} and earned {bonus} speed points."
   },
   "es": {
     "title": "Santa de turno",
@@ -420,7 +424,9 @@
     "guideFly": "Arrastra en un espacio libre o usa las flechas para girar y cambiar de altura.",
     "guideRoute": "Traza desde el almacén hasta cada casa iluminada y pulsa Salir.",
     "allRanks": "Ver todos los puestos",
-    "nextAward": "Faltan {n} puntos para el próximo título"
+    "nextAward": "Faltan {n} puntos para el próximo título",
+    "earlyThefts": "{n} de {all} robos fueron en los primeros 10 s. Gira con la primera flecha.",
+    "shiftRecap": "Entregaste {n} y ganaste {bonus} puntos por rapidez."
   },
   "pt-BR": {
     "title": "Papai Noel de Plantão",
@@ -561,7 +567,9 @@
     "guideFly": "Arraste numa área livre ou use as setas para virar e mudar de altura.",
     "guideRoute": "Trace do depósito até cada casa iluminada e toque em Partir.",
     "allRanks": "Ver todas as posições",
-    "nextAward": "Faltam {n} pontos para o próximo título"
+    "nextAward": "Faltam {n} pontos para o próximo título",
+    "earlyThefts": "{n} de {all} roubos aconteceram nos primeiros 10 s. Vire na primeira seta.",
+    "shiftRecap": "Você fez {n} entregas e ganhou {bonus} pontos de rapidez."
   },
   "zh-Hans": {
     "title": "圣诞老人值夜班",
@@ -702,7 +710,9 @@
     "guideFly": "按住空白处拖动，或用方向键转向和升降。",
     "guideRoute": "从仓库划线到每座发光的房子，然后点击出发。",
     "allRanks": "查看全部名次",
-    "nextAward": "距下一称号还差{n}分"
+    "nextAward": "距下一称号还差{n}分",
+    "earlyThefts": "{all}次失窃中有{n}次在起飞10秒内。看到第一个箭头就转向。",
+    "shiftRecap": "送达{n}件，获得{bonus}分速度奖励。"
   },
   "fr": {
     "title": "Le Père Noël de service",
@@ -843,7 +853,9 @@
     "guideFly": "Glissez dans un espace libre ou utilisez les flèches pour virer et changer d’altitude.",
     "guideRoute": "Tracez un chemin du dépôt à chaque maison éclairée, puis partez.",
     "allRanks": "Voir toutes les places",
-    "nextAward": "Encore {n} points pour le prochain titre"
+    "nextAward": "Encore {n} points pour le prochain titre",
+    "earlyThefts": "{n} vols sur {all} dans les 10 s du départ. Virez dès la première flèche.",
+    "shiftRecap": "{n} livraisons et {bonus} points de rapidité."
   },
   "de": {
     "title": "Weihnachtsmann im Einsatz",
@@ -984,7 +996,9 @@
     "guideFly": "Ziehe auf einer freien Stelle oder steuere Richtung und Höhe mit den Pfeiltasten.",
     "guideRoute": "Ziehe vom Lager zu jedem leuchtenden Haus und starte.",
     "allRanks": "Alle Plätze ansehen",
-    "nextAward": "Noch {n} Punkte bis zum nächsten Titel"
+    "nextAward": "Noch {n} Punkte bis zum nächsten Titel",
+    "earlyThefts": "{n} von {all} Diebstählen in den ersten 10 s. Beim ersten Pfeil abdrehen.",
+    "shiftRecap": "{n} Lieferungen und {bonus} Tempopunkte."
   },
   "ko": {
     "title": "산타의 야간 근무",
@@ -1125,7 +1139,9 @@
     "guideFly": "빈 곳을 눌러 끌거나 방향키로 방향과 높이를 바꾸세요.",
     "guideRoute": "창고에서 빛나는 집까지 선을 그린 뒤 출발하세요.",
     "allRanks": "전체 순위 보기",
-    "nextAward": "다음 칭호까지 {n}점"
+    "nextAward": "다음 칭호까지 {n}점",
+    "earlyThefts": "도난 {all}회 중 {n}회는 이륙 후 10초 이내였어요. 첫 화살표에서 방향을 바꿔 보세요.",
+    "shiftRecap": "{n}건을 배달하고 속도 점수 {bonus}점을 받았어요."
   },
   "ru": {
     "title": "Санта на смене",
@@ -1266,7 +1282,9 @@
     "guideFly": "Ведите по свободному месту или используйте стрелки, чтобы менять курс и высоту.",
     "guideRoute": "Проведите линию от склада к каждому светящемуся дому и вылетайте.",
     "allRanks": "Все места",
-    "nextAward": "До следующего звания: {n} очк."
+    "nextAward": "До следующего звания: {n} очк.",
+    "earlyThefts": "{n} из {all} краж в первые 10 с. Поворачивайте при первой стрелке.",
+    "shiftRecap": "Доставлено: {n}. Очки за скорость: {bonus}."
   },
   "it": {
     "title": "Babbo Natale di turno",
@@ -1407,7 +1425,9 @@
     "guideFly": "Trascina su uno spazio libero o usa le frecce per virare e cambiare quota.",
     "guideRoute": "Traccia dal deposito a ogni casa illuminata, poi parti.",
     "allRanks": "Vedi tutte le posizioni",
-    "nextAward": "Mancano {n} punti al prossimo titolo"
+    "nextAward": "Mancano {n} punti al prossimo titolo",
+    "earlyThefts": "{n} furti su {all} nei primi 10 s. Gira alla prima freccia.",
+    "shiftRecap": "Hai consegnato {n} regali e guadagnato {bonus} punti velocità."
   },
   "zh-Hant": {
     "title": "聖誕老人值夜班",
@@ -1548,7 +1568,9 @@
     "guideFly": "按住空白處拖曳，或用方向鍵轉向和升降。",
     "guideRoute": "從倉庫畫線到每棟發光的房子，再按出發。",
     "allRanks": "查看全部名次",
-    "nextAward": "距下一稱號還差{n}分"
+    "nextAward": "距下一稱號還差{n}分",
+    "earlyThefts": "{all}次失竊中有{n}次在起飛10秒內。看到第一個箭頭就轉向。",
+    "shiftRecap": "送達{n}件，獲得{bonus}分速度獎勵。"
   },
   "id": {
     "title": "Sinterklas Jaga Malam",
@@ -1689,7 +1711,9 @@
     "guideFly": "Seret di tempat kosong atau pakai tombol panah untuk berbelok dan naik turun.",
     "guideRoute": "Tarik garis dari gudang ke setiap rumah bercahaya, lalu berangkat.",
     "allRanks": "Lihat semua posisi",
-    "nextAward": "Kurang {n} poin ke gelar berikutnya"
+    "nextAward": "Kurang {n} poin ke gelar berikutnya",
+    "earlyThefts": "{n} dari {all} pencurian terjadi dalam 10 dtk pertama. Belok saat panah muncul.",
+    "shiftRecap": "{n} hadiah diantar, bonus kecepatan {bonus} poin."
   },
   "tr": {
     "title": "Noel Baba Görevde",
@@ -1830,7 +1854,9 @@
     "guideFly": "Boş alanda sürükle veya ok tuşlarıyla yön ve yüksekliği değiştir.",
     "guideRoute": "Depodan ışıklı evlerin her birine çizgi çekip yola çık.",
     "allRanks": "Tüm sıraları gör",
-    "nextAward": "Sonraki unvana {n} puan"
+    "nextAward": "Sonraki unvana {n} puan",
+    "earlyThefts": "{all} hırsızlığın {n} tanesi ilk 10 sn içinde. İlk okta dön.",
+    "shiftRecap": "{n} teslimat yaptın, {bonus} hız puanı kazandın."
   },
   "vi": {
     "title": "Ông già Noel trực đêm",
@@ -1971,7 +1997,9 @@
     "guideFly": "Kéo ở chỗ trống hoặc dùng phím mũi tên để đổi hướng và độ cao.",
     "guideRoute": "Vẽ từ kho tới từng ngôi nhà phát sáng, rồi nhấn khởi hành.",
     "allRanks": "Xem mọi vị trí",
-    "nextAward": "Còn {n} điểm đến danh hiệu tiếp theo"
+    "nextAward": "Còn {n} điểm đến danh hiệu tiếp theo",
+    "earlyThefts": "{n}/{all} vụ mất quà trong 10 giây đầu. Hãy rẽ khi thấy mũi tên đầu tiên.",
+    "shiftRecap": "Đã giao {n} món và nhận {bonus} điểm tốc độ."
   },
   "th": {
     "title": "ซานต้าเข้ากะ",
@@ -2112,6 +2140,8 @@
     "guideFly": "ลากในพื้นที่ว่างหรือใช้ปุ่มลูกศรเพื่อเลี้ยวและปรับความสูง",
     "guideRoute": "ลากเส้นจากคลังไปยังบ้านที่ส่องแสงทุกหลัง แล้วกดออกเดินทาง",
     "allRanks": "ดูทุกอันดับ",
-    "nextAward": "อีก {n} คะแนนถึงฉายาถัดไป"
+    "nextAward": "อีก {n} คะแนนถึงฉายาถัดไป",
+    "earlyThefts": "ถูกขโมย {n} จาก {all} ครั้งใน 10 วิแรก เลี้ยวเมื่อลูกศรแรกขึ้น",
+    "shiftRecap": "ส่งของ {n} ชิ้น ได้คะแนนความเร็ว {bonus} คะแนน"
   }
 }

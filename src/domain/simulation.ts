@@ -319,6 +319,7 @@ function attacks(s: RunState, e: Effect[], contact?: Attack) {
           orderId: o.orderId,
           parcelId: p.parcelId,
           at: s.now,
+          secondsFromTakeoff: clean(s.now - s.currentSortie!.departedAt),
           penalty: THEFT_PENALTY,
         }
         s.thefts.push(theft)
