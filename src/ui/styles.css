@@ -454,7 +454,7 @@ h2 {
 }
 .shade:has([data-panel="help"], [data-panel="settings"], [data-panel="lang"]) { background: var(--menu-surface); }
 .shade:has([data-panel="dispatch"], [data-panel="route"]) { background: #091c271c; }
-.working[inert] #surface { visibility: hidden; }
+body:has(.dialog[data-panel="dispatch"], .dialog[data-panel="route"]) .working #surface { visibility: hidden; }
 .dialog {
   background: var(--paper);
   border-radius: 12px;
