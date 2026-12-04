@@ -16,6 +16,7 @@ import {
   type Effect,
   type ReindeerType,
 } from './domain/game'
+import { santaThanks } from './i18n/santa-thanks'
 import { NightScene, type WorkshopSound } from './view/scene'
 import { Bells, musicFor } from './view/audio'
 import { records, type RankingRow } from './integration/ranking'
@@ -36,6 +37,8 @@ import {
   settings,
   updateHomeRental,
   updateTimes,
+  shiftHud,
+  secondsLeft,
   work,
 } from './ui/markup'
 const select = <T extends HTMLElement>(q: string) =>
@@ -105,6 +108,8 @@ const down = new Map<
   keys = new Set<string>()
 // Commands received between flight frames are provisional until the next frame is visible.
 const pendingInputs: { wall: number; apply: () => void }[] = []
+const countdown = select('#countdown')
+let timeUpUntil = 0
 let scoreStartedAt = 0
 let statusReadAt = -Infinity
 let deliveryNotice = ''
@@ -218,7 +223,8 @@ function effects(list: readonly Effect[]) {
       if (e.type === 'finished') {
         const best = records.getBest()
         bells.ring(!best || e.result.finalScore > best.finalScore ? 'personalBest' : 'finished')
-      } else bells.ring(e.type)
+      } else if (e.type === 'cargoEmpty' && e.perfect) bells.ring('perfectDelivery')
+      else bells.ring(e.type)
     }
     sounded.add(e.type)
     switch (e.type) {
@@ -284,6 +290,7 @@ function effects(list: readonly Effect[]) {
         clearInput()
         panel = ''
         retiring = false
+        if (e.result.reason === 'timeout') timeUpUntil = performance.now() + 2000
         records.onResult(e.result, name)
         void fetchTop()
         break
@@ -350,7 +357,7 @@ function setPanel(p: string) {
 }
 function pause(gap = false) {
   if (s.phase !== 'active') return
-  resumePanel = panel === 'dispatch' || (panel === 'route' && s.vehicle.phase === 'warehouse') ? panel : ''
+  resumePanel = panel === 'dispatch' || panel === 'route' ? panel : ''
   clearInput()
   pausedForGap = gap
   command({ type: 'pause' })
@@ -359,6 +366,7 @@ function pause(gap = false) {
   paint(true)
 }
 function reset(replay = false) {
+  timeUpUntil = 0
   choosing = replay
   s = createReadyState()
   deliveryNotice = ''
@@ -454,8 +462,8 @@ function controlSelector(control: Element | null) {
 }
 let lastVehicle = s.vehicle.phase
 let lastLunge: string | undefined
-function syncAudio() {
-  bells.scene(musicFor(s), s.phase === 'paused')
+function syncAudio(timeUp: boolean) {
+  bells.scene(timeUp ? 'shift' : musicFor(s), s.phase === 'paused')
   const phase = s.vehicle.phase
   if (s.phase === 'active' && phase !== lastVehicle) {
     if (phase === 'summoning') bells.ring('summon')
@@ -469,15 +477,19 @@ function syncAudio() {
   lastVehicle = phase
 }
 function paint(force = false) {
-  syncAudio()
+  const timeUp = performance.now() < timeUpUntil
+  syncAudio(timeUp)
+  const left = secondsLeft(s)
+  const count = timeUp ? 'TIME UP' : s.phase === 'active' && left <= 10 && left > 0 ? String(left) : ''
+  if (countdown.textContent !== count) countdown.textContent = count
   if (panel && !renderedPanel)
     panelOpener = controlSelector(document.activeElement)
   document.body.classList.toggle('flight-danger', hasFlightDanger(s))
   const guide = currentGuide()
   const stamp = statusStamp(),
     homePage = s.phase === 'ready',
-    finished = s.phase === 'finished',
-    key = [stamp, guide, lang, kind, choosing, readiness, topStatus].join('/')
+    finished = s.phase === 'finished' && !timeUp,
+    key = [stamp, finished, Boolean(panel), guide, lang, kind, choosing, readiness, topStatus].join('/')
   if (force || signature !== key) {
     signature = key
     const mode = homePage ? 'home' : finished ? 'finished' : 'working'
@@ -491,8 +503,11 @@ function paint(force = false) {
       }
       updateHomeRental(surface, t, kind, readiness, choosing)
     } else if (finished && s.result) {
-      art.replaceChildren()
       if (!surface.querySelector('.result')) {
+        const bubble = document.createElement('p')
+        bubble.className = 'santa-thanks'
+        bubble.textContent = santaThanks(lang, s.result.finalScore)
+        art.replaceChildren(bubble)
         scoreStartedAt = performance.now()
         surface.innerHTML = result(t, lang, s.result, rankRows(t, topRows, topStatus))
       } else {
@@ -504,7 +519,7 @@ function paint(force = false) {
       const activeControl = !panel && surface.contains(document.activeElement)
         ? controlSelector(document.activeElement) : ''
       art.replaceChildren()
-      surface.innerHTML = work(t, s, guide === 'guideFly')
+      surface.innerHTML = work(t, s, guide === 'guideFly', !panel)
       if (activeControl) surface.querySelector<HTMLElement>(activeControl + ':enabled')?.focus({ preventScroll: true })
       stickVisual()
     }
@@ -542,7 +557,9 @@ function paint(force = false) {
             )[panel] ?? 'close',
           )
     layer.innerHTML = panel
-      ? '<div class="shade"><section class="dialog" data-panel="' + panel + '" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><header><h2 id="dialog-title">' +
+      ? '<div class="shade"><section class="dialog" data-panel="' + panel + '" role="dialog" aria-modal="true" aria-labelledby="dialog-title">' +
+        (homePage || finished ? '' : '<div class="dialog-hud">' + shiftHud(t, s) + '</div>') +
+        '<header><h2 id="dialog-title">' +
         esc(title) +
         '</h2>' +
         (panel === 'dispatch' ? button('refreshOffers', 'refreshOffers', t, 'refresh-orders') : '') +
@@ -562,7 +579,7 @@ function paint(force = false) {
         (selected && layer.querySelector<HTMLElement>(selected + ':enabled')) ||
         (slot !== undefined && (layer.querySelector<HTMLElement>(`[data-index="${CSS.escape(slot)}"]:enabled`) ||
           layer.querySelector<HTMLElement>('[data-act="loadOrders"]'))) ||
-        layer.querySelector<HTMLElement>('button:enabled')
+        layer.querySelector<HTMLElement>('button:enabled:not(.pause)')
       target?.focus({ preventScroll: true })
     } else if (renderedPanel) {
       const opener =
@@ -571,7 +588,7 @@ function paint(force = false) {
     }
     renderedPanel = panel
   }
-  if (s.phase === 'active' || panel === 'krampus') {
+  if (s.phase === 'active' || s.phase === 'paused' || timeUp) {
     updateTimes(t, s)
     const banner = surface.querySelector<HTMLElement>('[data-delivery-notice]')
     if (banner) {
@@ -666,7 +683,7 @@ function frame(wall: number) {
   if (wall >= messageUntil && toast.classList.contains('visible'))
     toast.classList.remove('visible')
   const home = s.phase === 'ready',
-    ceremony = s.phase === 'finished' || (home && !choosing),
+    ceremony = (s.phase === 'finished' && performance.now() >= timeUpUntil) || (home && !choosing),
     show = home || ceremony || s.phase === 'active' || drawIntroduction
   motionInput.homeTime = homeClock.sample(wall, (home || ceremony) && !document.hidden)
   if (!scene && previewScene?.cast.humans && home && !document.hidden && wall - lastTiming > 42) {
@@ -1037,6 +1054,7 @@ function release(e: PointerEvent, ok: boolean) {
   submitButton(b)
 }
 function submitButton(b: HTMLElement) {
+  if (performance.now() < timeUpUntil) return
   const identity = guardedIdentity(b)
   if (b.dataset.act === 'pause') {
     pause()

@@ -193,7 +193,7 @@ test('T02 T10 T11 T17 T32 direct flight at all rental speeds delivers on roof en
     near(delivery.receipt.elapsedSec, expectedAt - s.currentSortie!.departedAt)
     assert.equal(delivery.receipt.speedPoints, 3 * (60 - Math.floor(delivery.receipt.elapsedSec)))
     near(Math.hypot(delivery.vehiclePose.position.x - to.x, delivery.vehiclePose.position.z - to.z), 6)
-    assert.ok(events.some(e => e.type === 'cargoEmpty' && e.deliveredAll))
+    assert.ok(events.some(e => e.type === 'cargoEmpty' && e.deliveredAll && e.perfect))
     assert.equal(s.vehicle.flight!.mode, 'safeReturn')
     assert.equal(s.thefts.length, 0)
     const q = quoteReturn(s)!
@@ -552,7 +552,7 @@ test('T33 T34 the empty notice counts just this sortie and never redirects an at
   plot(s)
   depart(s)
   const lost = advanceTo(s, s.now + 8).effects
-  assert.ok(lost.some(e => e.type === 'cargoEmpty' && !e.deliveredAll && e.stolenCount === 1))
+  assert.ok(lost.some(e => e.type === 'cargoEmpty' && !e.deliveredAll && !e.perfect && e.stolenCount === 1))
   route(s, 'skipReturn')
   const first = accept(s), second = accept(s, 1)
   pack(s, first)
@@ -678,7 +678,7 @@ test('受注と逆の順でルートを確定しても最後の家から盗み�
 })
 
 test('塔の中と町外から敵を出さず、安全な向きに変えたら同じ方向番号で出す', () => {
-  for (const [z, heading] of [[-50, -1], [197, 1]]) {
+  for (const [z, heading] of [[-58, -1], [207, 1]]) {
     const s = straight('medium', 2)
     s.vehicle.position = { x: 0, y: 12, z }
     s.vehicle.forward = { x: 0, y: 0, z: heading }
@@ -710,4 +710,17 @@ test('2体が同じ時刻に触れたら、その時刻で盗難をまとめて�
   assert.equal(result.effects.filter(e => e.type === 'cargoEmpty').length, 1)
   advanceTo(s, hitAt + .01)
   assert.equal(s.thefts.length, 2)
+})
+
+test('祝福のベルは同じ便の事故だけで取り消す', () => {
+  for (const during of [false, true]) {
+    const s = straight('medium')
+    const departure = s.currentSortie!.departedAt
+    s.accidents.push({ accidentId: 'incident', obstacleIds: ['O01'], at: departure + (during ? 0 : -.01), penalty: 50 })
+    const target = roof(ORDER_HOUSES[0])
+    s.vehicle.position = { x: target.x, y: 12, z: target.z }
+    const empty = advanceTo(s, departure + .1).effects.find(e => e.type === 'cargoEmpty')
+    assert.ok(empty?.deliveredAll)
+    assert.equal(empty.perfect, !during)
+  }
 })

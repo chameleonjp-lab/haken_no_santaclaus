@@ -83,9 +83,11 @@ export const button = (
 export const close = (t: Tr) =>
   btn('close', '×', 'icon', 'aria-label="' + esc(t('close')) + '"')
 const readOrder = (id: string, t: Tr) => esc(t('house')) + ' ' + esc(id)
-function clock(s: RunState) {
+export function secondsLeft(s: RunState) {
   const elapsed = s.firstDepartureAt === null ? 0 : s.now - s.firstDepartureAt
-  const left = Math.max(0, Math.ceil(360 - elapsed))
+  return Math.max(0, Math.ceil(360 - elapsed))
+}
+function clock(left: number) {
   return [Math.floor(left / 60), left % 60].map(n => String(n).padStart(2, '0')).join(':')
 }
 export function homeArt(t: Tr) {
@@ -279,7 +281,27 @@ export function dispatchFooter(t: Tr, s: RunState) {
   return `<footer class="dispatch-footer"><small data-claimed role="status"></small><b>${esc(t('capacity'))}　${used} / ${s.rental.capacity}</b>` +
     (s.vehicle.phase === 'warehouse' ? button('loadOrders', 'chooseRoute', t, 'primary', '', used === 0) : '') + '</footer>'
 }
-export function work(t: Tr, s: RunState, showFlightHelp: boolean) {
+export function shiftHud(t: Tr, s: RunState) {
+  return (
+    '<div class="hud"><div><small>' +
+    esc(t('remaining')) +
+    '</small><b data-clock>' +
+    clock(secondsLeft(s)) +
+    '</b></div><div><small>' +
+    esc(t('score')) +
+    '</small><b>' +
+    liveScore(s) +
+    '</b></div><div><small>' +
+    esc(t('quota')) +
+    '</small><b>' +
+    s.receipts.length +
+    ' / 8</b></div>' +
+    btn('pause', '<span class="pause-bars" aria-hidden="true"></span>', 'pause', 'aria-label="' + esc(t('pause')) + '"', s.phase !== 'active') +
+    '</div>'
+  )
+}
+
+export function work(t: Tr, s: RunState, showFlightHelp: boolean, showHud: boolean) {
   const v = s.vehicle, f = v.flight, w = waitingOrders(s)
   const cargo = Object.values(s.orders).filter(o => o.phase === 'carrying')
   let action = ''
@@ -309,21 +331,8 @@ export function work(t: Tr, s: RunState, showFlightHelp: boolean) {
     ? button('route', f ? 'map' : 'cargo', t, 'terminal') : ''
   const dispatchButton = button('dispatch', 'orders', t, v.phase === 'warehouse' && !w.length && !cargo.length ? 'primary' : 'terminal')
   return (
-    '<div class="flight-status"><header class="hud"><div><small>' +
-    esc(t('remaining')) +
-    '</small><b data-clock>' +
-    clock(s) +
-    '</b></div><div><small>' +
-    esc(t('score')) +
-    '</small><b>' +
-    liveScore(s) +
-    '</b></div><div><small>' +
-    esc(t('quota')) +
-    '</small><b>' +
-    s.receipts.length +
-    ' / 8</b></div>' +
-    btn('pause', 'Ⅱ', 'pause', 'aria-label="' + esc(t('pause')) + '"') +
-    '</header><aside data-delivery-notice role="status"></aside></div>' +
+    '<div class="flight-status">' + (showHud ? shiftHud(t, s) : '') +
+    '<aside data-delivery-notice role="status"></aside></div>' +
     '<div class="flight-overview">' +
     (f?.mode === 'delivery' ? '<aside class="flight-nav">' + routeMap(s, s.route.trace, false, true) +
       guide(t, s) + '</aside>' : '') +
@@ -371,7 +380,12 @@ export function updateTimes(t: Tr, s: RunState) {
           '⏱ ' + t('offerLeft').replace('{n}', String(Math.max(0, Math.ceil(Number(el.dataset.exp) - s.now))))),
     )
   const c = document.querySelector('[data-clock]')
-  if (c) c.textContent = clock(s)
+  if (c) {
+    const left = secondsLeft(s)
+    const value = clock(left)
+    if (c.textContent !== value) c.textContent = value
+    c.classList.toggle('urgent', left <= 30 && left > 0)
+  }
   updateFlightMap(s)
   const q = document.querySelector('[data-quote]')
   if (q) {

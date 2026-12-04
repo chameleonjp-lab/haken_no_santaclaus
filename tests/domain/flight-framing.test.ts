@@ -23,6 +23,7 @@ test('どの機首方向でも出現フレームに4方向の敵が画面内に�
           phase: 'telegraph', warnedAt: 0, strikeAt: 2.2, endsAt: 3, theftAttempted: false,
           direction, fromForward, impact: position.clone().addScaledVector(forward, 2.2 * speed) }
         const hand = new Vector3().copy(enemyHand(attack, attack.warnedAt))
+        assert.ok(hand.distanceTo(position) < 49, "spawn within 49 metres at every rental speed")
         const screen = hand.project(camera)
         assert.ok(Math.abs(screen.x) <= .601 && Math.abs(screen.y) <= .361 && Math.abs(screen.z) < 1)
       }

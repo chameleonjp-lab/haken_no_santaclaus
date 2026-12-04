@@ -1,0 +1,63 @@
+import { act, expect, tap, test, traceStops } from './fixture'
+
+test('受注・ルートの一時停止と、30秒・10秒・TIME UP・結果の境目', async ({ game }) => {
+  const clock = game.locator('[data-clock]')
+  const count = game.locator('#countdown')
+  await tap(game, 'start')
+  await expect(clock).toHaveText('06:00')
+  for (const panel of ['dispatch', 'route']) {
+    if (panel === 'route') {
+      await tap(game, 'accept')
+      await tap(game, 'loadOrders')
+    }
+    await act(game, 'pause').tap()
+    await expect(game.locator('[data-panel=pause]')).toBeVisible()
+    await expect(clock).toHaveText('06:00')
+    await tap(game, 'resume')
+    await expect(game.locator('[data-panel=' + panel + ']')).toBeVisible()
+  }
+  await traceStops(game)
+  await tap(game, 'confirm')
+  await game.clock.fastForward(3800)
+  for (let i = 0; i < 120 && !await act(game, 'skipReturn').count(); i++)
+    await game.clock.fastForward(200)
+  await tap(game, 'skipReturn')
+  await expect(game.locator('[data-panel=dispatch]')).toBeVisible()
+  const [min, sec] = (await clock.innerText()).split(':').map(Number)
+  await game.clock.fastForward((min * 60 + sec - 31) * 1000)
+  await expect(clock).toHaveText('00:31')
+  await expect(clock).not.toHaveClass(/urgent/)
+  await game.clock.fastForward(1000)
+  await expect(clock).toHaveClass(/urgent/)
+  await game.clock.fastForward(19000)
+  await expect(count).toBeHidden()
+  for (let n = 10; n >= 1; n--) {
+    await game.clock.fastForward(1000)
+    await expect(count).toHaveText(String(n))
+    if (n === 10) {
+      expect(await count.evaluate(el => getComputedStyle(el).pointerEvents)).toBe('none')
+      await act(game, 'refreshOffers').tap()
+      await act(game, 'pause').tap()
+      await game.clock.fastForward(5000)
+      await expect(clock).toHaveText('00:10')
+      await tap(game, 'resume')
+      await expect(count).toHaveText('10')
+    }
+  }
+  await game.clock.fastForward(1000)
+  await expect(count).toHaveText('TIME UP')
+  await expect(clock).toHaveText('00:00')
+  await game.clock.fastForward(1900)
+  await expect(game.locator('.result')).toHaveCount(0)
+  await game.clock.fastForward(100)
+  await expect(game.locator('.result')).toBeVisible()
+  const bubble = game.locator('.santa-thanks')
+  await expect(bubble).toBeVisible()
+  const thanks = await bubble.innerText()
+  await tap(game, 'breakdown')
+  await game.clock.fastForward(1500)
+  await expect(bubble).toHaveText(thanks)
+  await tap(game, 'again')
+  await expect(count).toBeHidden()
+  await expect(clock).toHaveCount(0)
+})
