@@ -62,7 +62,7 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   const lastOffers = await act(p, 'accept').evaluateAll((buttons) =>
     buttons.map((b) => b.getAttribute('data-order')),
   )
-  const lastCargo = await p.locator('.hud').first().innerText()
+  const lastCargo = (await p.locator('.hud').first().textContent())!
   await p.evaluate(() => window.dispatchEvent(new Event('hold-test-frame')))
   await p.clock.fastForward(100)
   await tap(p, 'dispatch')

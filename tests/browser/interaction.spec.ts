@@ -154,7 +154,8 @@ test('敵が当たる間は画面の縁だけが赤くなり、高度を変え�
   await game.clock.fastForward(200)
   await expect(game.locator('body')).not.toHaveClass(/flight-danger/)
   expect(await game.evaluate(() => getComputedStyle(document.body, '::after').content)).toBe('none')
-  await expect(game.locator('.cargo b')).toContainText('運搬中 1')
+  // In flight the corner cargo panel is gone. The boxes on the sleigh show the load.
+  await expect(game.locator('.cargo')).toHaveCount(0)
 })
 
 test('描いた曲がり角は案内だけに使い、指で機首を曲げる', async ({ game }) => {
