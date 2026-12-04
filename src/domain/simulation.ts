@@ -335,9 +335,9 @@ function attacks(s: RunState, e: Effect[], contactTimes?: ReadonlyMap<Attack, nu
       a.phase = 'lunge'
   }
   if (s.attacks.active[0] && s.now >= s.attacks.active[0].endsAt - EPS) s.attacks.active.shift()
-  // A first-time pilot learns to steer before the first enemy appears.
+  // A first-time pilot learns to steer and deliver on the first sortie before any enemy appears.
   const sortie = s.currentSortie
-  if (s.calmFirstSortie && sortie && sortie.departedAt === s.firstDepartureAt && !s.receipts.some(r => r.deliveredAt >= sortie.departedAt)) {
+  if (s.calmFirstSortie && sortie && sortie.departedAt === s.firstDepartureAt) {
     s.attacks.eligibleSec = 0
     return
   }

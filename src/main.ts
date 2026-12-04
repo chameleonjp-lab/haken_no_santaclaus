@@ -590,7 +590,7 @@ function paint(force = false) {
           )
     layer.innerHTML = panel
       ? '<div class="shade"><section class="dialog" data-panel="' + panel + '" role="dialog" aria-modal="true" aria-labelledby="dialog-title">' +
-        (homePage || finished ? '' : '<div class="dialog-hud">' + shiftHud(t, s) + '</div>') +
+        (homePage || finished || panel === 'krampus' ? '' : '<div class="dialog-hud">' + shiftHud(t, s) + '</div>') +
         '<header><h2 id="dialog-title">' +
         esc(title) +
         '</h2>' +

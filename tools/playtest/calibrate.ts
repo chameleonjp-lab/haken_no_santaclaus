@@ -16,9 +16,11 @@ const distance = (id: string) => {
 }
 
 // overhead: seconds a person spends reading the board and drawing the route before each takeoff.
-export function play(style: Style, rental: ReindeerType, seed: number, hold = 1.6, overhead = style === 'casual' ? 15 : 7) {
+export function play(style: Style, rental: ReindeerType, seed: number, hold = 1.6, overhead = style === 'casual' ? 15 : 7, calm = false) {
   const s = createReadyState()
-  startRun(s, 'cal', rental, { scene: true, input: true, content: true }, seed)
+  startRun(s, 'cal', rental, { scene: true, input: true, content: true }, seed, calm)
+  // Enemies seen on each sortie, to check the calm first sortie.
+  const enemies: number[] = []
   let seq = 0
   const send = (body: CommandBody) => applyCommand(s, { ...body, runId: 'cal', id: String(++seq), at: s.now })
   const step = (seconds: number) => advanceTo(s, s.now + seconds)
@@ -53,14 +55,16 @@ export function play(style: Style, rental: ReindeerType, seed: number, hold = 1.
     send({ type: 'confirmRoute', payload: { routeVersion: s.route.version } })
     send({ type: 'board', payload: { routeVersion: s.route.version } })
     while (s.phase === 'active' && s.vehicle.completesAt !== null && !s.vehicle.flight) step(s.vehicle.completesAt - s.now)
+    enemies.push(0)
     while (s.phase === 'active' && s.vehicle.phase !== 'warehouse') {
+      if (s.attacks.active.length) enemies[enemies.length - 1]++
       const dt = 0.1
       if (s.vehicle.flight?.mode === 'delivery') send({ type: 'setEvasion', payload: stick(s, hold, dt) })
       else if (s.vehicle.flight && style !== 'casual') send({ type: 'skipReturn', payload: { routeVersion: s.route.version } })
       step(dt)
     }
   }
-  return { delivered: s.result!.delivered, thefts: s.result!.thefts.length, score: s.result!.finalScore, receipts: s.receipts, rental }
+  return { delivered: s.result!.delivered, thefts: s.result!.thefts.length, score: s.result!.finalScore, receipts: s.receipts, rental, enemies }
 }
 
 export function bands(seeds = 24) {
