@@ -327,6 +327,7 @@ h2 {
   background: transparent;
   font-size: 13px;
 }
+.compose-form { display: grid; min-width: 0; }
 .compose-post {
   background: #101414;
   color: white;

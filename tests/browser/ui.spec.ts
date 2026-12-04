@@ -7,11 +7,15 @@ const rankingUrl = (lang: string) => 'https://chameleonjp-lab.github.io/chameleo
 const starts = (p: Page) => p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('haken-no-santaclaus:v1:outbox/start/')))
 
 async function openPost(page: Page) {
-  await page.context().route('https://twitter.com/intent/tweet?**', route => route.fulfill({ contentType: 'text/html', body: 'compose' }))
+  // Stand in for a browser which suppresses script-opened windows. The tap itself must navigate.
+  await page.evaluate(() => { window.open = () => null })
+  await page.context().route('https://x.com/intent/tweet?**',
+    route => route.fulfill({ contentType: 'text/html', body: 'compose' }), { times: 1 })
   const opened = page.context().waitForEvent('page')
   await page.getByTestId('share').tap()
   const popup = await opened
-  await popup.waitForURL('https://twitter.com/intent/tweet?**')
+  await popup.waitForURL('https://x.com/intent/tweet?**')
+  expect(await popup.evaluate(() => window.opener === null)).toBe(true)
   const url = new URL(popup.url())
   await popup.close()
   return url
@@ -23,6 +27,7 @@ test('home actions and one anonymous play per confirmed rental', async ({ appPag
     await p.setViewportSize(viewport)
     await expect(p.getByRole('button', { name: 'Xにシェア' })).toBeInViewport({ ratio: 1 })
     const post = await openPost(p)
+    expect(post.searchParams.get('text')).toContain(messages.ja.subtitle)
     expect(post.searchParams.get('url')).toBe('https://chameleonjp-lab.github.io/haken_no_santaclaus/')
   }
   await expect(p.locator('[data-lab-ranking]')).toHaveAttribute('href', rankingUrl('ja'))
@@ -64,9 +69,7 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
 }) => {
   await expect(act(p, 'lang')).toContainText('言語')
   await p.locator('#name').fill('PrivateName')
-  const link = new URL(
-    (await p.getByTestId('share').getAttribute('data-compose-url')) ?? '',
-  )
+  const link = await openPost(p)
   expect(link.searchParams.get('url')).toBe(
     'https://chameleonjp-lab.github.io/haken_no_santaclaus/',
   )

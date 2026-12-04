@@ -1058,11 +1058,7 @@ document.addEventListener('lostpointercapture', (e) => {
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')
   if (!b) {
-    const compose = (e.target as Element).closest<HTMLButtonElement>('button[data-compose-url]')
-    if (compose) {
-      bells.button('share')
-      window.open(compose.dataset.composeUrl!, '_blank', 'noopener,noreferrer')
-    }
+    if ((e.target as Element).closest('.compose-post')) bells.button('share')
     if ((e.target as Element).closest('a[data-lab-ranking]')) bells.button('rank')
     return
   }

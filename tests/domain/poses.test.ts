@@ -151,7 +151,7 @@ function sourceClips(file: string) {
       ),
   ) as T.AnimationClip[]
 }
-test('3種とも右回避で胸が進行方向の右へ傾き、停止・再描画で姿勢が累積しない', () => {
+test('3種とも入力8方向に頭と胸の姿勢を変え、操作を離すと元に戻る', () => {
   for (const [kind, file] of [
     ['small', 'reindeer-teal-harness'],
     ['medium', 'reindeer-bell'],
@@ -183,18 +183,23 @@ test('3種とも右回避で胸が進行方向の右へ傾き、停止・再描�
         chest.getWorldQuaternion(new T.Quaternion()),
       ).x
     }
+    const head = root.getObjectByName('Head')!, tail = root.getObjectByName('TailBase')!
+    const elevation = () => head.getWorldPosition(new T.Vector3()).y - tail.getWorldPosition(new T.Vector3()).y
     motion.update(frame)
-    const straight = tilt()
-    motion.update({ ...frame, lateral: 1 })
-    const right = tilt()
-    assert.ok(
-      right < straight,
-      kind + ' right ' + right + ' straight ' + straight,
-    )
-    motion.update({ ...frame, lateral: 1 })
-    assert.ok(Math.abs(tilt() - right) < 1e-6)
+    const straight = tilt(), level = elevation()
+    for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
+      if (!x && !y) continue
+      const length = Math.hypot(x, y)
+      const input = { ...frame, lateral: x / length, vertical: y / length }
+      motion.update(input)
+      const lean = tilt(), height = elevation()
+      if (x) assert.ok((straight - lean) * x > .06, kind + ' bank ' + x + ',' + y)
+      if (y) assert.ok((height - level) * y > .1, kind + ' pitch ' + x + ',' + y)
+      motion.update(input)
+      assert.ok(Math.abs(tilt() - lean) < 1e-6 && Math.abs(elevation() - height) < 1e-6)
+    }
     motion.update(frame)
-    assert.ok(Math.abs(tilt() - straight) < 1e-6)
+    assert.ok(Math.abs(tilt() - straight) < 1e-6 && Math.abs(elevation() - level) < 1e-6)
   }
 })
 test('敵の指は同時刻に復元でき、成功時の握りと空振りが実モデルで異なる', () => {

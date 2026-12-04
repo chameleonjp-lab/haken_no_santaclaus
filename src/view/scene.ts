@@ -429,7 +429,6 @@ export class NightScene {
   private lateral = 0
   private vertical = 0
   private sledYaw = 0
-  private lastVertical = 0
   private reading = 0
   private selected = 0
   private lookDir = V()
@@ -823,7 +822,7 @@ export class NightScene {
       this.activePickup = ''
       this.workTime = -Infinity
       this.reading = this.selected = 0
-      this.lateral = this.vertical = this.lastVertical = 0
+      this.lateral = this.vertical = 0
       for (const b of this.beltGifts) b.at = -Infinity
       for (const d of this.deliveries) d.at = -100
     }
@@ -870,19 +869,17 @@ export class NightScene {
     this.cargo.sync(s)
     const elapsed = t - this.workTime,
       flight = v.flight
-    const offsetY = flight?.offset.vertical ?? 0
     if (elapsed > 0) {
-      const moving = fly && elapsed < 0.5,
+      const steering = fly && flight?.mode === 'delivery' && elapsed < 0.5,
         follow =
           1 -
           Math.exp(-elapsed / { small: 0.1, medium: 0.14, large: 0.18 }[kind])
-      const rate = (x: number) => Math.max(-1, Math.min(1, x))
       this.lateral +=
-        ((moving ? (flight?.input.lateral ?? 0) : 0) -
+        ((steering ? flight.input.lateral : 0) -
           this.lateral) *
         follow
       this.vertical +=
-        ((moving ? rate((offsetY - this.lastVertical) / (2.5 * elapsed)) : 0) -
+        ((steering ? flight.input.vertical : 0) -
           this.vertical) *
         follow
       this.reading +=
@@ -890,7 +887,6 @@ export class NightScene {
       this.selected +=
         (Number(cues.selected) - this.selected) * Math.min(1, elapsed / 0.12)
     }
-    this.lastVertical = offsetY
     const headingYaw = rig.rotation.y
     this.sledYaw = fly ? this.sledYawAt(t, headingYaw) : headingYaw
     this.workTime = t

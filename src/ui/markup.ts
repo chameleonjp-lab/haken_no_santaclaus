@@ -46,16 +46,11 @@ export function share(t: Tr, r?: Result | null) {
       ' · ' +
       t(r.rental.reindeerType)
     : t('subtitle')
-  const q = new URLSearchParams({
-    text: t('title') + '\n' + desc,
-    url: canonical,
-    hashtags: '派遣のサンタクロース',
-  })
-  return (
-    '<button type="button" class="btn compose-post" data-testid="share" data-compose-url="https://twitter.com/intent/tweet?' +
-    esc(q) +
-    '">' + esc(t('share')) + '</button>'
-  )
+  return '<form class="compose-form" method="get" action="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">' +
+    '<input type="hidden" name="text" value="' + esc(t('title') + '\n' + desc) + '">' +
+    '<input type="hidden" name="url" value="' + canonical + '">' +
+    '<input type="hidden" name="hashtags" value="派遣のサンタクロース">' +
+    '<button type="submit" class="btn compose-post" data-testid="share">' + esc(t('share')) + '</button></form>'
 }
 export function btn(
   action: string,
