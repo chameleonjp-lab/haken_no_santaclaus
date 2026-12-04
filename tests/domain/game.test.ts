@@ -147,6 +147,8 @@ test('Five slots draw new addresses and gifts across the whole town and respect 
 })
 
 test('refresh excludes the held house and both neighbors in its district until the order is finished', () => {
+  // This test draws hundreds of boards. Lift the refresh cooldown, which shift-benchmark.test.ts covers.
+  const refreshNow = (s: RunState) => { s.refreshReadyAt = s.now; cmd(s, { type: 'refreshOffers' }) }
   for (const address of ['A01', 'A12', 'H25']) {
     const s = run('large')
     s.offers[0] = { ...s.offers[0]!, houseId: address }
@@ -154,7 +156,7 @@ test('refresh excludes the held house and both neighbors in its district until t
     const eligible = new Set<string>()
     for (let refresh = 0; refresh < 140; refresh++) {
       if (refresh === 70) pack(s, id)
-      cmd(s, { type: 'refreshOffers' })
+      refreshNow(s)
       for (const offer of s.offers) eligible.add(offer!.houseId)
     }
     const excluded = HOUSES.filter(h => h.id[0] === address[0] &&
@@ -168,7 +170,7 @@ test('refresh excludes the held house and both neighbors in its district until t
     assert.ok(['delivered', 'stolen'].includes(s.orders[id].phase))
     let found = false
     for (let refresh = 0; refresh < 400 && !found; refresh++) {
-      cmd(s, { type: 'refreshOffers' })
+      refreshNow(s)
       found = s.offers.some(o => o?.houseId === address)
     }
     assert.ok(found, address)

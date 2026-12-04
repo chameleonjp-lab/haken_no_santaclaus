@@ -6,6 +6,35 @@ const blockArt = BLOCKS.map(b =>
 ).join('')
 const houses = HOUSES.map(h => `<rect class="city-roof" x="${h.x-3.5}" y="${h.z-3.5}" width="7" height="7" rx="1.5"/>`).join('')
 const towers = OBSTACLES.map(o => `<rect class="city-tower" x="${o.x-6}" y="${o.z-6}" width="12" height="12"/>`).join('')
+const towerLabels = (label: string) => OBSTACLES.map(o => `<text class="tower-label" x="${o.x}" y="${o.z+3.5}">${label}</text>`).join('')
+// The sleigh body keeps 1.25 m from a tower wall, so a line this close to a tower hits it.
+const TOWER_REACH = 7.25
+
+// Parts of a drawn line that pass through a tower, clipped to its square.
+export function towerCrossings(points: readonly RoutePoint[]) {
+  const hits: [RoutePoint, RoutePoint][] = []
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i-1], b = points[i]
+    for (const o of OBSTACLES) {
+      let t0 = 0, t1 = 1
+      for (const [p, d, c] of [[a.x, b.x-a.x, o.x], [a.z, b.z-a.z, o.z]]) {
+        if (Math.abs(d) < 1e-9) {
+          if (Math.abs(p-c) > TOWER_REACH) t0 = 2
+          continue
+        }
+        const u = (c-TOWER_REACH-p)/d, v = (c+TOWER_REACH-p)/d
+        t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v))
+      }
+      if (t0 < t1) hits.push([{ x: a.x+(b.x-a.x)*t0, z: a.z+(b.z-a.z)*t0 }, { x: a.x+(b.x-a.x)*t1, z: a.z+(b.z-a.z)*t1 }])
+    }
+  }
+  return hits
+}
+export function markTowerCrossings(board: SVGSVGElement, points: readonly RoutePoint[]) {
+  const group = board.querySelector('.tower-hits')
+  if (group) group.innerHTML = towerCrossings(points).map(([a, b]) =>
+    `<line x1="${a.x}" y1="${a.z}" x2="${b.x}" y2="${b.z}"/>`).join('')
+}
 
 export const startTrace = (): RoutePoint[] => [{ x: DEPOT.x, z: DEPOT.z }]
 const path = (points: readonly RoutePoint[]) => points.map(p => p.x + ',' + p.z).join(' ')
@@ -21,12 +50,14 @@ function stopBounds(s: RunState) {
   return [origin((right + left) / 2), origin((bottom + top) / 2), span, span].join(' ')
 }
 
-export function routeMap(s: RunState, points: readonly RoutePoint[], edit: boolean, mini = false, townView = false) {
+export function routeMap(s: RunState, points: readonly RoutePoint[], edit: boolean, mini = false, townView = false, towerLabel = '') {
   const from = s.vehicle.position
-  const marks = s.route.stops.map(stop => {
-    const h = HOUSE_BY_ID.get(stop.houseId)!
+  const stops = s.route.stops.map(stop => HOUSE_BY_ID.get(stop.houseId)!)
+  const marks = stops.map((h, i) => {
     const visit = points.filter(p => p.houseId).findIndex(p => p.houseId === h.id) + 1
-    const label = mini ? '' : `<text x="${h.x}" y="${h.z-12}">${h.id}</text>`
+    // Neighbors on one street would print their numbers on top of each other. Move every other one below.
+    const below = stops.slice(0, i).filter(o => Math.abs(o.x-h.x) < 30 && Math.abs(o.z-h.z) < 16).length % 2 === 1
+    const label = mini ? '' : `<text x="${h.x}" y="${below ? h.z+22 : h.z-12}">${h.id}</text>`
     return `<g class="map-stop ${visit ? 'traced' : ''}" data-map-house="${h.id}"><circle cx="${h.x}" cy="${h.z}" r="8"/><text class="visit" x="${h.x}" y="${h.z+4}">${visit || '•'}</text>${label}</g>`
   }).join('')
   const pilotId = mini ? 'pilot-mini' : 'pilot-full'
@@ -36,7 +67,7 @@ export function routeMap(s: RunState, points: readonly RoutePoint[], edit: boole
       <marker id="${pilotId}" markerUnits="strokeWidth" markerWidth="28" markerHeight="28" viewBox="-14 -14 28 28" refX="0" refY="0">
         <path d="M0 -12L9 9 0 5 -9 9Z" fill="#a23423" stroke="white" stroke-width="2" stroke-linejoin="round"/>
       </marker></defs>
-    ${blockArt}${houses}${towers}<polyline class="planned-line" points="${path(points)}"/>
+    ${blockArt}${houses}${towers}${mini || !towerLabel ? '' : towerLabels(towerLabel)}<polyline class="planned-line" points="${path(points)}"/><g class="tower-hits"></g>
     ${marks}<path class="map-depot" d="M-7 18l7-6 7 6v7h-14z"/>
     ${s.vehicle.flight?.mode === 'delivery' ? `<line class="guide-line" marker-end="url(#arrow-${mini ? 'mini' : 'full'})"/>` : ''}<path class="map-pilot" d="M0 1V0" stroke="transparent" stroke-width="1" vector-effect="non-scaling-stroke" marker-end="url(#${pilotId})" transform="translate(${from.x} ${from.z})"/></svg>`
 }
@@ -112,7 +143,6 @@ export function updateFlightMap(s: RunState) {
     return 'rotate(' + Math.atan2(dx*(-forward.z)+dz*forward.x, dx*forward.x+dz*forward.z) + 'rad)'
   }
   for (const readout of document.querySelectorAll<HTMLElement>('[data-guide]')) {
-    readout.querySelector<HTMLElement>('[data-house-bearing]')!.style.transform = bearing(house)
     readout.querySelector<HTMLElement>('[data-route-bearing]')!.style.transform = bearing(next)
     readout.querySelector('output')!.textContent = Math.round(distance(pos, next)) + ' m'
     readout.querySelector('[data-altitude]')!.textContent = pos.y.toFixed(1) + ' m'

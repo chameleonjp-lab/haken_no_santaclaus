@@ -4,7 +4,7 @@ import { HOUSE_BY_ID } from './content/town'
 import { boardingSeconds } from './domain/rules'
 import { hasFlightDanger } from './domain/ambush'
 import type { RoutePoint, SlotIndex } from './domain/types'
-import { addTracePoint, boardPoint, markVisits, startTrace } from './ui/route-map'
+import { addTracePoint, boardPoint, markTowerCrossings, markVisits, startTrace } from './ui/route-map'
 import {
   createReadyState,
   startRun,
@@ -51,6 +51,8 @@ const shell = select('#shell'),
   layer = select('#layer'),
   art = select('#art'),
   toast = select('#toast'),
+  pop = select('#pop'),
+  dangerCue = select('#danger-cue'),
   canvas = select<HTMLCanvasElement>('#scene')
 const baseKeys = {
   left: 'ArrowLeft',
@@ -158,7 +160,8 @@ function currentGuide(): Key | undefined {
     visibleGuide = undefined
     return 'guideFly'
   }
-  const step = panel === 'dispatch' ? 'guideOrder' :
+  // The order hint goes away once the first order is taken.
+  const step = panel === 'dispatch' && !Object.keys(s.orders).length ? 'guideOrder' :
     panel === 'route' && s.vehicle.phase === 'warehouse' ? 'guideRoute' : undefined
   if (step === visibleGuide) return step
   visibleGuide = undefined
@@ -169,6 +172,17 @@ function currentGuide(): Key | undefined {
   return visibleGuide
 }
 let pausedForGap = false
+let nightView = false
+// Big center pop for each delivery and the quota celebration.
+function celebrate(html: string, kind: 'delivery' | 'quota') {
+  pop.dataset.kind = kind
+  pop.innerHTML = html
+  pop.classList.remove('show')
+  void pop.offsetWidth
+  pop.classList.add('show')
+}
+// Flight stands still while the player reads the map or the order list in the air.
+const flightHeld = () => (panel === 'dispatch' || panel === 'route') && s.vehicle.flight?.mode === 'delivery'
 const bells = new Bells()
 const workshopSound = (name: WorkshopSound) => bells.ring(name)
 bells.setVisible(!document.hidden)
@@ -272,17 +286,13 @@ function effects(list: readonly Effect[]) {
                 s.rental.reindeerType,
               ) ?? 0),
         })
-        messages.push(
-          '✦ ' + t('delivered') +
-            ' · ' +
-            e.receipt.houseId +
-            '　+' +
-            (e.receipt.basePoints + e.receipt.speedPoints),
-        )
+        if (!list.some(other => other.type === 'quotaReached'))
+          celebrate('<b>+' + (e.receipt.basePoints + e.receipt.speedPoints) + '</b>' +
+            (e.receipt.speedPoints ? '<small>' + esc(t('bonus')) + ' +' + e.receipt.speedPoints + '</small>' : ''), 'delivery')
         break
       }
       case 'accident':
-        incidents.push(t('accident') + '　−' + e.accident.penalty)
+        incidents.push(t('towerHit') + '　−' + e.accident.penalty)
         break
       case 'stolen':
         motionInput.lastTheft = e.attack
@@ -290,16 +300,10 @@ function effects(list: readonly Effect[]) {
         incidents.push('⚠ ' + t('stolen') + '　−' + e.theft.penalty)
         break
       case 'quotaReached':
-        messages.unshift('★ ' + t('quotaMet') + ' · 8/8')
+        celebrate('<b>★ ' + esc(t('quotaMet')) + ' ★</b><small>' + esc(t('quotaBonus')) + '</small>', 'quota')
         break
       case 'cargoEmpty':
-        messages.push(
-          t('safe') +
-            ' · ' +
-            (e.deliveredAll
-              ? t('delivered')
-              : t('stolen') + ' ' + e.stolenCount),
-        )
+        messages.push(e.deliveredAll ? t('allDelivered') : t('someStolen').replace('{n}', String(e.stolenCount)))
         clearInput()
         break
       case 'finished':
@@ -384,6 +388,7 @@ function pause(gap = false) {
 }
 function reset(replay = false) {
   timeUpUntil = 0
+  nightView = false
   choosing = replay
   s = createReadyState()
   deliveryNotice = ''
@@ -413,7 +418,10 @@ function modalBody() {
         '</div>'
       )
     case 'krampus':
-      return '<p class="krampus-copy">' + esc(t('krampusIntro')) + '</p>' + button('resume', 'resume', t, 'primary')
+      return '<div class="warning-band"><div class="warning-copy"><span class="warning-word" aria-hidden="true">WARNING</span>' +
+        '<p class="krampus-copy">' + esc(t('krampusIntro')) + '</p><p class="key-tags"><span>↑↓ ' + esc(t('heightKeys')) +
+        '</span><span>←→ ' + esc(t('turnKeys')) + '</span></p>' + button('resume', 'tryDodge', t, 'primary') + '</div>' +
+        '<img class="krampus-portrait" alt="" src="models/portraits/krampus.webp"></div>'
     case 'help':
       return howToPlay(t, flightControls())
     case 'settings':
@@ -501,16 +509,23 @@ function paint(force = false) {
   if (countdown.textContent !== count) countdown.textContent = count
   if (panel && !renderedPanel)
     panelOpener = controlSelector(document.activeElement)
-  document.body.classList.toggle('flight-danger', hasFlightDanger(s))
+  const danger = hasFlightDanger(s)
+  document.body.classList.toggle('flight-danger', danger)
+  const threat = danger ? s.attacks.active.find(a => !a.theftAttempted) : undefined
+  const cue = threat && !panel ? threat.direction : ''
+  if (dangerCue.dataset.dir !== cue) {
+    dangerCue.dataset.dir = cue
+    dangerCue.textContent = cue ? t(cue) : ''
+  }
   const guide = currentGuide()
   const stamp = statusStamp(),
     homePage = s.phase === 'ready',
     finished = s.phase === 'finished' && !timeUp,
-    key = [stamp, finished, Boolean(panel), guide, lang, kind, choosing, readiness, topStatus].join('/')
+    key = [stamp, finished, Boolean(panel), guide, lang, kind, choosing, readiness, topStatus, nightView].join('/')
   if (force || signature !== key) {
     signature = key
     const mode = homePage ? 'home' : finished ? 'finished' : 'working'
-    shell.className = mode + (homePage && choosing ? ' choosing' : '')
+    shell.className = mode + (homePage && choosing ? ' choosing' : '') + (finished && nightView ? ' night' : '')
     if (!homePage) homeLanguage = undefined
     if (homePage) {
       if (homeLanguage !== lang + choosing) {
@@ -634,7 +649,7 @@ function paint(force = false) {
     if (st)
       st.textContent = [
         records.unsaved ? t('unsaved') : '',
-        pending ? t('pending') + ' (' + pending + ')' : '',
+        pending ? t(records.sending ? 'pending' : 'sendLater') : '',
       ]
         .filter(Boolean)
         .join(' · ')
@@ -643,7 +658,7 @@ function paint(force = false) {
 function advanceClock(wall: number, presentWarning = false) {
   const dt = Math.max(0, (wall - lastClock) / 1000)
   lastClock = Math.max(wall, lastClock)
-  if (s.phase !== 'active') return
+  if (s.phase !== 'active' || flightHeld()) return
   const expired = panel === 'dispatch' && hasOrderSpace(s) && s.offers.some((o) => o && o.expiresAt <= s.now + dt)
   const wasReturning = s.vehicle.phase === 'landing' || s.vehicle.flight?.mode === 'safeReturn'
   const lastOffer = s.nextOrderIndex
@@ -677,6 +692,7 @@ function presentClock(wall: number) {
     v.autoBoard && v.completesAt !== null ? v.completesAt + boardingSeconds(s.firstDepartureAt) : null
   if (
     s.phase === 'active' &&
+    !flightHeld() &&
     gap > 0.25000001 &&
     (v.flight?.mode === 'delivery' ||
       (departureAt !== null && s.now + (wall - lastClock) / 1000 >= departureAt))
@@ -716,7 +732,8 @@ function frame(wall: number) {
   ) {
     motionInput.reading = panel === 'dispatch' || panel === 'route'
     motionInput.selected = panel === 'dispatch' && s.now - motionInput.acceptedAt < 0.4
-    if (ceremony) scene.portrait(s.phase === 'finished', motionInput.homeTime, s.rental.reindeerType, s.result?.quotaShortfall === 0)
+    if (ceremony && nightView && s.phase === 'finished') scene.nightTour(motionInput.homeTime, prefs.steady)
+    else if (ceremony) scene.portrait(s.phase === 'finished', motionInput.homeTime, s.rental.reindeerType, s.result?.quotaShortfall === 0)
     else scene.draw(
       s,
       home ? kind : s.rental.reindeerType,
@@ -742,7 +759,6 @@ function guardedIdentity(el: HTMLElement) {
     'backToWarehouse',
     'skipReturn',
     'returnNormally',
-    'sightsee',
     'traceHouse',
     'clearTrace',
     'confirm',
@@ -818,11 +834,12 @@ function act(el: HTMLElement) {
       ) {
         lastFrame = lastClock = performance.now()
         effects(
+          // Before the Krampus introduction, the first sortie is for learning to steer.
           startRun(s, crypto.randomUUID(), kind, {
             scene: true,
             content: true,
             input: true,
-          }).effects,
+          }, undefined, !krampusSeen).effects,
         )
         window.scrollTo(0, 0)
         shell.focus({ preventScroll: true })
@@ -875,10 +892,14 @@ function act(el: HTMLElement) {
         }
       }
       break
+    case 'nightView':
+    case 'nightBack':
+      nightView = a === 'nightView'
+      paint(true)
+      break
     case 'board':
     case 'backToWarehouse':
     case 'skipReturn':
-    case 'sightsee':
     case 'returnNormally':
       command({ type: a, payload: rv })
       if (a === 'skipReturn') {
@@ -959,6 +980,7 @@ function refreshTrace() {
   const points = edit ? draft : s.route.trace
   board.querySelector('.planned-line')!.setAttribute('points', points.map(p => p.x + ',' + p.z).join(' '))
   markVisits(board, points)
+  markTowerCrossings(board, points)
   if (!edit) return
   const visited = new Set(points.flatMap(p => p.houseId ? [p.houseId] : []))
   layer.querySelector<HTMLButtonElement>('[data-act="confirm"]')!.disabled =

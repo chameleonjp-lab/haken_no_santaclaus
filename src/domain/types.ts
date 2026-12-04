@@ -196,6 +196,9 @@ export type RunState = {
   nextOrderIndex: number
   offerSeed: number
   offers: OfferSlots
+  refreshReadyAt: Sec
+  // A first-time pilot meets no enemy until the first parcel of the first sortie lands.
+  calmFirstSortie: boolean
   orders: Record<Id, Order>
   parcels: Record<Id, Parcel>
   currentSortie: Sortie | null

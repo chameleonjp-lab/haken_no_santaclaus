@@ -1,5 +1,5 @@
 import { SleighTrail } from './sleigh-trail'
-import { deliveryView } from './flight-framing'
+import { deliveryView, keepOutOfTowers } from './flight-framing'
 import { CLIMB_RATE } from '../domain/manual-flight'
 import { enemyFacing, enemyHand } from '../domain/ambush'
 import { BLOCKS, HOUSE_BY_ID } from '../content/town'
@@ -375,6 +375,12 @@ export class NightScene {
   private lastHome: boolean | undefined
   private keyLight = new T.PointLight(0xffdbad, 68, 16, 2)
   private plate = housePlate()
+  // A red light blinks on every tower so it can be seen from far away.
+  private beacons = OBSTACLES.map(o => {
+    const light = new T.Mesh(new T.SphereGeometry(.75, 12, 8), new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true }))
+    light.position.set(o.x, 21.6, o.z)
+    return light
+  })
   private targetId = ''
   private playerMarker = new T.Mesh(
     new T.RingGeometry(0.62, 0.70, 36),
@@ -479,6 +485,7 @@ export class NightScene {
       this.marker,
       this.plate.sprite,
       this.pickupGift,
+      ...this.beacons,
     )
     this.heldGift.name = 'PackingParcel'
     this.pickupGift.name = 'HandoffParcel'
@@ -776,6 +783,22 @@ export class NightScene {
     this.renderer.render(this.scene, this.camera)
   }
 
+  // After the shift, circle high above the lit town.
+  nightTour(time: number, steady: boolean) {
+    if (this.trail.mesh.visible) this.trail.reset()
+    this.showShiftObjects(false)
+    this.shadows.visible = false
+    this.cast.rig.visible = false
+    this.cast.foreman.visible = false
+    this.lastHome = false
+    this.resize()
+    const orbit = steady ? .6 : time * .075
+    const radius = Math.max(74, 81 / this.camera.aspect)
+    this.camera.position.set(Math.sin(orbit) * radius, 61, Math.cos(orbit) * radius)
+    this.camera.lookAt(0, 3, 0)
+    this.renderer.render(this.scene, this.camera)
+  }
+
   draw(
     s: RunState,
     kind: ReindeerType,
@@ -1018,8 +1041,11 @@ export class NightScene {
       eye.z += Math.cos(orbit) * radius
       eye.y += 58
     } else if (flight?.mode === 'delivery') {
-      const glow = receipt && !steady && !s.attacks.active.length ? pulse(t - receipt.deliveredAt, .18, .88) : 0
+      // With Krampus near, the roof glance is kept short so the player can still dodge.
+      const glow = receipt && !steady
+        ? s.attacks.active.length ? .6 * pulse(t - receipt.deliveredAt, .08, .3) : pulse(t - receipt.deliveredAt, .18, .88) : 0
       deliveryView(rig.position, forward, glow, eye, aim)
+      keepOutOfTowers(rig.position, eye, OBSTACLES)
     } else if (fly || v.phase === 'boarding' || v.phase === 'landing') {
       const follow = fly ? 1 : clamp01(rig.position.y / 12)
       eye
@@ -1029,8 +1055,8 @@ export class NightScene {
       eye.y += 3 + 2 * follow
       aim.copy(rig.position).addScaledVector(forward, 0.9 + 2.9 * follow)
       aim.y += 1.25
-      const glow = receipt && !steady && !s.attacks.active.length
-        ? .65 * pulse(t - receipt.deliveredAt, .18, .88) : 0
+      const glow = receipt && !steady
+        ? .65 * (s.attacks.active.length ? .6 * pulse(t - receipt.deliveredAt, .08, .3) : pulse(t - receipt.deliveredAt, .18, .88)) : 0
       if (glow && receipt) {
         const roof = HOUSES.find(h => h.id === receipt.houseId)!
         aim.lerp(this.lookDir.set(roof.x, 8.5, roof.z), glow)
@@ -1044,6 +1070,12 @@ export class NightScene {
       aim.x -= 1.2
       aim.y += 1.25
       aim.z -= 0.9
+    }
+    if (fly && flight?.mode !== 'delivery' && flight?.mode !== 'sightseeing') keepOutOfTowers(rig.position, eye, OBSTACLES)
+    for (const [i, beacon] of this.beacons.entries()) {
+      const on = steady ? .85 : .25 + .75 * Math.max(0, Math.sin(t * 3.2 + i * 1.3))
+      ;(beacon.material as T.MeshBasicMaterial).opacity = on
+      beacon.scale.setScalar(.8 + .4 * on)
     }
     const blend = this.readyFrame || home || flight?.mode === 'delivery' ? 1 : 1 - Math.exp(-dt / (flight?.mode === 'sightseeing' ? .7 : .14))
     this.camera.position.lerp(eye, blend)

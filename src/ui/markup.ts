@@ -13,6 +13,7 @@ import {
 import { GAME_ID } from '../integration/protocol'
 import { records, type Prefs } from '../integration/ranking'
 import { pointsToNextAward } from '../domain/awards'
+import { REFRESH_COOLDOWN } from '../domain/rules'
 import { awardName } from '../i18n/awards'
 import type { Key, Lang } from '../i18n'
 export type Tr = (key: Key) => string
@@ -130,54 +131,38 @@ export function howToPlay(t: Tr, controls: string) {
     steps.map(([heading, detail]) => '<li><h3>' + esc(heading) + '</h3><p>' + esc(detail) + '</p></li>').join('') + '</ol>'
 }
 
+const traits: Record<ReindeerType, Key> = { small: 'traitSmall', medium: 'traitMedium', large: 'traitLarge' }
+const speedLevel: Record<ReindeerType, number> = { small: 3, medium: 2, large: 1 }
+// Compare the three reindeer at a glance: six cargo boxes and three speed marks.
+function rentalCard(t: Tr, k: ReindeerType) {
+  const r = RENTALS[k]
+  const boxes = Array.from({ length: 6 }, (_, i) => '<i' + (i < r.capacity ? ' class="on"' : '') + '></i>').join('')
+  const marks = Array.from({ length: 3 }, (_, i) => '<i' + (i < speedLevel[k] ? ' class="on"' : '') + '></i>').join('')
+  return btn('rental',
+    '<span class="pin" aria-hidden="true"></span><img alt="" src="models/portraits/' + k + '.webp">' +
+    '<b>' + esc(t(k)) + '</b>' +
+    '<span class="meters"><span class="meter" role="img" aria-label="' + esc(t('capacity') + ' ' + r.capacity) + '">' +
+    '<small>' + esc(t('capacity')) + '</small><span class="boxes">' + boxes + '</span></span>' +
+    '<span class="meter" role="img" aria-label="' + esc(t('speed') + ' ' + r.forwardSpeed + ' m/s') + '">' +
+    '<small>' + esc(t('speed')) + '</small><span class="ticks">' + marks + '</span></span></span>' +
+    '<em>' + esc(t(traits[k])) + '</em>',
+    'rental', 'data-value="' + k + '" aria-pressed="false"')
+}
 export function home(t: Tr, lang: Lang, name: string, choosing: boolean) {
-  const rent = (['small', 'medium', 'large'] as const)
-    .map((k) => {
-      const r = RENTALS[k]
-      return btn(
-        'rental',
-        '<span class="pin" aria-hidden="true"></span><img alt="" src="models/portraits/' +
-          k +
-          '.webp">' +
-          '<b>' +
-          esc(t(k)) +
-          '</b><small>' +
-          esc(t('capacity')) +
-          ' ' +
-          r.capacity +
-          ' · ' +
-          r.forwardSpeed +
-          ' m/s</small>',
-        'rental',
-        'data-value="' + k + '" aria-pressed="false"',
-      )
-    })
-    .join('')
-  return (
-    '<nav class="mast">' +
+  const mast = '<nav class="mast">' +
     btn('lang', '◎　' + esc(t('languageLabel')), 'glass') +
-    btn(
-      'settings',
-      '⚙',
-      'glass icon',
-      'aria-label="' + esc(t('settings')) + '"',
-    ) +
-    '</nav><section class="ticket"><div class="ticket-head">' + (choosing ? '<h2>' +
-    esc(t('rental')) +
-    '</h2>' : '') + '<input id="name" aria-label="' +
-    esc(t('name')) +
-    '" maxlength="20" autocomplete="off" value="' +
-    esc(name) +
-    '" placeholder="' +
-    esc(t('name')) +
-    '"></div>' +
-    (choosing ? '<div class="rentals">' + rent + '</div>' + button('start', 'loading', t, 'primary start', '', true) : button('chooseRental', 'beginShift', t, 'primary start')) +
+    btn('settings', '⚙', 'glass icon', 'aria-label="' + esc(t('settings')) + '"') + '</nav>'
+  if (choosing)
+    return mast + '<section class="ticket"><div class="ticket-head"><h2>' + esc(t('rental')) + '</h2>' +
+      '<div class="ticket-links">' + button('home', 'back', t, 'link') + btn('help', '？' + esc(t('help')), 'link') + '</div></div>' +
+      '<div class="rentals">' + (['small', 'medium', 'large'] as const).map(k => rentalCard(t, k)).join('') + '</div>' +
+      button('start', 'loading', t, 'primary start', '', true) +
+      '<p role="alert" hidden>' + esc(t('loadError')) + '</p></section>'
+  return mast + '<section class="ticket"><div class="ticket-head"><input id="name" aria-label="' + esc(t('name')) +
+    '" maxlength="20" autocomplete="off" value="' + esc(name) + '" placeholder="' + esc(t('name')) + '"></div>' +
+    button('chooseRental', 'beginShift', t, 'primary start') +
     '<p role="alert" hidden>' + esc(t('loadError')) + '</p>' +
-    '<div class="aux">' +
-    share(t) + rankingLink(t, lang) +
-    button('help', 'help', t) + (choosing ? button('home', 'back', t) : '') +
-    '</div></section>'
-  )
+    '<div class="aux">' + share(t) + rankingLink(t, lang) + button('help', 'help', t) + '</div></section>'
 }
 export function updateHomeRental(root: HTMLElement, t: Tr, kind: ReindeerType, ready: string, choosing: boolean) {
   for (const rental of root.querySelectorAll<HTMLElement>('.rental')) {
@@ -234,7 +219,7 @@ export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
     '</h1><div class="result-total"><span data-score-count>' + r.finalScore + '</span>' + ' <small>' + esc(t('score')) +
     '</small></div>' + (remaining === null ? '' : '<small>' + esc(t('nextAward').replace('{n}', String(remaining))) + '</small>') + '</div><div class="result-actions">' +
     button('again', 'again', t, 'primary') + button('home', 'home', t) + share(t, r) +
-    rankingLink(t, lang) +
+    rankingLink(t, lang) + button('nightView', 'scenic', t, 'night-view') +
     '</div><details class="result-details"><summary data-act="breakdown">' + esc(t('receipt')) +
     '</summary><div class="ledger"><p class="shift-recap">' + esc(recap) + '</p><p>' + esc(t(r.rental.reindeerType)) + ' · ' +
     esc(t('quota')) + ' ' + r.delivered + ' / 8</p>' +
@@ -258,8 +243,6 @@ export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
         (x) =>
           '<li>' +
           readOrder(x.houseId, t) +
-          ' #' +
-          esc(Number(x.orderId.split(':').at(-1)) + 1) +
           ' · ' +
           x.elapsedSec.toFixed(1) +
           ' ' +
@@ -273,13 +256,11 @@ export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
       .map(
         (x) =>
           '<li>' +
-          esc(t('stolen')) +
-          ' · #' +
-          esc(Number(x.orderId.split(':').at(-1)) + 1) +
-          '　−' + x.penalty + '</li>',
+          esc(t('stolen')) + '　−' + x.penalty + '</li>',
       )
       .join('') +
-    '</ol></div></details><aside id="save-state"></aside></section>'
+    '</ol></div></details><aside id="save-state"></aside></section>' +
+    '<div class="night-exit">' + button('nightBack', 'back', t, 'primary') + '</div>'
   )
 }
 const waitingOrders = (s: RunState) => Object.values(s.orders).filter(o => o.phase === 'awaitingPickup')
@@ -290,23 +271,31 @@ export function dispatch(t: Tr, s: RunState) {
   const offers = s.offers.map((o, i) => {
     if (!o) return ''
     const h = HOUSE_BY_ID.get(o.houseId)!
-    const distance = Math.hypot(h.x - DEPOT.x, h.z - DEPOT.z)
-    const meters = Math.floor(distance)
-    const seconds = Math.ceil(distance / s.rental.forwardSpeed)
+    const meters = Math.floor(Math.hypot(h.x - DEPOT.x, h.z - DEPOT.z))
     return `<li class="dispatch-card">
       <span class="gift-tile" aria-hidden="true">${icons[o.gift]}</span>
-      <div class="request-copy"><div class="request-meta">${addressBadge(h.id, t)}<span>#${String(o.n + 1).padStart(3, '0')}</span><time data-exp="${o.expiresAt}">⏱ ${esc(t('offerLeft').replace('{n}', String(Math.ceil(o.expiresAt - s.now))))}</time></div>
-      <h3>${esc(t(o.gift))}</h3><span class="request-trip">${meters} m · ${esc(t('flightEstimate').replace('{n}', String(seconds)))} · ${deliveryFee(h)} pt</span></div>
-      ${button('accept', full ? 'capacityFull' : 'accept', t, 'terminal', `data-index="${i}" data-order="${esc(o.orderId)}"`, full)}</li>`
+      <div class="request-copy"><h3>${esc(t(o.gift))}</h3>
+      <div class="request-meta">${addressBadge(h.id, t)}<span class="request-trip">${meters} m · ${deliveryFee(h)} pt</span></div></div>
+      ${button('accept', full ? 'capacityFull' : 'accept', t, 'terminal', `data-index="${i}" data-order="${esc(o.orderId)}"`, full)}
+      <span class="offer-timer" aria-hidden="true" data-open="${o.openedAt}" data-exp="${o.expiresAt}"><i style="--left:${timerLeft(o.openedAt, o.expiresAt, s.now)}"></i></span></li>`
   }).join('')
   return `<ol class="dispatch-list">${offers}</ol>` + (accepted.length ?
     `<h3>${esc(t('acceptedOrders'))}</h3><ul class="accepted-list">${accepted.map(o => `<li>${icons[o.gift]} ${esc(t(o.gift))} · ${addressBadge(o.houseId, t)}</li>`).join('')}</ul>` : '')
 }
+const timerLeft = (open: number, end: number, now: number) => Math.max(0, Math.min(1, (end - now) / Math.max(1e-6, end - open))).toFixed(3)
 export function dispatchFooter(t: Tr, s: RunState) {
   const waiting = waitingOrders(s).length
   const used = waiting + Object.values(s.orders).filter(o => o.phase === 'carrying').length
-  return `<footer class="dispatch-footer"><small data-claimed role="status"></small><b>${esc(t('capacity'))}　${used} / ${s.rental.capacity}</b>` +
+  const slots = Array.from({ length: s.rental.capacity }, (_, i) => '<i' + (i < used ? ' class="on"' : '') + '></i>').join('')
+  return `<footer class="dispatch-footer"><small data-claimed role="status"></small>` +
+    `<span class="load-slots" role="img" aria-label="${esc(t('capacity'))} ${used} / ${s.rental.capacity}">${slots}</span>` +
     (s.vehicle.phase === 'warehouse' ? button('loadOrders', 'chooseRoute', t, 'primary', '', used === 0) : '') + '</footer>'
+}
+// Eight chips fill as gifts arrive. Past the quota, count every extra delivery.
+export function quotaChips(n: number) {
+  if (n > 8) return '<b class="quota-chips over" aria-label="' + n + ' / 8">★ ' + n + '</b>'
+  return '<b class="quota-chips" aria-label="' + n + ' / 8">' +
+    Array.from({ length: 8 }, (_, i) => '<i' + (i < n ? ' class="on"' : '') + '></i>').join('') + '</b>'
 }
 export function shiftHud(t: Tr, s: RunState) {
   return (
@@ -320,9 +309,7 @@ export function shiftHud(t: Tr, s: RunState) {
     liveScore(s) +
     '</b></div><div><small>' +
     esc(t('quota')) +
-    '</small><b>' +
-    s.receipts.length +
-    ' / 8</b></div>' +
+    '</small>' + quotaChips(s.receipts.length) + '</div>' +
     btn('pause', '<span class="pause-bars" aria-hidden="true"></span>', 'pause', 'aria-label="' + esc(t('pause')) + '"', s.phase !== 'active') +
     '</div>'
   )
@@ -333,8 +320,8 @@ export function work(t: Tr, s: RunState, flightHelp: string, showHud: boolean) {
   const cargo = Object.values(s.orders).filter(o => o.phase === 'carrying')
   let action = ''
   if (v.phase === 'warehouse') {
-    if (w.length) action = button('pickup', 'loadOrders', t, 'primary')
-    else if (cargo.length) action = button('route', 'route', t, 'primary')
+    if (w.length) action = button('pickup', 'chooseRoute', t, 'primary')
+    else if (cargo.length) action = button('route', 'chooseRoute', t, 'primary')
   }
   if (v.phase === 'summoned')
     action =
@@ -342,18 +329,10 @@ export function work(t: Tr, s: RunState, flightHelp: string, showHud: boolean) {
       button('backToWarehouse', 'back', t)
   if (['boarding', 'landing', 'summoning'].includes(v.phase))
     action = '<b>' + esc(t(v.phase as Key)) + '</b>'
+  // The sleigh flies home on its own. One button trades shift time for an instant return.
   if (f && f.mode !== 'delivery')
-    action =
-      btn(
-        'skipReturn',
-        '<span data-quote></span>',
-        'primary',
-      ) +
-      button(
-        f.mode === 'safeReturn' ? 'sightsee' : 'returnNormally',
-        f.mode === 'safeReturn' ? 'scenic' : 'return',
-        t,
-      )
+    action = btn('skipReturn', '<span data-quote></span>', 'primary') +
+      (f.mode === 'sightseeing' ? button('returnNormally', 'return', t) : '')
   const routeButton = (f || (cargo.length > 0 && w.length > 0))
     ? button('route', f ? 'map' : 'cargo', t, 'terminal') : ''
   const dispatchButton = button('dispatch', 'orders', t, v.phase === 'warehouse' && !w.length && !cargo.length ? 'primary' : 'terminal')
@@ -363,29 +342,9 @@ export function work(t: Tr, s: RunState, flightHelp: string, showHud: boolean) {
     '<div class="flight-overview">' +
     (f?.mode === 'delivery' ? '<aside class="flight-nav">' + routeMap(s, s.route.trace, false, true) +
       guide(t, s) + '</aside>' : '') +
-    '<div class="cargo"><span>' +
-    esc(
-      t(
-        f
-          ? f.mode === 'delivery'
-            ? 'flight'
-            : f.mode === 'sightseeing'
-              ? 'scenic'
-              : 'safe'
-          : 'warehouse',
-      ),
-    ) +
-    '</span><b>' +
-    esc(t('cargo')) +
-    ' ' +
-    cargo.length +
-    ' ＋ ' +
-    esc(t('waiting')) +
-    ' ' +
-    w.length +
-    ' / ' +
-    s.rental.capacity +
-    '</b></div></div><div class="work-bottom"><div class="controls">' +
+    (f ? '' : '<div class="cargo"><span>' + esc(t('warehouse')) + '</span><b>' + esc(t('cargo')) + ' ' + cargo.length +
+      ' ＋ ' + esc(t('waiting')) + ' ' + w.length + ' / ' + s.rental.capacity + '</b></div>') +
+    '</div><div class="work-bottom"><div class="controls">' +
     (f?.mode === 'delivery'
       ? '<div class="stick" id="stick" role="group" aria-label="' +
         esc(t('evade')) +
@@ -399,13 +358,17 @@ export function work(t: Tr, s: RunState, flightHelp: string, showHud: boolean) {
   )
 }
 export function updateTimes(t: Tr, s: RunState) {
-  document
-    .querySelectorAll<HTMLElement>('[data-exp]')
-    .forEach(
-      (el) =>
-        (el.textContent =
-          '⏱ ' + t('offerLeft').replace('{n}', String(Math.max(0, Math.ceil(Number(el.dataset.exp) - s.now))))),
-    )
+  for (const el of document.querySelectorAll<HTMLElement>('[data-exp]')) {
+    const left = timerLeft(Number(el.dataset.open), Number(el.dataset.exp), s.now)
+    el.firstElementChild?.setAttribute('style', '--left:' + left)
+    el.classList.toggle('low', Number(el.dataset.exp) - s.now <= 4)
+  }
+  const refresh = document.querySelector<HTMLButtonElement>('[data-act="refreshOffers"]')
+  if (refresh) {
+    const wait = Math.max(0, s.refreshReadyAt - s.now)
+    refresh.disabled = wait > 1e-6
+    refresh.style.setProperty('--cool', (wait / REFRESH_COOLDOWN).toFixed(3))
+  }
   const c = document.querySelector('[data-clock]')
   if (c) {
     const left = secondsLeft(s)
@@ -443,19 +406,32 @@ export function updateTimes(t: Tr, s: RunState) {
           t('seconds')),
     )
 }
+// One arrow follows the drawn route. The house number says where that line leads.
 function guide(t: Tr, s: RunState) {
-  return '<div data-guide><b class="destination"><i data-house-bearing>↑</i> ' + esc(t('house')) + ' ' +
-    esc(s.vehicle.flight?.leg.targetHouseId) + '</b><small>'  + esc(t('nextPoint')) + '</small><b><i data-route-bearing>↑</i> <output></output></b>' +
+  return '<div data-guide><b class="destination"><i data-route-bearing>↑</i> ' + esc(t('house')) + ' ' +
+    esc(s.vehicle.flight?.leg.targetHouseId) + '</b><output></output>' +
     '<span>' + esc(t('altitude')) + ' <strong data-altitude></strong></span></div>'
+}
+// Warn when even the nearest drop cannot be reached before the shift ends.
+function mayBeLate(s: RunState) {
+  if (s.firstDepartureAt === null) return false
+  const left = s.firstDepartureAt + 360 - s.now
+  const nearest = Math.min(...s.route.stops.map(stop => {
+    const h = HOUSE_BY_ID.get(stop.houseId)!
+    return Math.hypot(h.x - DEPOT.x, h.z - DEPOT.z) - 6
+  }))
+  return nearest / s.rental.forwardSpeed + 2 > left
 }
 export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townView: boolean, firstGuide = false) {
   const edit = s.vehicle.phase === 'warehouse' && s.route.stops.length > 0
   const points = edit ? draft : s.route.trace
   const waiting = waitingOrders(s)
   return (
-    '<div class="map-slot"><div class="map">' + routeMap(s, points, edit, false, townView) + '</div></div>' +
+    '<div class="map-slot"><div class="map">' + routeMap(s, points, edit, false, townView, t('towerShort')) + '</div></div>' +
     (edit ? '<div class="trace-actions">' + button('toggleMap', townView ? 'fitStops' : 'wholeTown', t) + button('clearTrace','redraw',t) +
+      (mayBeLate(s) ? '<small class="late-warning" role="status">⚠ ' + esc(t('lateWarning')) + '</small>' : '') +
       button('confirm','board',t,'primary','',true) + '</div>' : '') +
+    (s.vehicle.flight?.mode === 'delivery' ? '<p class="flight-held" role="status">⏸ ' + esc(t('flightHeld')) + '</p>' : '') +
     '<div class="manifest-details">' +
     (edit && hasOrderSpace(s) ? button('dispatch', 'addOrder', t, 'terminal') : '') +
     (edit ? '<p class="trace-hint' + (firstGuide ? ' first-guide' : '') + '">' + esc(t(firstGuide ? 'guideRoute' : 'traceHint')) + '</p>' : '') +
@@ -465,12 +441,12 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
         'data-house="' + esc(stop.houseId) + '" data-area="' + esc(stop.houseId[0]) + '"') : '<b>' + esc(stop.houseId) + '</b>' +
       '<div>' + stop.orderIds.map(id => {
         const o = s.orders[id]
-        return icons[o.gift] + ' ' + esc(t(o.gift)) + ' #' + (o.n+1) +
+        return icons[o.gift] + ' ' + esc(t(o.gift)) +
           (s.currentSortie ? ' · <span data-age="' + s.currentSortie.departedAt + '"></span>' : '')
       }).join('<br>') + '</div>') + '</li>'
     ).join('') + '</ol>' +
     (waiting.length ? '<h3>' + esc(t('waiting')) + '</h3>' : '') +
-    waiting.map(o => '<p>#' + (o.n + 1) + '　' + addressBadge(o.houseId, t) +
+    waiting.map(o => '<p>' + addressBadge(o.houseId, t) +
       (s.vehicle.phase === 'warehouse' ? '' : ' · ' + icons[o.gift] + ' ' + esc(t(o.gift))) + '</p>').join('') + '</div>'
   )
 }
@@ -493,7 +469,7 @@ export function settings(t: Tr, p: Prefs, showKeys: boolean) {
     up: t('evade') + ' ↑',
     down: t('evade') + ' ↓',
     pause: t('pause'),
-    primary: [t('loadOrders'), t('route'), t('board')].join(' / '),
+    primary: [t('chooseRoute'), t('board')].join(' / '),
     list: t('cargo'),
     accept1: t('accept') + ' 1',
     accept2: t('accept') + ' 2',

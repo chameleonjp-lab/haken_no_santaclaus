@@ -11,7 +11,7 @@ import {
   RENTALS,
   samplePath,
 } from '../content/town'
-import { ATTACK_END, boardingSeconds, summonSeconds, STRIKE_DELAY, LUNGE_DURATION, RULES_VERSION, SCENARIO_ID, speedBonus, ACCIDENT_PENALTY, THEFT_PENALTY } from './rules'
+import { ATTACK_END, boardingSeconds, summonSeconds, STRIKE_DELAY, LUNGE_DURATION, REFRESH_COOLDOWN, RULES_VERSION, SCENARIO_ID, speedBonus, ACCIDENT_PENALTY, THEFT_PENALTY } from './rules'
 import { emptyOffers, refill } from './offers'
 import { enemyContact, enemyHand } from './ambush'
 import { roofEntry, sweepContacts } from './geometry'
@@ -57,6 +57,8 @@ export function createReadyState(): RunState {
     nextOrderIndex: 0,
     offerSeed: 0,
     offers: emptyOffers(),
+    refreshReadyAt: 0,
+    calmFirstSortie: false,
     orders: {},
     parcels: {},
     currentSortie: null,
@@ -84,6 +86,7 @@ export function startRun(
   type: ReindeerType,
   ready: { scene: boolean; input: boolean; content: boolean },
   offerSeed = Number.parseInt(runId.slice(0, 8), 16) >>> 0,
+  calmFirstSortie = false,
 ): Transition {
   const effects: Effect[] = []
   if (
@@ -98,6 +101,7 @@ export function startRun(
     state.runId = runId
     state.rental = RENTALS[type]
     state.offerSeed = offerSeed
+    state.calmFirstSortie = calmFirstSortie
     refill(state)
     effects.push({ type: 'started', runId })
   }
@@ -331,6 +335,12 @@ function attacks(s: RunState, e: Effect[], contactTimes?: ReadonlyMap<Attack, nu
       a.phase = 'lunge'
   }
   if (s.attacks.active[0] && s.now >= s.attacks.active[0].endsAt - EPS) s.attacks.active.shift()
+  // A first-time pilot learns to steer before the first enemy appears.
+  const sortie = s.currentSortie
+  if (s.calmFirstSortie && sortie && sortie.departedAt === s.firstDepartureAt && !s.receipts.some(r => r.deliveredAt >= sortie.departedAt)) {
+    s.attacks.eligibleSec = 0
+    return
+  }
   if (!s.collision.armed || s.attacks.active.length >= 2 || s.attacks.eligibleSec < warningDelay(s) - EPS) return
   const lastOrderId = s.route.stops.at(-1)?.orderIds.at(-1)
   const target = lastOrderId && s.orders[lastOrderId]
@@ -637,7 +647,9 @@ export function applyCommand(state: RunState, c: Command): Transition {
       finish(s, 'retired', e)
       break
     case 'refreshOffers':
+      if (s.now < s.refreshReadyAt - EPS) break
       refill(s, 'all')
+      s.refreshReadyAt = clean(s.now + REFRESH_COOLDOWN)
       break
     case 'acceptOffer': {
       const i = c.payload.slotIndex,
