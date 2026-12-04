@@ -2,7 +2,7 @@ import { HomeClock, MotionCues } from './view/motion-state'
 import './ui/styles.css'
 import { HOUSE_BY_ID } from './content/town'
 import { boardingSeconds } from './domain/rules'
-import { nextThreat } from './domain/simulation'
+import { flightThreats } from './domain/ambush'
 import type { RoutePoint } from './domain/types'
 import { addTracePoint, boardPoint, markVisits, startTrace } from './ui/route-map'
 import {
@@ -131,11 +131,14 @@ function startGuides() {
   guideSteps.clear()
   visibleGuide = undefined
 }
-function currentGuide(): Key | undefined {
+function currentGuide(threatened: boolean): Key | undefined {
   if (!firstShift || s.phase !== 'active') return
+  if (!panel && s.vehicle.flight?.mode === 'delivery' && s.receipts.length < 2) {
+    return threatened ? 'guideEvade' : 'guideFly'
+  }
   const step = panel === 'dispatch' ? 'guideOrder' :
     panel === 'route' && s.vehicle.phase === 'warehouse' ? 'guideRoute' :
-    !panel && s.vehicle.flight?.mode === 'delivery' ? (nextThreat(s) ? 'guideEvade' : 'guideFly') : undefined
+    undefined
   if (step === visibleGuide) return step
   visibleGuide = undefined
   if (step && !guideSteps.has(step)) {
@@ -440,7 +443,6 @@ function statusStamp() {
     s.thefts.length,
     s.accidents.length,
     ...s.attacks.active.map(a => a.attackId + a.phase),
-    nextThreat(s)?.attackId,
   ].join('|')
 }
 function controlSelector(control: Element | null) {
@@ -472,10 +474,12 @@ function paint(force = false) {
   syncAudio()
   if (panel && !renderedPanel)
     panelOpener = controlSelector(document.activeElement)
+  const warnings = flightThreats(s)
+  const guide = currentGuide(warnings.length > 0)
   const stamp = statusStamp(),
     homePage = s.phase === 'ready',
     finished = s.phase === 'finished',
-    key = [stamp, currentGuide(), lang, kind, choosing, readiness, topStatus].join('/')
+    key = [stamp, guide, ...warnings.map(w => w.attack.n), lang, kind, choosing, readiness, topStatus].join('/')
   if (force || signature !== key) {
     signature = key
     const mode = homePage ? 'home' : finished ? 'finished' : 'working'
@@ -502,7 +506,7 @@ function paint(force = false) {
       const activeControl = !panel && surface.contains(document.activeElement)
         ? controlSelector(document.activeElement) : ''
       art.replaceChildren()
-      surface.innerHTML = work(t, s, visibleGuide === 'guideFly' || visibleGuide === 'guideEvade' ? visibleGuide : undefined)
+      surface.innerHTML = work(t, s, warnings, guide === 'guideFly' || guide === 'guideEvade' ? guide : undefined)
       if (activeControl) surface.querySelector<HTMLElement>(activeControl + ':enabled')?.focus({ preventScroll: true })
       stickVisual()
     }
@@ -545,7 +549,7 @@ function paint(force = false) {
         '</h2>' +
         (panel === 'dispatch' ? button('refreshOffers', 'refreshOffers', t, 'refresh-orders') : '') +
         (panel === 'pause' || panel === 'krampus' ? '' : close(t)) +
-        '</header>' + ((panel === 'dispatch' || panel === 'route') ? attackWarning(t, s, true) : '') +
+        '</header>' + ((panel === 'dispatch' || panel === 'route') ? attackWarning(t, warnings, true) : '') +
         '<div class="dialog-body">' +
         modalBody() +
         '</div>' + (panel === 'dispatch' ? dispatchFooter(t, s) : '') + '</section></div>'
@@ -571,7 +575,7 @@ function paint(force = false) {
     renderedPanel = panel
   }
   if (s.phase === 'active' || panel === 'krampus') {
-    updateTimes(t, s)
+    updateTimes(t, s, warnings)
     const banner = surface.querySelector<HTMLElement>('[data-delivery-notice]')
     if (banner) {
       const message = s.now >= deliveryNoticeAt && s.now < deliveryNoticeUntil ? deliveryNotice : ''

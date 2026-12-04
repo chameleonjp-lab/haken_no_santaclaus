@@ -129,11 +129,8 @@ test('警告に敵の方向と接触までの秒数を示し、高度を変え�
   for (let i = 0; i < 5; i++) await game.clock.fastForward(200)
   await game.keyboard.up('ArrowUp')
   await game.clock.fastForward(200)
-  await expect(game.locator('[data-strike]')).toHaveText(/^0\.\d秒$/)
-  const oldStrike = await game.locator('[data-strike]').getAttribute('data-strike')
-  const remaining = Number.parseFloat((await game.locator('[data-strike]').innerText()))
-  for (let i = 0; i < Math.ceil((remaining + .5) / .05); i++) await game.clock.fastForward(50)
-  await expect(game.locator('[data-strike="' + oldStrike + '"]')).toHaveCount(0)
+  await expect(game.locator('.warning')).toHaveCount(0)
+  expect(await game.evaluate(() => getComputedStyle(document.body, '::after').content)).toBe('none')
   await expect(game.locator('.cargo b')).toContainText('運搬中 1')
 })
 

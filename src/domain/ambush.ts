@@ -1,4 +1,4 @@
-import type { Attack, ReindeerType, Vec3 } from './types'
+import type { Attack, ReindeerType, RunState, Vec3 } from './types'
 
 // The animated grabbing hand follows this world-space path even when the pilot turns.
 export function approachAxis(a: Readonly<Attack>): Vec3 {
@@ -61,11 +61,22 @@ export function enemyContact(a: Readonly<Attack>, from: number, to: number,
   return first
 }
 
-// Contact time on the route shown when the warning opened. Steering can change the outcome.
-export function expectedContact(a: Readonly<Attack>, speed: number, kind: ReindeerType) {
-  const duration = a.strikeAt - a.warnedAt, forward = a.fromForward
-  const position = { x: a.impact.x - forward.x * speed * duration, y: a.impact.y,
-    z: a.impact.z - forward.z * speed * duration }
-  const fraction = enemyContact(a, a.warnedAt, a.strikeAt, { position, forward }, { position: a.impact, forward }, kind)
-  return a.warnedAt + duration * Math.min(1, fraction)
+// Project level, straight flight from the current pose through the entire remaining pass.
+export function predictedContact(a: Readonly<Attack>, now: number, pose: Pose, speed: number, kind: ReindeerType) {
+  const duration = a.endsAt - now
+  if (duration <= 0) return Infinity
+  const { position, forward } = pose
+  const end = { x: position.x + forward.x * speed * duration, y: position.y,
+    z: position.z + forward.z * speed * duration }
+  const fraction = enemyContact(a, now, a.endsAt, pose, { position: end, forward }, kind)
+  return now + duration * fraction
+}
+
+export function flightThreats(s: RunState) {
+  if (s.phase !== 'active' || s.vehicle.flight?.mode !== 'delivery') return []
+  return s.attacks.active.flatMap(attack => {
+    if (attack.theftAttempted || s.parcels[attack.targetParcelId]?.phase !== 'carried') return []
+    const contact = predictedContact(attack, s.now, s.vehicle, s.rental.forwardSpeed, s.rental.reindeerType)
+    return Number.isFinite(contact) ? [{ attack, contact }] : []
+  })
 }

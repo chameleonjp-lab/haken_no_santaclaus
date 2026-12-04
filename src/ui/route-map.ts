@@ -29,12 +29,16 @@ export function routeMap(s: RunState, points: readonly RoutePoint[], edit: boole
     const label = mini ? '' : `<text x="${h.x}" y="${h.z-12}">${h.id}</text>`
     return `<g class="map-stop ${visit ? 'traced' : ''}" data-map-house="${h.id}"><circle cx="${h.x}" cy="${h.z}" r="8"/><text class="visit" x="${h.x}" y="${h.z+4}">${visit || '•'}</text>${label}</g>`
   }).join('')
+  const pilotId = mini ? 'pilot-mini' : 'pilot-full'
   const view = edit && !townView ? stopBounds(s) : '-240 -240 480 480'
   return `<svg class="route-map ${mini ? 'mini' : ''}" viewBox="${view}" ${edit ? 'data-trace-board' : ''} aria-hidden="true">
-    <defs><marker id="arrow-${mini ? 'mini' : 'full'}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path fill="#a13c26" d="M0 0L10 5L0 10z"/></marker></defs>
+    <defs><marker id="arrow-${mini ? 'mini' : 'full'}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path fill="#a13c26" d="M0 0L10 5L0 10z"/></marker>
+      <marker id="${pilotId}" markerUnits="strokeWidth" markerWidth="28" markerHeight="28" viewBox="-14 -14 28 28" refX="0" refY="0">
+        <path d="M0 -12L9 9 0 5 -9 9Z" fill="#a23423" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+      </marker></defs>
     ${blockArt}${houses}${towers}<polyline class="planned-line" points="${path(points)}"/>
     ${marks}<path class="map-depot" d="M-7 18l7-6 7 6v7h-14z"/>
-    ${s.vehicle.flight?.mode === 'delivery' ? `<line class="guide-line" marker-end="url(#arrow-${mini ? 'mini' : 'full'})"/>` : ''}<path class="map-pilot" d="M0 -7 L5 6 0 3 -5 6Z" transform="translate(${from.x} ${from.z})"/></svg>`
+    ${s.vehicle.flight?.mode === 'delivery' ? `<line class="guide-line" marker-end="url(#arrow-${mini ? 'mini' : 'full'})"/>` : ''}<path class="map-pilot" d="M0 1V0" stroke="transparent" stroke-width="1" vector-effect="non-scaling-stroke" marker-end="url(#${pilotId})" transform="translate(${from.x} ${from.z})"/></svg>`
 }
 
 export function markVisits(board: SVGSVGElement, points: readonly RoutePoint[]) {
