@@ -1296,3 +1296,31 @@ body.flight-danger::after { border-width: 8px; box-shadow: inset 0 0 46px 14px #
   .dialog[data-panel="dispatch"] header h2 { font-size: 16px; }
   .dialog[data-panel="dispatch"] header .refresh-orders { padding-inline: 8px; }
 }
+
+/* Elements centered with left: 50% only get half the screen width before they wrap.
+   Let them grow to their own text width and wrap only when they would leave the screen. */
+#pop, #toast, #danger-cue[data-dir="front"], #danger-cue[data-dir="above"] {
+  width: max-content;
+  max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+}
+#pop { text-align: center; }
+#pop small { text-wrap: balance; }
+#danger-cue[data-dir="frontLeft"], #danger-cue[data-dir="frontRight"] { max-width: calc(100vw - 28px); }
+/* Short screen buttons such as "注文一覧" keep their label on one line; the steering hint beside them wraps instead. */
+.terminal { white-space: nowrap; flex-shrink: 0; }
+/* Short landscape: give the home and rental panel more of the width so labels and buttons do not break mid-word. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .home { --side: 53%; grid-template-columns: minmax(0, 1fr) var(--side); }
+  .home .mast { right: calc(var(--side) + 8px); }
+  /* Three rental cards sit side by side, so the rental choice takes most of the width. */
+  .home.choosing { --side: 64%; }
+  .home .hero-copy h1 { font-size: min(24px, 3.9vw); }
+  .home .hero-copy p { font-size: min(15px, 2.45vw); }
+}
+.meter small { white-space: nowrap; }
+
+/* Japanese and Chinese break only between phrases (see ui/phrases.ts); a phrase wider than its box still breaks. */
+html:lang(ja) body, html:lang(zh) body { word-break: keep-all; overflow-wrap: break-word; line-break: strict; }
+html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
+/* The arrow and the house number of the next stop stay on one line in every language. */
+.flight-nav [data-guide] .destination, [data-guide] .destination { white-space: nowrap; flex-wrap: nowrap; }

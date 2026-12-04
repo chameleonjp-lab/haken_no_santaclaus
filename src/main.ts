@@ -5,6 +5,7 @@ import { boardingSeconds } from './domain/rules'
 import { hasFlightDanger } from './domain/ambush'
 import type { RoutePoint, SlotIndex } from './domain/types'
 import { addTracePoint, boardPoint, markTowerCrossings, markVisits, startTrace } from './ui/route-map'
+import { keepPhrasesTogether } from './ui/phrases'
 import {
   createReadyState,
   startRun,
@@ -189,6 +190,7 @@ const workshopSound = (name: WorkshopSound) => bells.ring(name)
 bells.setVisible(!document.hidden)
 bells.setEnabled(prefs.sound)
 document.documentElement.lang = lang
+keepPhrasesTogether(document.body, () => lang)
 shell.tabIndex = -1
 function say(text: string, event = '') {
   toast.dataset.event = event
@@ -544,9 +546,13 @@ function paint(force = false) {
         scoreStartedAt = performance.now()
         surface.innerHTML = result(t, lang, s.result, rankRows(t, topRows, topStatus))
       } else {
-        const board = surface.querySelector('.result-ranks')!
+        const board = surface.querySelector<HTMLElement>('.result-ranks')!
         const rows = rankRows(t, topRows, topStatus)
-        if (board.innerHTML !== rows) board.innerHTML = rows
+        // Compare with the markup we wrote: the shown markup gains <wbr> between Japanese phrases.
+        if (board.dataset.rows !== rows) {
+          board.innerHTML = rows
+          board.dataset.rows = rows
+        }
       }
     } else {
       const activeControl = !panel && surface.contains(document.activeElement)
