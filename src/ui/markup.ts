@@ -97,7 +97,7 @@ function clock(left: number) {
 export function homeArt(t: Tr) {
   const title =
     t('title') === '派遣のサンタクロース'
-      ? '派遣の<br><strong>サンタクロース</strong>'
+      ? '<span class="title-prefix">派遣の</span><strong>サンタクロース</strong>'
       : esc(t('title'))
   return (
     '<div class="hero-copy"><h1>' +
@@ -107,6 +107,29 @@ export function homeArt(t: Tr) {
     '</p></div>'
   )
 }
+export const orderGuide = (t: Tr) => t('guideOrder').replace('{route}', t('chooseRoute'))
+
+export function flightGuide(t: Tr, keys?: Prefs['keys']) {
+  if (!keys) return t('guideFly')
+  const labels: Record<string, string> = {
+    ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
+  }
+  const label = (direction: string) => labels[keys[direction]] ?? keys[direction].replace(/^(Key|Digit)([A-Z0-9])$/, '$2')
+  return t('guideFlyKeys').replace('{turn}', label('left') + ' / ' + label('right'))
+    .replace('{height}', label('up') + ' / ' + label('down'))
+}
+
+export function howToPlay(t: Tr, controls: string) {
+  const steps = [
+    [t('orders'), orderGuide(t)],
+    [t('route'), t('guideRoute')],
+    [t('deliveryStage'), controls + ' ' + t('helpDelivery')],
+    [t('return'), t('helpReturn')],
+  ]
+  return '<p class="help-goal">' + esc(t('helpGoal')) + '</p><ol class="help-steps">' +
+    steps.map(([heading, detail]) => '<li><h3>' + esc(heading) + '</h3><p>' + esc(detail) + '</p></li>').join('') + '</ol>'
+}
+
 export function home(t: Tr, lang: Lang, name: string, choosing: boolean) {
   const rent = (['small', 'medium', 'large'] as const)
     .map((k) => {
@@ -305,7 +328,7 @@ export function shiftHud(t: Tr, s: RunState) {
   )
 }
 
-export function work(t: Tr, s: RunState, showFlightHelp: boolean, showHud: boolean) {
+export function work(t: Tr, s: RunState, flightHelp: string, showHud: boolean) {
   const v = s.vehicle, f = v.flight, w = waitingOrders(s)
   const cargo = Object.values(s.orders).filter(o => o.phase === 'carrying')
   let action = ''
@@ -367,7 +390,7 @@ export function work(t: Tr, s: RunState, showFlightHelp: boolean, showHud: boole
       ? '<div class="stick" id="stick" role="group" aria-label="' +
         esc(t('evade')) +
         '"><span>↑</span><i></i><strong>←　 →</strong><span>↓</span></div>' +
-        (showFlightHelp ? '<small class="drive-help first-guide">' + esc(t('guideFly')) + '</small>' : '')
+        (flightHelp ? '<small class="drive-help first-guide">' + esc(flightHelp) + '</small>' : '')
       : '') +
     '<div class="work-actions">' +
     action +
@@ -451,7 +474,19 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
       (s.vehicle.phase === 'warehouse' ? '' : ' · ' + icons[o.gift] + ' ' + esc(t(o.gift))) + '</p>').join('') + '</div>'
   )
 }
-export function settings(t: Tr, p: Prefs) {
+export function settings(t: Tr, p: Prefs, showKeys: boolean) {
+  const checkbox = (v: string, label: string, on: boolean) =>
+    '<label class="setting"><span>' +
+    esc(label) +
+    '</span><input type="checkbox" data-setting="' +
+    v +
+    '" ' +
+    (on ? 'checked' : '') +
+    '></label>'
+  const general = checkbox('sound', t('sound'), p.sound) +
+    checkbox('low', t('quality') + ' · ' + t('low'), p.quality === 'low') +
+    checkbox('steady', t('steady'), p.steady)
+  if (!showKeys) return general
   const options: Record<string, string> = {
     left: t('evade') + ' ←',
     right: t('evade') + ' →',
@@ -466,18 +501,8 @@ export function settings(t: Tr, p: Prefs) {
     accept4: t('accept') + ' 4',
     accept5: t('accept') + ' 5',
   }
-  const checkbox = (v: string, label: string, on: boolean) =>
-    '<label class="setting"><span>' +
-    esc(label) +
-    '</span><input type="checkbox" data-setting="' +
-    v +
-    '" ' +
-    (on ? 'checked' : '') +
-    '></label>'
   return (
-    checkbox('sound', t('sound'), p.sound) +
-    checkbox('low', t('quality') + ' · ' + t('low'), p.quality === 'low') +
-    checkbox('steady', t('steady'), p.steady) +
+    general +
     '<section class="key-settings"><h3>' +
     esc(t('keys')) +
     '</h3>' +

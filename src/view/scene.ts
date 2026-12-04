@@ -276,29 +276,6 @@ function giftMesh(size: number, color: string) {
   parcel(p, 0, 0, 0, size, color)
   return p.mesh()
 }
-function portraitDecorations() {
-  const p = new Pieces()
-  // Lit firs and a garland frame the depot entrance and the two portrait scenes.
-  for (const side of [-1, 1]) {
-    const x = side * 3.15, z = 22.2
-    pine(p, x, 0, z, 3.65)
-    for (let i = 0; i < 23; i++) {
-      const y = .6 + .118 * i, a = i * 1.04, radius = (3.6 - y) * .28
-      p.put('ball', i % 3 ? '#ffe3a1' : '#bd263e', x + radius * Math.cos(a), y, z + radius * Math.sin(a), .082, .092, .082)
-    }
-    parcel(p, x - .35, .22, z + .75, .45, '#9f2336')
-    parcel(p, x + .15, .15, z + .95, .3, '#347452')
-  }
-  for (let i = 0; i <= 34; i++) {
-    const x = (i - 17) * .16, y = 3.32 - .45 * Math.cos(x * .55)
-    p.put('ball', '#215e44', x, y, 21.8, .17, .13, .11)
-    if (i % 2 === 0) p.put('ball', i % 4 ? '#ffc878' : '#aa253a', x, y - .11, 21.91, .055, .07, .055)
-  }
-  const display = p.mesh()
-  display.visible = false
-  return display
-}
-
 function portraitShadows() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 64
@@ -357,6 +334,10 @@ export type WorkshopSound = 'wrap' | 'stamp' | 'stow'
 export class NightScene {
   renderer: T.WebGLRenderer
   private scene = new T.Scene()
+  private world = new T.Group()
+  private sky = skyMap()
+  private menuColor = new T.Color(0xfff9ef)
+  private nightFog = new T.FogExp2(0x202c4d, 0.0032)
   private camera = new T.PerspectiveCamera(55, 1, 0.12, 820)
   readonly cast = new DeliveryModels()
   private player = this.cast.player
@@ -479,23 +460,24 @@ export class NightScene {
       preserveDrawingBuffer: false,
     })
     this.renderer.outputColorSpace = T.SRGBColorSpace
-    this.scene.background = skyMap()
-    this.scene.fog = new T.FogExp2(0x202c4d, 0.0032)
+    this.world.name = 'DeliveryTown'
+    this.world.add(town())
+    this.scene.background = this.sky
+    this.scene.fog = this.nightFog
     this.scene.add(new T.HemisphereLight(0xaabfeb, 0x292946, 0.7))
     const moon = new T.DirectionalLight(0xc5d5ff, 0.86)
     moon.position.set(-75, 90, 40)
     this.scene.add(
       moon,
-      town(),
+      this.world,
       this.cast.rig,
       this.shadows,
-      this.holidayDisplay,
       this.player,
       this.cast.foreman,
-      this.marker,
-    )
-    this.scene.add(
       this.keyLight,
+    )
+    this.world.add(
+      this.marker,
       this.plate.sprite,
       this.pickupGift,
     )
@@ -503,27 +485,27 @@ export class NightScene {
     this.pickupGift.name = 'HandoffParcel'
     this.addressSlip.name = 'AddressSlip'
     this.heldGift.add(...this.flaps)
-    this.scene.add(this.heldGift, this.addressSlip)
+    this.world.add(this.heldGift, this.addressSlip)
     for (const b of this.beltGifts) {
       b.mesh.visible = false
-      this.scene.add(b.mesh)
+      this.world.add(b.mesh)
     }
     this.playerMarker.rotation.x = -Math.PI / 2
-    this.scene.add(this.playerMarker)
+    this.world.add(this.playerMarker)
     for (const d of this.deliveries) {
-      this.scene.add(d.gift, d.flash, d.windows)
+      this.world.add(d.gift, d.flash, d.windows)
       d.flash.rotation.x = -Math.PI / 2
     }
     this.marker.rotation.x = Math.PI / 2
     const worker = crowdSanta()
     this.crowd = new T.InstancedMesh(worker.geometry, worker.material, 36)
     this.crowd.frustumCulled = false
-    this.scene.add(this.crowd)
+    this.world.add(this.crowd)
     const limbs = (arm: boolean) => {
       const part = crowdLimb(arm)
       const batch = new T.InstancedMesh(part.geometry, part.material, 72)
       batch.frustumCulled = false
-      this.scene.add(batch)
+      this.world.add(batch)
       return batch
     }
     this.arms = limbs(true)
@@ -535,12 +517,12 @@ export class NightScene {
       24,
     )
     this.crowdSled.frustumCulled = false
-    this.scene.add(this.crowdSled)
+    this.world.add(this.crowdSled)
     const box = giftMesh(0.51, '#af4547')
     this.workBoxes = new T.InstancedMesh(box.geometry, box.material, 12)
     this.distantGifts = new T.InstancedMesh(box.geometry, box.material, 24)
     this.workBoxes.frustumCulled = this.distantGifts.frustumCulled = false
-    this.scene.add(this.workBoxes, this.distantGifts)
+    this.world.add(this.workBoxes, this.distantGifts)
     const stars = new Float32Array(420 * 3)
     for (let i = 0; i < 420; i++) {
       stars[i * 3] = ((i * 73.31) % 47) - 23.5
@@ -558,7 +540,7 @@ export class NightScene {
         opacity: 0.78,
       }),
     )
-    this.scene.add(this.glitter, this.trail.mesh)
+    this.world.add(this.glitter, this.trail.mesh)
     this.observer = new ResizeObserver(() => this.resize())
     this.observer.observe(canvas)
     this.resize()
@@ -586,7 +568,7 @@ export class NightScene {
             gift.name = 'StolenParcel'
             motion.socket.add(gift)
             root.visible = false
-            s.scene.add(root)
+            s.world.add(root)
             s.foes.push({ root, motion, gift })
           }
         }),
@@ -749,27 +731,19 @@ export class NightScene {
     this.crowd.instanceMatrix.needsUpdate = true
     this.crowdSled.instanceMatrix.needsUpdate = true
   }
-  private holidayDisplay = portraitDecorations()
   private shadows = portraitShadows()
-  private portraitActive = false
-  private setPortrait(active: boolean) {
-    if (active === this.portraitActive) return
-    this.portraitActive = active
-    this.shadows.visible = active
-    this.holidayDisplay.visible = active
-    for (const item of [this.crowd, this.arms, this.legs, this.workBoxes, this.distantGifts, this.crowdSled])
-      item.visible = !active
-    if (active) {
-      for (const item of [this.heldGift, this.pickupGift, this.addressSlip, ...this.foes.map(foe => foe.root), this.playerMarker,
-        this.marker, this.plate.sprite, ...this.beltGifts.map(b => b.mesh),
-        ...this.deliveries.flatMap(d => [d.gift, d.windows, d.flash])]) item.visible = false
-    }
-    this.readyFrame = true
+
+  private showWorld(visible: boolean) {
+    if (this.world.visible !== visible) this.readyFrame = true
+    this.world.visible = visible
+    this.scene.background = visible ? this.sky : this.menuColor
+    this.scene.fog = visible ? this.nightFog : null
   }
 
   portrait(finished: boolean, time: number, kind: ReindeerType, quotaMet = false) {
     if (this.trail.mesh.visible) this.trail.reset()
-    this.setPortrait(true)
+    this.showWorld(false)
+    this.shadows.visible = true
     this.lastHome = false
     this.resize()
     this.player.position.set(finished ? .42 : .55, 0, 25)
@@ -792,7 +766,6 @@ export class NightScene {
     }
     this.keyLight.intensity = 39
     this.keyLight.position.set(-1, 3, 27.5)
-    this.glitter.position.set(0, -(time * .24) % 3, 25)
     const aspect = this.camera.aspect
     const distance = Math.max(finished ? 3.95 : 2.55, (finished ? 3.3 : 1.75) / aspect)
     this.camera.position.set(0, 1.45 + distance * .13, 25 + distance)
@@ -809,7 +782,8 @@ export class NightScene {
     cues = new MotionCues(),
     sound?: (name: WorkshopSound) => void,
   ) {
-    this.setPortrait(false)
+    this.showWorld(!home)
+    this.shadows.visible = false
     this.keyLight.intensity = 68
     this.cast.rig.visible = true
     this.cast.showRental(kind)
@@ -926,7 +900,8 @@ export class NightScene {
     this.playerMarker.visible = !home && v.phase === 'warehouse'
     this.playerMarker.position.copy(this.player.position)
     this.playerMarker.position.y += 0.025
-    this.animateCrowd(t, v.flight?.mode === 'sightseeing')
+    if (home) this.cast.foreman.visible = false
+    else this.animateCrowd(t, v.flight?.mode === 'sightseeing')
     const receipt = s.receipts.at(-1)
     const deliveryAge = t - (receipt?.deliveredAt ?? -Infinity)
     let deliverySide = 1
@@ -1257,8 +1232,7 @@ export class NightScene {
     for (const foe of this.foes) foe.motion.dispose()
     this.cast.dispose()
     releaseObjects(this.scene)
-    if (this.scene.background instanceof T.Texture)
-      this.scene.background.dispose()
+    this.sky.dispose()
     this.renderer.dispose()
   }
 }

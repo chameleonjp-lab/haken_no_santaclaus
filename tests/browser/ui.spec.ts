@@ -1,3 +1,4 @@
+import { expectXPost, openPost } from './x-share'
 import type { Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import messages from '../../src/i18n/messages.json' with { type: 'json' }
@@ -6,29 +7,37 @@ import { traceStops, act, expect, tap, test } from './fixture'
 const rankingUrl = (lang: string) => 'https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?game=haken_no_santaclaus&lang=' + lang
 const starts = (p: Page) => p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('haken-no-santaclaus:v1:outbox/start/')))
 
-async function openPost(page: Page) {
-  // Stand in for a browser which suppresses script-opened windows. The tap itself must navigate.
-  await page.evaluate(() => { window.open = () => null })
-  await page.context().route('https://x.com/intent/tweet?**',
-    route => route.fulfill({ contentType: 'text/html', body: 'compose' }), { times: 1 })
-  const opened = page.context().waitForEvent('page')
-  await page.getByTestId('share').tap()
-  const popup = await opened
-  await popup.waitForURL('https://x.com/intent/tweet?**')
-  expect(await popup.evaluate(() => window.opener === null)).toBe(true)
-  const url = new URL(popup.url())
-  await popup.close()
-  return url
-}
+test.describe('パソコンのX共有', () => {
+  test.use({ hasTouch: false, viewport: { width: 1280, height: 800 } })
+
+  test('ホームとスコア結果のXボタンが、画面に合う投稿文を別タブで開く', async ({ appPage: page }) => {
+    const m = messages.en
+    await page.goto('./?lang=en')
+    await page.locator('#name').fill('PrivateName')
+    const intro = m.title + '\n' + m.subtitle
+    await expectXPost(page, m.share, intro, 'click')
+    await act(page, 'chooseRental').click()
+    await page.locator('[data-act=rental][data-value=large]').click()
+    await expect(act(page, 'start')).toBeEnabled()
+    await act(page, 'start').click()
+    await act(page, 'close').click()
+    await act(page, 'pause').click()
+    await act(page, 'retire').click()
+    await act(page, 'retireNow').click()
+    await expect(page.locator('.result')).toBeVisible()
+    await expectXPost(page, m.share, m.title + '\n' + m.score + ' 0 · ' + m.delivered + ' 0 · ' + m.large, 'click')
+    await act(page, 'home').click()
+    await expect(page.locator('.hero-copy h1')).toHaveText(m.title)
+    await expectXPost(page, m.share, intro, 'click')
+  })
+})
 
 test('home actions and one anonymous play per confirmed rental', async ({ appPage: p }) => {
   await p.goto('./')
   for (const viewport of [{ width: 700, height: 402 }, { width: 402, height: 700 }]) {
     await p.setViewportSize(viewport)
     await expect(p.getByRole('button', { name: 'Xにシェア' })).toBeInViewport({ ratio: 1 })
-    const post = await openPost(p)
-    expect(post.searchParams.get('text')).toContain(messages.ja.subtitle)
-    expect(post.searchParams.get('url')).toBe('https://chameleonjp-lab.github.io/haken_no_santaclaus/')
+    await expectXPost(p, messages.ja.share, messages.ja.title + '\n' + messages.ja.subtitle)
   }
   await expect(p.locator('[data-lab-ranking]')).toHaveAttribute('href', rankingUrl('ja'))
   await expect(p.locator('[data-lab-ranking]')).toHaveAttribute('target', '_blank')

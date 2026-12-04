@@ -28,6 +28,9 @@ import {
   esc,
   home,
   homeArt,
+  howToPlay,
+  flightGuide,
+  orderGuide,
   labRankingUrl,
   manifest,
   dispatch,
@@ -71,6 +74,12 @@ for (const action of ['accept4', 'accept5'] as const) {
   prefs.keys[action] = Object.values(prefs.keys).includes(alternate) ? '' : alternate
 }
 prefs.keys = { ...baseKeys, ...prefs.keys }
+const desktopInput = matchMedia('(hover: hover) and (pointer: fine)')
+// A mouse may become the primary pointer on a phone. Keep its instructions touch-first.
+const mobileDevice = /Mobi|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const showKeyboardControls = () => !mobileDevice && desktopInput.matches
+const flightControls = () => flightGuide(t, showKeyboardControls() ? prefs.keys : undefined)
 const requestedLanguage = new URLSearchParams(location.search).get('lang')
 let lang = detect(requestedLanguage && Object.hasOwn(names, requestedLanguage) ? requestedLanguage : prefs.lang, navigator.languages),
   t = translator(lang),
@@ -406,14 +415,14 @@ function modalBody() {
     case 'krampus':
       return '<p class="krampus-copy">' + esc(t('krampusIntro')) + '</p>' + button('resume', 'resume', t, 'primary')
     case 'help':
-      return '<p class="how">' + esc(t('how')) + '</p><p>' + esc(t('dodgeTip')) + '</p>'
+      return howToPlay(t, flightControls())
     case 'settings':
       return (
-        settings(t, prefs) +
+        settings(t, prefs, showKeyboardControls()) +
         (binding ? '<p role="status">⌨　' + esc(binding) + ' …</p>' : '')
       )
     case 'dispatch':
-      return (visibleGuide === 'guideOrder' ? '<p class="first-guide">' + esc(t('guideOrder')) + '</p>' : '') + dispatch(t, s)
+      return (visibleGuide === 'guideOrder' ? '<p class="first-guide">' + esc(orderGuide(t)) + '</p>' : '') + dispatch(t, s)
     case 'route':
       return manifest(t, s, draft, townView, visibleGuide === 'guideRoute')
     case 'pause':
@@ -527,7 +536,7 @@ function paint(force = false) {
       const activeControl = !panel && surface.contains(document.activeElement)
         ? controlSelector(document.activeElement) : ''
       art.replaceChildren()
-      surface.innerHTML = work(t, s, guide === 'guideFly', !panel)
+      surface.innerHTML = work(t, s, guide === 'guideFly' ? flightControls() : '', !panel)
       if (activeControl) surface.querySelector<HTMLElement>(activeControl + ':enabled')?.focus({ preventScroll: true })
       stickVisual()
     }
@@ -1210,6 +1219,10 @@ window.addEventListener('pagehide', () => {
   pause()
 })
 window.addEventListener('pageshow', () => bells.setVisible(!document.hidden))
+desktopInput.addEventListener('change', () => {
+  if (!showKeyboardControls()) binding = ''
+  paint(true)
+})
 const orientation = matchMedia('(orientation: landscape)')
 orientation.addEventListener('change', () => pause())
 let sceneVersion = 0
