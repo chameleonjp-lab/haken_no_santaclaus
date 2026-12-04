@@ -139,11 +139,13 @@ export class ReindeerMotion {
   private mixer: T.AnimationMixer
   private gait: T.AnimationAction
   private shoulders: T.Vector3[] = []
+  private readonly modelYaw: number
   constructor(
     readonly root: T.Group,
     readonly kind: ReindeerType,
     clip: T.AnimationClip,
   ) {
+    this.modelYaw = root.rotation.y
     this.pose = new PoseRig(root)
     this.chest = this.pose.bone('Chest')
     const rigConfig = rigs[this.kind]
@@ -162,7 +164,7 @@ export class ReindeerMotion {
   shoulder(i: number, target: T.Vector3) {
     return this.chest.localToWorld(target.copy(this.shoulders[i]))
   }
-  update(f: DeerFrame) {
+  update(f: DeerFrame, heading = 0) {
     const c = rigs[this.kind],
       p = f.progress,
       sideFacing = this.kind !== 'small'
@@ -188,8 +190,13 @@ export class ReindeerMotion {
       breath = Math.sin((tau * f.time) / c.wait),
       swing = Math.sin(tau * f.time)
     const hop = f.celebrate ? Math.max(0, Math.sin(f.time * 4)) ** 2 : 0
+    // Pitch and bank in flight axes before applying the artist's model orientation.
+    const steering = f.phase === 'flying' && !f.home
+    const climb = steering ? f.vertical : 0, bank = steering ? f.lateral : 0
+    this.root.rotation.set(-climb * 16 * rad, heading, bank * 8 * rad, 'YXZ')
+    this.root.rotateY(this.modelYaw)
     this.root.position.y =
-      c.ground * this.root.scale.y + .38 * hop -
+      c.ground * this.root.scale.y + .2 * climb + .38 * hop -
       impulse * (this.kind === 'large' ? 0.03 : 0.02)
     const turn = (name: string, pitch: number, yaw = 0, roll = 0) => {
       if (sideFacing) this.pose.turn(name, -roll, yaw, pitch)
@@ -215,13 +222,13 @@ export class ReindeerMotion {
     // The standing bind pose aligns the four soles. Keep the chest still on the ground.
     turn(
       'Chest',
-      weight * (0.65 * breath + f.vertical * 2),
+      weight * 0.65 * breath - climb * 3,
       0,
       weight * f.lateral * c.bank,
     )
     turn(
       c.neck,
-      rest * (2 * breath + 4 * f.alert) - 5 * settle - 6 * f.accident,
+      rest * (2 * breath + 4 * f.alert) - 5 * settle - 6 * f.accident - 5 * climb,
     )
     turn(
       'Head',

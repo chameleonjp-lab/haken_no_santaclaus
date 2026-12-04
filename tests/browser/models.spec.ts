@@ -1,9 +1,10 @@
 import type { Object3D, Scene } from 'three'
-import { traceStops, act, expect, tap, test } from './fixture'
+import { traceStops, openGame, act, expect, tap, test } from './fixture'
 
 declare global {
   interface Window {
     __THREE_DEVTOOLS__: EventTarget
+    flightPitchSample: () => { deer: number; rider: number[] }
     renderedSantaParts: () => string[]
     motionPoint: (name: string, actor?: string) => number[] | null
     visibleJoint: (name: string, actor?: string) => number[] | undefined
@@ -168,6 +169,53 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   await tap(game, 'close')
   await game.clock.fastForward(200)
   await expect(game.getByRole('dialog')).toHaveCount(0)
+})
+
+test('最低高度でもトナカイは下降を示し、乗り手は水平飛行の姿勢へ戻る', async ({ appPage: game }) => {
+  await game.addInitScript(() => {
+    window.__THREE_DEVTOOLS__ = new EventTarget()
+    window.__THREE_DEVTOOLS__.addEventListener('observe', event => {
+      const scene = (event as CustomEvent<Scene>).detail
+      if (!scene.isScene) return
+      window.flightPitchSample = () => {
+        const rig = scene.getObjectByName('Rein_L')!.parent!.parent!
+        const deer = rig.children.find(child => child.visible && child.getObjectByName('ReindeerBellMesh'))!
+        // The medium rental faces -X in its original model.
+        const forward = deer.position.clone().set(-1, 0, 0).applyQuaternion(deer.quaternion)
+        const rider = scene.getObjectByName('DeliveryCourier')!.getObjectByName('Chest')!
+        return { deer: forward.y, rider: rider.quaternion.toArray() }
+      }
+    })
+  })
+  await openGame(game)
+  await tap(game, 'start')
+  await act(game, 'accept').nth(2).tap()
+  await tap(game, 'loadOrders')
+  await traceStops(game)
+  await tap(game, 'confirm')
+  await game.clock.fastForward(3800)
+  await game.clock.fastForward(200)
+  await game.clock.fastForward(100)
+  await expect(game.locator('.flight-nav')).toBeVisible()
+  const sample = () => game.evaluate(() => window.flightPitchSample())
+  const neutral = await sample()
+  const riderDifference = (rotation: number[]) => Math.hypot(...rotation.map((v, i) => v - neutral.rider[i]))
+
+  await game.mouse.move(200, 310)
+  await game.mouse.down()
+  await game.mouse.move(200, 365)
+  for (let i = 0; i < 4; i++) await game.clock.fastForward(100)
+  const descending = await sample()
+  expect(descending.deer).toBeLessThan(-0.2)
+  expect(riderDifference(descending.rider)).toBeGreaterThan(0.02)
+  for (let i = 0; i < 14; i++) await game.clock.fastForward(100)
+  await expect(game.locator('.flight-nav [data-altitude]')).toHaveText('9.5 m')
+  const atLimit = await sample()
+  expect(atLimit.deer).toBeLessThan(-0.2)
+  expect(riderDifference(atLimit.rider)).toBeLessThan(0.006)
+  await game.mouse.up()
+  for (let i = 0; i < 6; i++) await game.clock.fastForward(100)
+  expect(Math.abs((await sample()).deer - neutral.deer)).toBeLessThan(0.012)
 })
 
 test('トナカイを続けて選んだときは最新の選択を使い、読込失敗後は再試行できる', async ({

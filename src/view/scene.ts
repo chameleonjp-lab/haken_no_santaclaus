@@ -1,4 +1,5 @@
 import { deliveryView } from './flight-framing'
+import { CLIMB_RATE } from '../domain/manual-flight'
 import { enemyFacing, enemyHand } from '../domain/ambush'
 import { BLOCKS } from '../content/town'
 import { ATTACK_SPEED, summonSeconds } from '../domain/rules'
@@ -427,9 +428,10 @@ export class NightScene {
   private flightDistance = 0
   private workTime = -Infinity
   private lateral = 0
-  private vertical = 0
+  private deerClimb = 0
+  private riderClimb = 0
+  private previousOffsetY = 0
   private sledYaw = 0
-  private lastVertical = 0
   private reading = 0
   private selected = 0
   private lookDir = V()
@@ -823,7 +825,8 @@ export class NightScene {
       this.activePickup = ''
       this.workTime = -Infinity
       this.reading = this.selected = 0
-      this.lateral = this.vertical = this.lastVertical = 0
+      this.lateral = this.deerClimb = this.riderClimb = 0
+      this.previousOffsetY = 0
       for (const b of this.beltGifts) b.at = -Infinity
       for (const d of this.deliveries) d.at = -100
     }
@@ -869,28 +872,22 @@ export class NightScene {
     }
     this.cargo.sync(s)
     const elapsed = t - this.workTime,
-      flight = v.flight
-    const offsetY = flight?.offset.vertical ?? 0
+      flight = v.flight,
+      offsetY = flight?.offset.vertical ?? 0
     if (elapsed > 0) {
-      const moving = fly && elapsed < 0.5,
-        follow =
-          1 -
-          Math.exp(-elapsed / { small: 0.1, medium: 0.14, large: 0.18 }[kind])
-      const rate = (x: number) => Math.max(-1, Math.min(1, x))
-      this.lateral +=
-        ((moving ? (flight?.input.lateral ?? 0) : 0) -
-          this.lateral) *
-        follow
-      this.vertical +=
-        ((moving ? rate((offsetY - this.lastVertical) / (2.5 * elapsed)) : 0) -
-          this.vertical) *
-        follow
+      const moving = fly && elapsed < 0.5
+      const steering = moving && flight?.mode === 'delivery'
+      const follow = 1 - Math.exp(-elapsed / { small: 0.1, medium: 0.14, large: 0.18 }[kind])
+      const climbRate = moving ? T.MathUtils.clamp((offsetY - this.previousOffsetY) / (CLIMB_RATE * elapsed), -1, 1) : 0
+      this.lateral += ((steering ? flight.input.lateral : 0) - this.lateral) * follow
+      this.deerClimb += ((steering ? flight.input.vertical : 0) - this.deerClimb) * follow
+      this.riderClimb += (climbRate - this.riderClimb) * follow
       this.reading +=
         (Number(cues.reading) - this.reading) * Math.min(1, elapsed / 0.18)
       this.selected +=
         (Number(cues.selected) - this.selected) * Math.min(1, elapsed / 0.12)
     }
-    this.lastVertical = offsetY
+    this.previousOffsetY = offsetY
     const headingYaw = rig.rotation.y
     this.sledYaw = fly ? this.sledYawAt(t, headingYaw) : headingYaw
     this.workTime = t
@@ -967,7 +964,7 @@ export class NightScene {
         previousPickupAge:
           pickupAge === Infinity ? Infinity : t - this.cargo.previousPickup,
         lateral: this.lateral,
-        vertical: this.vertical,
+        vertical: this.riderClimb,
         accident,
         look,
         snatch,
@@ -981,7 +978,7 @@ export class NightScene {
         home,
         strideTime,
         lateral: this.lateral,
-        vertical: this.vertical,
+        vertical: this.deerClimb,
         accident,
         alert: s.attacks.active.length ? 1 : 0,
       },
