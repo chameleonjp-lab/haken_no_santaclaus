@@ -226,3 +226,56 @@ test('追加受注した配達先は、描き終えたルートの続きに足�
   await expect(act(game, 'confirm')).toBeEnabled()
   expect((await line.getAttribute('points'))!.startsWith(original + ' ')).toBe(true)
 })
+
+test('5件のエリア色を受注後も保ち、経路選択では建物番号だけで順番を決められる', async ({ game }) => {
+  await tap(game, 'start')
+  const badges = game.locator('.dispatch-card .area-badge')
+  await expect(badges).toHaveCount(5)
+  await expect(act(game, 'accept').nth(4)).toBeInViewport({ ratio: 1 })
+  const colors = new Map<string, string>()
+  for (let refresh = 0; colors.size < 8 && refresh < 20; refresh++) {
+    for (const [area, color] of await badges.evaluateAll(nodes => nodes.map(el =>
+      [el.textContent![0], getComputedStyle(el).backgroundColor]))) {
+      if (colors.has(area)) expect(color).toBe(colors.get(area))
+      else colors.set(area, color)
+    }
+    if (colors.size < 8) await tap(game, 'refreshOffers')
+  }
+  expect(new Set(colors.values()).size).toBe(8)
+  const selected = []
+  for (const key of [5, 4]) {
+    selected.push(await badges.nth(key - 1).innerText())
+    await game.keyboard.press(String(key))
+  }
+  const accepted = game.locator('.accepted-list .area-badge')
+  await expect(accepted).toHaveText(selected)
+  await tap(game, 'refreshOffers')
+  await expect(accepted).toHaveText(selected)
+  await tap(game, 'loadOrders')
+  const map = game.locator('[data-trace-board]')
+  for (const address of selected) {
+    const district = map.locator(`.city-block[data-area="${address[0]}"]`)
+    expect(await district.evaluate(el => getComputedStyle(el).fill)).toBe(colors.get(address[0]))
+  }
+  await expect(game.locator('.stops li')).toHaveText(selected)
+  for (const address of [...selected].reverse())
+    await game.locator(`[data-act="traceHouse"][data-house="${address}"]`).tap()
+  await expect(act(game, 'confirm')).toBeEnabled()
+})
+
+test.describe('更新前から数字キーを変更していたパソコン', () => {
+  test.use({ hasTouch: false })
+  test('4を使う以前の操作を保ち、4件目の受注をテンキーに割り当てる', async ({ appPage }) => {
+    await appPage.addInitScript(() => localStorage.setItem('haken-no-santaclaus:v1:prefs',
+      JSON.stringify({ keys: { up: 'Digit4' } })))
+    await appPage.goto('./')
+    await act(appPage, 'chooseRental').click()
+    await expect(act(appPage, 'start')).toBeEnabled()
+    await act(appPage, 'start').click()
+    await appPage.keyboard.press('4')
+    await expect(appPage.locator('.accepted-list li')).toHaveCount(0)
+    const fourth = await appPage.locator('.dispatch-card .area-badge').nth(3).innerText()
+    await appPage.keyboard.press('Numpad4')
+    await expect(appPage.locator('.accepted-list .area-badge')).toHaveText(fourth)
+  })
+})

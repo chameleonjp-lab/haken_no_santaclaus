@@ -166,3 +166,10 @@
 ### 照合元
 
 [ゲーム要件 R01〜R37](santa-delivery-requirements.md) ／ [勤務状態と時刻判定](../src/domain/simulation.ts) ／ [画面上の配役と時間配分](../src/view/scene.ts) ／ [モデル読込・姿勢・綱](../src/view/delivery-models.ts) ／ [配信する7モデル](../public/models/) ／ [Three.jsの動作再生](https://threejs.org/docs/pages/AnimationMixer.html) ／ [glTF 2.0の変換・スキン・アニメーション仕様](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
+
+
+### 派遣サンタがソリに乗る前後の動き
+
+迎えのソリが近づく間に右手を上げ、乗り込む前に下ろす。飛行中は旋回する側へ視線を向け、昇降に合わせて胸と左腕を傾ける。高度の限界に達すると体は水平に戻る。左手の端末は持ち続ける。
+
+配達時は荷台側に右肘を引いてから屋根の方向へ腕を伸ばし、荷物が届く0.72秒の間に元の姿勢へ戻る。盗難時は荷台を振り返って右手を伸ばす。事故時は腕を引き、両脚と上体で衝撃を受ける。同時に起きたときは事故の反応を優先する。

@@ -2,7 +2,7 @@ import { BLOCKS, DEPOT, HOUSES, HOUSE_BY_ID, OBSTACLES, TOWN_LIMIT } from '../co
 import type { RoutePoint, RunState } from '../domain/types'
 
 const blockArt = BLOCKS.map(b =>
-  `<rect class="city-block" x="${b.x-46}" y="${b.z-47}" width="92" height="94" rx="6"/><text class="block-id" x="${b.x}" y="${b.z-53}">${b.id}</text>`
+  `<rect class="city-block" data-area="${b.id}" x="${b.x-46}" y="${b.z-47}" width="92" height="94" rx="6"/><text class="block-id" x="${b.x}" y="${b.z-53}">${b.id}</text>`
 ).join('')
 const houses = HOUSES.map(h => `<rect class="city-roof" x="${h.x-3.5}" y="${h.z-3.5}" width="7" height="7" rx="1.5"/>`).join('')
 const towers = OBSTACLES.map(o => `<rect class="city-tower" x="${o.x-6}" y="${o.z-6}" width="12" height="12"/>`).join('')

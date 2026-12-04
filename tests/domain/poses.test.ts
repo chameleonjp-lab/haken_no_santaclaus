@@ -81,7 +81,6 @@ test('受け渡しでは右前腕に掌底が追従し、倉庫サンタの指�
     lateral: 0,
     vertical: 0,
     accident: 0,
-    look: 0,
     returning: false,
     sightseeing: false,
   }
@@ -257,7 +256,6 @@ test('受取開始時に棚や作業台の箱が現在地から飛ばない', ()
       lateral: 0,
       vertical: 0,
       accident: 0,
-      look: 0,
       returning: false,
       sightseeing: false,
     }
@@ -286,7 +284,6 @@ test('降車0.82秒で先に左靴が接地し、その後はもう片方の靴�
       lateral: 0,
       vertical: 0,
       accident: 0,
-      look: 0,
       returning: true,
       sightseeing: false,
     }
@@ -344,4 +341,42 @@ test('結果画面の跳躍は3種類とも地面を離れ、次の通常姿勢�
     motion.update(frame)
     assert.equal(root.position.y, ground)
   }
+})
+
+test('派遣サンタは進路に身を傾け、配達・盗難・事故・そりの迎えに別々の姿勢を取る', () => {
+  const courier = skeleton('delivery-courier')
+  const motion = new HumanMotion(courier, skeleton('santa'))
+  const base = { time: 2, seated: 1, phase: 'flying' as const, progress: 0,
+    read: 0, nod: 0, select: 0, pickupAge: Infinity, previousPickupAge: Infinity,
+    lateral: 0, vertical: 0, accident: 0, returning: false, sightseeing: false }
+  const q = (joint: string) => courier.getObjectByName(joint)!.quaternion.clone()
+  const mount = new T.Vector3(-.34, .8, .2)
+  const pose = (changes: Partial<Parameters<HumanMotion['pose']>[0]>) => motion.pose({ ...base, ...changes }, mount)
+  pose({})
+  const neutral = q('Chest'), neutralArm = q('UpperArm_R')
+  pose({ lateral: -.7, vertical: .7 })
+  const risingLeft = q('Chest')
+  pose({ lateral: .7, vertical: -.7 })
+  assert.ok(risingLeft.angleTo(q('Chest')) > .35)
+  pose({ deliveryAge: .30, deliverySide: 1 })
+  const toss = q('UpperArm_R'), lookingRight = q('Head')
+  pose({ deliveryAge: .30, deliverySide: -1 })
+  assert.ok(q('Head').angleTo(lookingRight) > .25)
+  assert.ok(toss.angleTo(neutralArm) > .45)
+  pose({ snatch: 1 })
+  assert.ok(q('UpperArm_R').angleTo(toss) > .6)
+  pose({ accident: 1 })
+  const braced = q('Chest'), protectedHead = q('Head')
+  assert.ok(braced.angleTo(neutral) > .3)
+  pose({ accident: 1, snatch: 1, deliveryAge: .30 })
+  assert.ok(q('Chest').angleTo(braced) < .001)
+  assert.ok(q('Head').angleTo(protectedHead) < .001)
+  pose({ deliveryAge: .9 })
+  assert.ok(q('UpperArm_R').angleTo(neutralArm) < .001)
+  pose({ phase: 'summoning', seated: 0, progress: 0 })
+  const resting = q('UpperArm_R')
+  pose({ phase: 'summoning', seated: 0, progress: .3 })
+  assert.ok(q('UpperArm_R').angleTo(resting) > .8)
+  pose({ phase: 'summoning', seated: 0, progress: 1 })
+  assert.ok(q('UpperArm_R').angleTo(resting) < .001)
 })

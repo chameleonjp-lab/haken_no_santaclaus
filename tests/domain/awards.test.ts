@@ -1,15 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { awardIndex, pointsToNextAward, awardThresholds, highestAwardAt, shiftMaximum } from '../../src/domain/awards'
+import { awardIndex, pointsToNextAward, awardThresholds, highestAwardAt, referenceShiftScore } from '../../src/domain/awards'
 import { awardName } from '../../src/i18n/awards'
 import { translator, names, type Lang } from '../../src/i18n'
 import { DEPOT, deliveryFee } from '../../src/content/town'
 
-test('100 distinct titles in each locale and inclusive top 2,000-point band', () => {
-  assert.equal(awardName('ja', translator('ja'), shiftMaximum - 2000), '次のサンタクロースは君だよ')
-  assert.equal(awardIndex(shiftMaximum - 2001), 98)
-  assert.equal(awardIndex(shiftMaximum - 2000), 99)
-  assert.equal(awardIndex(shiftMaximum + 100), 99)
+test('100 distinct titles in each locale; the top title begins 2,000 points below the recorded circuit', () => {
+  assert.equal(awardName('ja', translator('ja'), referenceShiftScore - 2000), '次のサンタクロースは君だよ')
+  assert.equal(highestAwardAt, 34_572)
+  assert.equal(awardIndex(34_571), 98)
+  assert.equal(awardIndex(34_572), 99)
+  assert.equal(awardIndex(referenceShiftScore + 100), 99)
   assert.equal(awardIndex(1345), 49)
   assert.equal(pointsToNextAward(1345), 106)
   assert.equal(pointsToNextAward(highestAwardAt), null)

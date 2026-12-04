@@ -2,18 +2,17 @@ import {
   deliveryFee,
   clearance,
   DEPOT,
-  GIFTS,
   HOUSE_BY_ID,
   LOOP,
   TOWN_LIMIT,
   getPath,
   lerp,
   OBSTACLES,
-  ORDER_HOUSES,
   RENTALS,
   samplePath,
 } from '../content/town'
 import { ATTACK_END, boardingSeconds, summonSeconds, STRIKE_DELAY, LUNGE_DURATION, RULES_VERSION, SCENARIO_ID, speedBonus, ACCIDENT_PENALTY, THEFT_PENALTY } from './rules'
+import { emptyOffers, refill } from './offers'
 import { enemyContact, enemyHand } from './ambush'
 import { roofEntry, sweepContacts } from './geometry'
 import { distance, fly, heading, passedWaypoint, safeWaypoints, snappedTrace } from './manual-flight'
@@ -56,8 +55,8 @@ export function createReadyState(): RunState {
     firstDepartureAt: null,
     rental: RENTALS.medium,
     nextOrderIndex: 0,
-    nextHouseIndex: 0,
-    offers: [null, null, null],
+    offerSeed: 0,
+    offers: emptyOffers(),
     orders: {},
     parcels: {},
     currentSortie: null,
@@ -79,26 +78,12 @@ export function createReadyState(): RunState {
     result: null,
   }
 }
-function refill(s: RunState) {
-  for (let i = 0; i < 3; i++)
-    if (!s.offers[i] || s.offers[i]!.expiresAt <= s.now) {
-      const n = s.nextOrderIndex++
-      s.offers[i] = {
-        n,
-        orderId: s.runId + ':' + n,
-        houseId: ORDER_HOUSES[s.nextHouseIndex],
-        gift: GIFTS[n % GIFTS.length],
-        openedAt: s.now,
-        expiresAt: clean(s.now + 14 + 2 * (n % 3)),
-      }
-      s.nextHouseIndex = (s.nextHouseIndex + 1) % ORDER_HOUSES.length
-    }
-}
 export function startRun(
   state: RunState,
   runId: string,
   type: ReindeerType,
   ready: { scene: boolean; input: boolean; content: boolean },
+  offerSeed = Number.parseInt(runId.slice(0, 8), 16) >>> 0,
 ): Transition {
   const effects: Effect[] = []
   if (
@@ -112,6 +97,7 @@ export function startRun(
     state.phase = 'active'
     state.runId = runId
     state.rental = RENTALS[type]
+    state.offerSeed = offerSeed
     refill(state)
     effects.push({ type: 'started', runId })
   }
@@ -192,7 +178,7 @@ function finish(s: RunState, reason: 'retired' | 'timeout', effects: Effect[]) {
     skippedSec: s.returnSkips.reduce((v, r) => v + r.skippedSec, 0),
   }
   s.phase = 'finished'
-  s.offers = [null, null, null]
+  s.offers = emptyOffers()
   s.attacks.active.length = 0
   effects.push({ type: 'finished', result: s.result })
 }
@@ -651,8 +637,7 @@ export function applyCommand(state: RunState, c: Command): Transition {
       finish(s, 'retired', e)
       break
     case 'refreshOffers':
-      s.offers = [null, null, null]
-      refill(s)
+      refill(s, 'all')
       break
     case 'acceptOffer': {
       const i = c.payload.slotIndex,
@@ -673,10 +658,7 @@ export function applyCommand(state: RunState, c: Command): Transition {
         parcelId: null,
         pickedUpAt: null,
       }
-      s.offers[i] = null
-      // An acceptance opens the opposite half of the town-wide offer cycle.
-      s.nextHouseIndex = (s.nextHouseIndex + Math.floor(ORDER_HOUSES.length / 2)) % ORDER_HOUSES.length
-      refill(s)
+      refill(s, i)
       break
     }
     case 'receiveParcel': {

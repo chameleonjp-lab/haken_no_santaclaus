@@ -163,12 +163,17 @@ test('旧版の未送信の開始と結果を旧版のまま送る', async () =>
     kind: 'result', runId: later, name: 'Santa', participantId: participant,
     result: { ...result(later), ...secondRules },
   }))
-  const v5id = '00000000-0000-4000-8000-000000000005'
-  const previous = { rulesVersion: 'santa-manual-v5', scenarioId: 'christmas-blocks-v5' }
-  store.setItem(prefix + 'outbox/start/' + v5id, JSON.stringify({ kind: 'start', runId: v5id, rental: 'large', ...previous }))
-  store.setItem(prefix + 'outbox/result/' + v5id, JSON.stringify({
-    kind: 'result', runId: v5id, name: 'Santa', participantId: participant, result: { ...result(v5id), ...previous },
-  }))
+  const recentManual = [
+    { id: '00000000-0000-4000-8000-000000000005', rulesVersion: 'santa-manual-v5' },
+    { id: '00000000-0000-4000-8000-000000000006', rulesVersion: 'santa-manual-v6' },
+  ]
+  for (const { id, rulesVersion } of recentManual) {
+    const previous = { rulesVersion, scenarioId: 'christmas-blocks-v5' }
+    store.setItem(prefix + 'outbox/start/' + id, JSON.stringify({ kind: 'start', runId: id, rental: 'large', ...previous }))
+    store.setItem(prefix + 'outbox/result/' + id, JSON.stringify({
+      kind: 'result', runId: id, name: 'Santa', participantId: participant, result: { ...result(id), ...previous },
+    }))
+  }
   const realFetch = globalThis.fetch
   const sent: Record<string, unknown>[] = []
   try {
@@ -180,11 +185,12 @@ test('旧版の未送信の開始と結果を旧版のまま送る', async () =>
     const records = createRecords({ storage: () => store, remote })
     await records.flush()
     assert.equal(records.pending, 0)
-    assert.equal(sent.length, 6)
+    assert.equal(sent.length, 8)
     for (const body of sent) {
-      if (body.p_run_id === v5id) {
+      const previous = recentManual.find(entry => entry.id === body.p_run_id)
+      if (previous) {
         assert.equal(body.p_rules_version, previous.rulesVersion)
-        assert.equal(body.p_scenario_id, previous.scenarioId)
+        assert.equal(body.p_scenario_id, 'christmas-blocks-v5')
         continue
       }
       const v2 = body.p_run_id === later

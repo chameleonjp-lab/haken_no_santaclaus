@@ -3,7 +3,7 @@ import './ui/styles.css'
 import { HOUSE_BY_ID } from './content/town'
 import { boardingSeconds } from './domain/rules'
 import { hasFlightDanger } from './domain/ambush'
-import type { RoutePoint } from './domain/types'
+import type { RoutePoint, SlotIndex } from './domain/types'
 import { addTracePoint, boardPoint, markVisits, startTrace } from './ui/route-map'
 import {
   createReadyState,
@@ -63,8 +63,16 @@ const baseKeys = {
   accept1: 'Digit1',
   accept2: 'Digit2',
   accept3: 'Digit3',
+  accept4: 'Digit4',
+  accept5: 'Digit5',
 }
 const prefs = records.loadPrefs()
+// Older settings may already use Digit4 or Digit5 for another action.
+for (const action of ['accept4', 'accept5'] as const) {
+  if (Object.hasOwn(prefs.keys, action) || !Object.values(prefs.keys).includes(baseKeys[action])) continue
+  const alternate = baseKeys[action].replace('Digit', 'Numpad')
+  prefs.keys[action] = Object.values(prefs.keys).includes(alternate) ? '' : alternate
+}
 prefs.keys = { ...baseKeys, ...prefs.keys }
 const desktopInput = matchMedia('(hover: hover) and (pointer: fine)')
 // A mouse may become the primary pointer on a phone. Keep its instructions touch-first.
@@ -825,7 +833,7 @@ function act(el: HTMLElement) {
       if (s.orders[d.order!]) break
       command({
         type: 'acceptOffer',
-        payload: { slotIndex: Number(d.index) as 0 | 1 | 2, orderId: d.order! },
+        payload: { slotIndex: Number(d.index) as SlotIndex, orderId: d.order! },
       })
       if (s.vehicle.phase !== 'warehouse' || !s.orders[d.order!]) break
       loadWaitingOrders()
@@ -1135,7 +1143,7 @@ document.addEventListener('keydown', (e) => {
     return
   }
   if (panel === 'dispatch') {
-    const index = ['accept1','accept2','accept3'].findIndex(key => prefs.keys[key] === e.code)
+    const index = ['accept1','accept2','accept3','accept4','accept5'].findIndex(key => prefs.keys[key] === e.code)
     if (index >= 0) {
       e.preventDefault()
       const offer = layer.querySelector<HTMLElement>(`[data-act="accept"][data-index="${index}"]`)

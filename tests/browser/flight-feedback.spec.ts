@@ -6,6 +6,8 @@ declare global {
   interface Window {
     firstEnemyPixel?: { x: number; y: number }
     deerPixelY?: number
+    riderChestPitch?: number
+    riderChestYaw?: number
     maxVisibleEnemies?: number
   }
 }
@@ -21,6 +23,11 @@ for (const event of ['stolen', 'accident'] as const) {
         if (!scene.isScene) return
         scene.onBeforeRender = (_renderer, _scene, camera: Camera) => {
           const box = document.querySelector('canvas')!.getBoundingClientRect()
+          const chest = scene.getObjectByName('DeliveryCourier')?.getObjectByName('Chest')
+          if (chest) {
+            window.riderChestPitch = chest.rotation.x
+            window.riderChestYaw = chest.rotation.y
+          }
           let enemies = 0
           scene.traverseVisible((o: Object3D) => {
             if (o.name !== 'GrabSocket_R' && o.name !== 'ShoulderL' && o.name !== 'ForeShoulderL') return
@@ -58,6 +65,10 @@ for (const event of ['stolen', 'accident'] as const) {
     } else await traceStops(page)
     await tap(page, 'confirm')
     await page.clock.fastForward(3800)
+    await page.clock.fastForward(200)
+    await page.clock.fastForward(100)
+    const readAngle = () => page.evaluate(which => which === 'accident' ? window.riderChestPitch! : window.riderChestYaw!, event)
+    const riding = await readAngle()
     const notice = page.locator('#toast.visible[data-event="' + event + '"]')
     for (let i = 0; i < 100 && !await notice.count(); i++) {
       if (event === 'accident' && await page.locator('body.flight-danger').count()) await page.keyboard.down('ArrowUp')
@@ -65,6 +76,8 @@ for (const event of ['stolen', 'accident'] as const) {
       await page.clock.fastForward(100)
     }
     await expect(notice).toContainText(event === 'stolen' ? '−70' : '−50')
+    await page.clock.fastForward(100)
+    expect(Math.abs(await readAngle() - riding)).toBeGreaterThan(.17)
     const actual = (await notice.boundingBox())!, viewport = page.viewportSize()!
     expect(Math.abs(actual.x + actual.width / 2 - viewport.width / 2)).toBeLessThan(1)
     const shoulder = await page.evaluate(() => window.deerPixelY)
@@ -130,7 +143,7 @@ test('初回勤務の2個目を届けた瞬間から、その便の残りの操�
   await tap(game, 'start')
   // Make two short straight deliveries. Keep another parcel on board at the second stop.
   for (const delivered of [1, 2]) {
-    const nearby = game.locator('.dispatch-card').filter({ hasText: / · [1-6]\d m · / }).first()
+    const nearby = game.locator('.dispatch-card').filter({ has: game.locator('.request-trip', { hasText: /^[1-6]\d m · / }) }).first()
     for (let i = 0; i < 67 && !await nearby.count(); i++) await tap(game, 'refreshOffers')
     const house = (await nearby.innerText()).match(/[A-H]\d{2}/)![0]
     await nearby.locator('[data-act=accept]').tap({ force: true })

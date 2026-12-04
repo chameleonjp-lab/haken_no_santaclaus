@@ -2,7 +2,7 @@ import { SleighTrail } from './sleigh-trail'
 import { deliveryView } from './flight-framing'
 import { CLIMB_RATE } from '../domain/manual-flight'
 import { enemyFacing, enemyHand } from '../domain/ambush'
-import { BLOCKS } from '../content/town'
+import { BLOCKS, HOUSE_BY_ID } from '../content/town'
 import { ATTACK_SPEED, summonSeconds } from '../domain/rules'
 import * as T from 'three'
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
@@ -902,20 +902,16 @@ export class NightScene {
     this.playerMarker.position.y += 0.025
     if (home) this.cast.foreman.visible = false
     else this.animateCrowd(t, v.flight?.mode === 'sightseeing')
-    const receipt = s.receipts.at(-1),
-      theft = s.thefts.at(-1)
-    const deliveryLook = pulse(
-      t - (receipt?.deliveredAt ?? -Infinity),
-      0.08,
-      0.32,
-    )
-    let look = 0
-    if (deliveryLook && receipt) {
-      const house = HOUSES.find((h) => h.id === receipt.houseId)!
-      this.lookDir.set(house.x - rig.position.x, 0, house.z - rig.position.z)
-      look = -15 * Math.sign(this.lookDir.dot(right)) * deliveryLook
+    const receipt = s.receipts.at(-1)
+    const deliveryAge = t - (receipt?.deliveredAt ?? -Infinity)
+    let deliverySide = 1
+    if (deliveryAge < .72 && receipt) {
+      const house = HOUSE_BY_ID.get(receipt.houseId)!
+      const launch = cues.deliveries.get(receipt.parcelId)
+      const origin = launch?.position ?? rig.position, yaw = launch?.yaw ?? rig.rotation.y
+      // Keep the gesture aimed at the release side even after passing over the roof.
+      deliverySide = (house.x - origin.x) * Math.cos(yaw) - (house.z - origin.z) * Math.sin(yaw) < 0 ? -1 : 1
     }
-    look += 18 * pulse(t - (theft?.at ?? -Infinity), 0.16, 0.55)
     const returning = !!flight && flight.mode !== 'delivery'
     if (flight) this.flightDistance = flight.distance
     const strideTime = gaitTime(s, kind, t, progress, this.flightDistance)
@@ -946,8 +942,9 @@ export class NightScene {
           pickupAge === Infinity ? Infinity : t - this.cargo.previousPickup,
         lateral: this.lateral,
         vertical: this.riderClimb,
+        deliveryAge,
+        deliverySide,
         accident,
-        look,
         snatch,
         returning,
         sightseeing: flight?.mode === 'sightseeing',
