@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, ShaderMaterial, Vector3 } from 'three'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, ShaderMaterial, Vector3 } from 'three'
 
 const lifetime = 5
 const interval = 1 / 24
@@ -9,8 +9,8 @@ const verticesPerSlot = lanes.length * 4
 
 // A fixed ring of short ribbons. Only the segment at the rear runners changes each frame.
 export class SleighTrail {
-  private position = new BufferAttribute(new Float32Array(slots * verticesPerSlot * 3), 3)
-  private born = new BufferAttribute(new Float32Array(slots * verticesPerSlot), 1)
+  private position = new BufferAttribute(new Float32Array(slots * verticesPerSlot * 3), 3).setUsage(DynamicDrawUsage)
+  private born = new BufferAttribute(new Float32Array(slots * verticesPerSlot), 1).setUsage(DynamicDrawUsage)
   private geometry = new BufferGeometry()
   private material = new ShaderMaterial({
     uniforms: { now: { value: 0 } },
@@ -43,6 +43,7 @@ export class SleighTrail {
   private tip = new Vector3()
   private startYaw = 0
   private startAt = -Infinity
+  private lastFlightAt = -Infinity
   private slot = 0
 
   constructor() {
@@ -69,7 +70,10 @@ export class SleighTrail {
   }
 
   reset() {
+    this.lastFlightAt = -Infinity
     this.born.array.fill(-1e6)
+    this.born.clearUpdateRanges()
+    this.born.addUpdateRange(0, this.born.count)
     this.born.needsUpdate = true
     this.startAt = -Infinity
     this.slot = 0
@@ -80,8 +84,10 @@ export class SleighTrail {
     this.material.uniforms.now.value = time
     if (!flying) {
       this.startAt = -Infinity
+      this.mesh.visible = time - this.lastFlightAt < lifetime
       return
     }
+    this.lastFlightAt = time
     this.mesh.visible = true
     this.tip.copy(position)
     this.tip.x -= 1.4 * Math.sin(yaw)
@@ -106,6 +112,8 @@ export class SleighTrail {
         }
       }
     }
+    this.position.addUpdateRange(this.slot * verticesPerSlot * 3, verticesPerSlot * 3)
+    this.born.addUpdateRange(this.slot * verticesPerSlot, verticesPerSlot)
     this.position.needsUpdate = this.born.needsUpdate = true
     if (time - this.startAt >= interval) {
       this.slot = (this.slot + 1) % slots

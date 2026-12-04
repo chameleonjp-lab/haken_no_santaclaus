@@ -19,7 +19,7 @@ export function enemyFacing(a: Readonly<Attack>) {
 
 export function enemyHand(a: Readonly<Attack>, at: number): Vec3 {
   const axis = approachAxis(a)
-  const speed = a.direction === 'front' ? 2.4 : 1.8
+  const speed = a.direction === 'front' ? 4 : 1.8
   const travel = (a.strikeAt - at) * speed
   return { x: a.impact.x + axis.x * travel, y: a.impact.y + .95 + axis.y * travel,
     z: a.impact.z + axis.z * travel }

@@ -357,7 +357,7 @@ function setPanel(p: string) {
 }
 function pause(gap = false) {
   if (s.phase !== 'active') return
-  resumePanel = panel === 'dispatch' || (panel === 'route' && s.vehicle.phase === 'warehouse') ? panel : ''
+  resumePanel = panel === 'dispatch' || panel === 'route' ? panel : ''
   clearInput()
   pausedForGap = gap
   command({ type: 'pause' })
