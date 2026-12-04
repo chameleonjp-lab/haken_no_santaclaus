@@ -333,3 +333,26 @@ test.describe('320px幅で長い言語の注文一覧', () => {
     })
   }
 })
+
+test.describe('日本語の改行', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('文章は文節の切れ目だけで折り返し、ボタンの名前と中央のカードは崩さない', async ({ game }) => {
+    await tap(game, 'start')
+    // Sentences get break points between phrases only; button names stay whole.
+    const hint = game.locator('[data-panel=dispatch] .first-guide, [data-panel=dispatch] p').first()
+    await expect(hint.locator('wbr').first()).toBeAttached()
+    expect(await hint.evaluate(p => p.innerHTML.split('<wbr>').every(part => !/^[ぁ-ん、。」』）]/.test(part)))).toBe(true)
+    await expect(game.getByRole('button', { name: 'ルートを描く', exact: true })).toBeVisible()
+    // The quota card grows to its text instead of stopping at half the screen.
+    const lines = await game.evaluate(() => {
+      const pop = document.querySelector<HTMLElement>('#pop')!
+      pop.dataset.kind = 'quota'
+      pop.innerHTML = '<b>★ ノルマ達成 ★</b><small>ここからは全部ボーナス</small>'
+      return [...pop.children].map(el => {
+        const r = el.getBoundingClientRect()
+        return Math.round(r.height / parseFloat(getComputedStyle(el).lineHeight || '1'))
+      })
+    })
+    expect(lines).toEqual([1, 1])
+  })
+})

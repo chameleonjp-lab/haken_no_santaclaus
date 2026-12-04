@@ -419,7 +419,7 @@ export function updateTimes(t: Tr, s: RunState) {
 }
 // One arrow follows the drawn route. The house number says where that line leads.
 function guide(t: Tr, s: RunState) {
-  return '<div data-guide><b class="destination"><i data-route-bearing>↑</i> ' + esc(t('house')) + ' ' +
+  return '<div data-guide><b class="destination" data-no-phrases><i data-route-bearing>↑</i> ' + esc(t('house')) + ' ' +
     esc(s.vehicle.flight?.leg.targetHouseId) + '</b><output></output>' +
     '<span>' + esc(t('altitude')) + ' <strong data-altitude></strong></span></div>'
 }
