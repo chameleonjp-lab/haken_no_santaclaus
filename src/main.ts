@@ -67,7 +67,11 @@ const baseKeys = {
 const prefs = records.loadPrefs()
 prefs.keys = { ...baseKeys, ...prefs.keys }
 const desktopInput = matchMedia('(hover: hover) and (pointer: fine)')
-const flightControls = () => flightGuide(t, desktopInput.matches ? prefs.keys : undefined)
+// A mouse may become the primary pointer on a phone. Keep its instructions touch-first.
+const mobileDevice = /Mobi|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const showKeyboardControls = () => !mobileDevice && desktopInput.matches
+const flightControls = () => flightGuide(t, showKeyboardControls() ? prefs.keys : undefined)
 const requestedLanguage = new URLSearchParams(location.search).get('lang')
 let lang = detect(requestedLanguage && Object.hasOwn(names, requestedLanguage) ? requestedLanguage : prefs.lang, navigator.languages),
   t = translator(lang),
@@ -406,7 +410,7 @@ function modalBody() {
       return howToPlay(t, flightControls())
     case 'settings':
       return (
-        settings(t, prefs) +
+        settings(t, prefs, showKeyboardControls()) +
         (binding ? '<p role="status">⌨　' + esc(binding) + ' …</p>' : '')
       )
     case 'dispatch':
@@ -1207,7 +1211,10 @@ window.addEventListener('pagehide', () => {
   pause()
 })
 window.addEventListener('pageshow', () => bells.setVisible(!document.hidden))
-desktopInput.addEventListener('change', () => paint(true))
+desktopInput.addEventListener('change', () => {
+  if (!showKeyboardControls()) binding = ''
+  paint(true)
+})
 const orientation = matchMedia('(orientation: landscape)')
 orientation.addEventListener('change', () => pause())
 let sceneVersion = 0

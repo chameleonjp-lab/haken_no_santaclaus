@@ -27,6 +27,13 @@ export async function expectXPost(page: Page, label: string, text: string, activ
   await expect(button).toHaveCount(1)
   await expect(button).toHaveAttribute('data-testid', 'share')
   await expect(button).toHaveText(label)
+  await expect(button).toBeInViewport({ ratio: 1 })
+  // Only the glyph fill changes between these two crops. An unreadable label leaves identical pixels.
+  const painted = await button.screenshot()
+  const withoutLabel = await button.screenshot({
+    style: '[data-testid="share"], [data-testid="share"] * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; }',
+  })
+  expect(painted.equals(withoutLabel), 'X共有ボタンの文字が画面に描かれている').toBe(false)
   const post = await openPost(page, activation)
   expect(post.origin + post.pathname).toBe('https://x.com/intent/tweet')
   expect([...post.searchParams.keys()].sort()).toEqual(['hashtags', 'text', 'url'])

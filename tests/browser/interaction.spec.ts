@@ -1,3 +1,4 @@
+import { devices } from '@playwright/test'
 import { traceStops, act, expect, tap, test } from './fixture'
 
 test('更新は空き注文だけを入れ替え、受注済みのプレゼントを保持する', async ({ game }) => {
@@ -61,6 +62,22 @@ test('注文の更新中も選択位置を保ち、閉じたら操作元に戻�
   await expect(game.locator('[data-claimed]')).toHaveCount(0)
   await tap(game, 'dispatch')
   await expect(game.locator('[data-claimed]')).toBeEmpty()
+})
+
+test.describe('スマホにマウスを接続した場合', () => {
+  test.use({ userAgent: devices['iPhone 13'].userAgent, hasTouch: false })
+
+  test('遊び方には指の操作を載せ、設定には操縦キーを出さない', async ({ appPage: page }) => {
+    await page.goto('./')
+    expect(await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)).toBe(true)
+    await act(page, 'help').click()
+    await expect(page.locator('.help-steps')).toContainText('指を置き')
+    await expect(page.locator('.help-steps')).not.toContainText('←')
+    await act(page, 'close').click()
+    await act(page, 'settings').click()
+    await expect(page.locator('.key-settings')).toHaveCount(0)
+    await expect(page.locator('[data-setting="sound"]')).toBeVisible()
+  })
 })
 
 test.describe('横向きの低い画面', () => {

@@ -481,7 +481,19 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
       .join('') + '</div>'
   )
 }
-export function settings(t: Tr, p: Prefs) {
+export function settings(t: Tr, p: Prefs, showKeys: boolean) {
+  const checkbox = (v: string, label: string, on: boolean) =>
+    '<label class="setting"><span>' +
+    esc(label) +
+    '</span><input type="checkbox" data-setting="' +
+    v +
+    '" ' +
+    (on ? 'checked' : '') +
+    '></label>'
+  const general = checkbox('sound', t('sound'), p.sound) +
+    checkbox('low', t('quality') + ' · ' + t('low'), p.quality === 'low') +
+    checkbox('steady', t('steady'), p.steady)
+  if (!showKeys) return general
   const options: Record<string, string> = {
     left: t('evade') + ' ←',
     right: t('evade') + ' →',
@@ -494,18 +506,8 @@ export function settings(t: Tr, p: Prefs) {
     accept2: t('accept') + ' 2',
     accept3: t('accept') + ' 3',
   }
-  const checkbox = (v: string, label: string, on: boolean) =>
-    '<label class="setting"><span>' +
-    esc(label) +
-    '</span><input type="checkbox" data-setting="' +
-    v +
-    '" ' +
-    (on ? 'checked' : '') +
-    '></label>'
   return (
-    checkbox('sound', t('sound'), p.sound) +
-    checkbox('low', t('quality') + ' · ' + t('low'), p.quality === 'low') +
-    checkbox('steady', t('steady'), p.steady) +
+    general +
     '<section class="key-settings"><h3>' +
     esc(t('keys')) +
     '</h3>' +
