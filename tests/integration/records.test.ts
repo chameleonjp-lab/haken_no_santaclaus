@@ -147,7 +147,7 @@ test('ranking waits for a pending submission, paginates ties, and makes read err
   await assert.rejects(() => records.getRanking(501, 30), /offline/)
 })
 
-test('旧版の未送信の開始と結果を旧版のまま送る', async () => {
+test('再登録後は旧版の送信待ちを破棄し、現行版だけを再送する', async () => {
   const { createProductionRemote, LEGACY_RULES, LEGACY_SCENARIO } = await import('../../src/integration/protocol')
   const store = makeStorage()
   const legacy = { ...result(start, 0, LEGACY_SCENARIO), rulesVersion: LEGACY_RULES }
@@ -174,6 +174,15 @@ test('旧版の未送信の開始と結果を旧版のまま送る', async () =>
       kind: 'result', runId: id, name: 'Santa', participantId: participant, result: { ...result(id), ...previous },
     }))
   }
+  const v7 = { rulesVersion: 'santa-manual-v7', scenarioId: 'christmas-blocks-v7' }
+  const v7Id = '00000000-0000-4000-8000-000000000007'
+  store.setItem(prefix + 'outbox/result/' + v7Id, JSON.stringify({
+    kind: 'result', runId: v7Id, name: 'Santa', participantId: participant, result: { ...result(v7Id), ...v7 },
+  }))
+  const current = result(third)
+  store.setItem(prefix + 'outbox/result/' + third, JSON.stringify({
+    kind: 'result', runId: third, name: 'Santa', participantId: participant, result: current,
+  }))
   const realFetch = globalThis.fetch
   const sent: Record<string, unknown>[] = []
   try {
@@ -185,18 +194,10 @@ test('旧版の未送信の開始と結果を旧版のまま送る', async () =>
     const records = createRecords({ storage: () => store, remote })
     await records.flush()
     assert.equal(records.pending, 0)
-    assert.equal(sent.length, 8)
-    for (const body of sent) {
-      const previous = recentManual.find(entry => entry.id === body.p_run_id)
-      if (previous) {
-        assert.equal(body.p_rules_version, previous.rulesVersion)
-        assert.equal(body.p_scenario_id, 'christmas-blocks-v5')
-        continue
-      }
-      const v2 = body.p_run_id === later
-      assert.equal(body.p_rules_version, v2 ? secondRules.rulesVersion : LEGACY_RULES)
-      assert.equal(body.p_scenario_id, v2 ? secondRules.scenarioId : LEGACY_SCENARIO)
-    }
+    assert.deepEqual(sent.map(body => [body.p_run_id, body.p_rules_version, body.p_scenario_id]), [
+      [third, RULES_VERSION, SCENARIO_ID],
+    ])
+    assert.equal(store.length, 0)
   } finally {
     globalThis.fetch = realFetch
   }
