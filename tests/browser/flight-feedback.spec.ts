@@ -1,3 +1,4 @@
+import { expectXPost } from './x-share'
 import type { Camera, Object3D, Scene } from 'three'
 import { act, expect, openGame, tap, test, traceStops } from './fixture'
 
@@ -160,4 +161,13 @@ test('初回勤務の2個目を届けた瞬間から、その便の残りの操�
       await expect(hint).toHaveCount(0)
     }
   }
+  await test.step('2件を配達した結果の点数・件数・トナカイをXの投稿文に入れる', async () => {
+    await tap(game, 'pause')
+    await tap(game, 'retire')
+    await tap(game, 'retireNow')
+    await game.clock.fastForward(1200)
+    const score = Number(await game.locator('[data-score-count]').innerText())
+    expect(score).toBeGreaterThan(0)
+    await expectXPost(game, 'Xにシェア', `派遣のサンタクロース\n評価点 ${score} · 配達済み 2 · 中型`)
+  })
 })
