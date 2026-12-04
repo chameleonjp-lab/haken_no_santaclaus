@@ -1,56 +1,47 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DEPOT, HOUSE_BY_ID } from '../../src/content/town'
-import { advanceTo, applyCommand, createReadyState, startRun, type CommandBody, type SlotIndex } from '../../src/domain/game'
-import { awardIndex, referenceShiftScore } from '../../src/domain/awards'
-import { TURN_RATE } from '../../src/domain/manual-flight'
+import { applyCommand, createReadyState, startRun } from '../../src/domain/game'
+import { awardIndex, highestAwardAt } from '../../src/domain/awards'
+import { REFRESH_COOLDOWN } from '../../src/domain/rules'
+import { play } from '../../tools/playtest/calibrate'
 
-// One reproducible six-minute run. Every refresh, pickup, flight input and return uses the normal commands.
-test('a six-minute four-address route scores 36,572 without repeating an address in a load', () => {
-  const corners = [
-    { id: 'G01', x: 11.42677, z: 41.26795 }, { id: 'G06', x: 10.62497, z: 58.67395 },
-    { id: 'F10', x: -12.72814, z: 52.85580 }, { id: 'F05', x: -10.30307, z: 38.18708 },
-  ]
-  const first = corners[0]
-  const heading = Math.atan2(first.z - DEPOT.z, first.x - DEPOT.x) + .07722
-  const headingPoint = { x: DEPOT.x + 5 * Math.cos(heading), z: DEPOT.z + 5 * Math.sin(heading) }
-  const state = createReadyState()
-  startRun(state, 'circuit', 'medium', { scene: true, input: true, content: true }, 14682982)
-  let sequence = 0
-  const send = (c: CommandBody) => applyCommand(state, { ...c, id: String(++sequence), runId: 'circuit', at: state.now })
-  for (let sortie = 0; sortie < 100 && state.phase === 'active'; sortie++) {
-    for (const { id } of corners) {
-      let slot = state.offers.findIndex(o => o?.houseId === id)
-      for (let count = 0; slot < 0 && count < 1000; count++) {
-        send({ type: 'refreshOffers' })
-        slot = state.offers.findIndex(o => o?.houseId === id)
-      }
-      assert.notEqual(slot, -1, id)
-      const orderId = state.offers[slot]!.orderId
-      send({ type: 'acceptOffer', payload: { slotIndex: slot as SlotIndex, orderId } })
-      send({ type: 'receiveParcel', payload: { orderId } })
-    }
-    send({ type: 'setTrace', payload: { routeVersion: state.route.version,
-      points: [DEPOT, headingPoint, ...corners.map(c => ({ ...HOUSE_BY_ID.get(c.id)!, houseId: c.id }))] } })
-    for (const type of ['confirmRoute', 'board'] as const) send({ type, payload: { routeVersion: state.route.version } })
-    for (let leg = 0; leg < 2 && state.vehicle.completesAt !== null; leg++)
-      advanceTo(state, state.vehicle.completesAt)
-    while (state.phase === 'active' && state.vehicle.flight?.mode === 'delivery') {
-      const goal = corners.find(c => c.id === state.vehicle.flight!.leg.targetHouseId)!
-      const { forward, position } = state.vehicle
-      const dx = goal.x - position.x, dz = goal.z - position.z
-      const angle = Math.atan2(forward.x * dz - forward.z * dx, forward.x * dx + forward.z * dz)
-      const dt = .035
-      send({ type: 'setEvasion', payload: { lateral: Math.max(-1, Math.min(1, angle / (TURN_RATE * dt))),
-        vertical: 0 } })
-      advanceTo(state, state.now + dt)
-    }
-    if (state.phase === 'active') send({ type: 'skipReturn', payload: { routeVersion: state.route.version } })
+test('a new set of orders can be drawn only once per cooldown, before and after the first takeoff', () => {
+  const s = createReadyState()
+  startRun(s, 'cooldown', 'medium', { scene: true, input: true, content: true }, 7)
+  let seq = 0
+  const refresh = (at: number) => applyCommand(s, { type: 'refreshOffers', id: String(++seq), runId: 'cooldown', at })
+  const first = s.offers.map(o => o!.orderId)
+  refresh(0)
+  const second = s.offers.map(o => o!.orderId)
+  assert.notDeepEqual(second, first)
+  for (let i = 0; i < 50; i++) refresh(0)
+  assert.deepEqual(s.offers.map(o => o!.orderId), second)
+  refresh(REFRESH_COOLDOWN - 0.01)
+  assert.deepEqual(s.offers.map(o => o!.orderId), second)
+  refresh(REFRESH_COOLDOWN)
+  assert.notDeepEqual(s.offers.map(o => o!.orderId), second)
+})
+
+// The highest title needs near-perfect choices and evasion. Taking orders as they come never reaches it,
+// and refreshing for roofs next to the depot no longer beats choosing well from the board.
+test('award bands: casual shifts stay below the top title, careful ones sometimes reach it', () => {
+  const seeds = [1000, 8919, 16838, 24757, 32676, 40595]
+  const scores = (style: 'casual' | 'skilled' | 'grinder') =>
+    seeds.flatMap(seed => (['small', 'medium'] as const).map(rental => play(style, rental, seed).score))
+  const casual = scores('casual'), skilled = scores('skilled'), grinder = scores('grinder')
+  const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1]
+  assert.ok(Math.max(...casual) < highestAwardAt, String(casual))
+  assert.ok(awardIndex(median(casual)) >= 30 && awardIndex(median(casual)) < 70, String(casual))
+  assert.ok(Math.max(...skilled) >= highestAwardAt - 500, String(skilled))
+  assert.ok(median(grinder) < median(skilled), grinder + ' / ' + skilled)
+})
+
+test('before the Krampus introduction, the whole first sortie flies without enemies', () => {
+  for (const rental of ['small', 'large'] as const) {
+    const calm = play('casual', rental, 4242, 1.6, 15, true).enemies
+    const usual = play('casual', rental, 4242).enemies
+    assert.equal(calm[0], 0, rental)
+    assert.ok(usual[0] > 0, rental + ' ' + usual)
+    assert.ok(calm.slice(1).some(n => n > 0), rental + ' ' + calm)
   }
-  assert.equal(state.result!.reason, 'timeout')
-  assert.equal(state.receipts.length, 121)
-  assert.equal(state.accidents.length + state.thefts.length, 0)
-  assert.equal(state.result!.evaluationTotal, 36_572)
-  assert.equal(state.result!.finalScore, referenceShiftScore)
-  assert.equal(awardIndex(state.result!.finalScore), 99)
 })

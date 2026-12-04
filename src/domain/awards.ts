@@ -1,9 +1,10 @@
-// The six-minute circuit in shift-benchmark.test.ts sets a provisional title threshold.
-export const referenceShiftScore = 36_572
-export const highestAwardAt = referenceShiftScore - 2_000
+// Thresholds come from tools/playtest/calibrate.ts (30 order streams per style and reindeer, rules v8).
+// Players who take orders as they come scored a median of 3,700–5,900 and never above 6,800.
+// Players who pick the nearest roofs and dodge every attack scored a median of 7,100–8,300 and a p90 near 9,000.
+export const highestAwardAt = 9_000
 
-// Anchor an ordinary seven-delivery shift at title 50; keep the upper tiers for longer streaks.
-const milestones = [[0, 0], [49, 1345], [79, 4500], [89, 12000], [99, highestAwardAt]]
+// Ordinary shifts land in the middle titles; the last ten titles separate near-perfect routes.
+const milestones = [[0, 0], [29, 2000], [49, 4500], [69, 6300], [89, 8200], [99, highestAwardAt]]
 export const awardThresholds = Array.from({ length: 100 }, (_, i) => {
   const end = milestones.findIndex(([rank]) => rank >= i)
   if (!end) return 0

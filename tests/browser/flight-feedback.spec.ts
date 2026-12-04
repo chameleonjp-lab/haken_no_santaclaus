@@ -108,21 +108,37 @@ test.describe('最初のクランプス', () => {
   test('敵が現れた瞬間で時計を止め、再開後と再読込後は同じ案内を繰り返さない', async ({ game }) => {
     for (const first of [true, false]) {
       await tap(game, 'start')
+      const intro = game.locator('[data-panel=krampus]')
+      if (first) {
+        // Before the introduction, the whole first sortie is for steering and delivering.
+        await act(game, 'accept').nth(2).tap({ force: true })
+        await tap(game, 'loadOrders')
+        await traceStops(game)
+        await tap(game, 'confirm')
+        await game.clock.fastForward(3800)
+        for (let i = 0; i < 250 && !await act(game, 'skipReturn').count(); i++) {
+          await expect(game.locator('body')).not.toHaveClass(/flight-danger/)
+          await game.clock.fastForward(200)
+        }
+        await expect(intro).toHaveCount(0)
+        await tap(game, 'skipReturn')
+        await expect(game.locator('[data-panel=dispatch]')).toBeVisible()
+      }
       await act(game, 'accept').nth(2).tap({ force: true })
       await tap(game, 'loadOrders')
       await traceStops(game)
       await tap(game, 'confirm')
-      await game.clock.fastForward(3800)
+      await game.clock.fastForward(first ? 1800 : 3800)
       for (let i = 0; i < 23; i++) await game.clock.fastForward(200)
-      const intro = game.locator('[data-panel=krampus]')
       if (!first) {
         await expect(game.locator('.drive-help')).toHaveCount(0)
         await expect(intro).toBeHidden()
         await expect(game.locator('body')).toHaveClass(/flight-danger/)
         break
       }
-      await expect(intro).toContainText('クランプスに気をつけて！')
-      await expect(intro).toContainText('接触するとプレゼントを盗まれるので避けながら配達しましょう。')
+      await expect(intro).toContainText('クランプス襲来！')
+      await expect(intro).toContainText('ぶつかると荷物を1つ盗まれる。')
+      await expect(intro.locator('.krampus-portrait')).toBeVisible()
       const clock = game.locator('[data-clock]')
       const frozen = await clock.innerText()
       await game.keyboard.press('Escape')
@@ -144,7 +160,11 @@ test('初回勤務の2個目を届けた瞬間から、その便の残りの操�
   // Make two short straight deliveries. Keep another parcel on board at the second stop.
   for (const delivered of [1, 2]) {
     const nearby = game.locator('.dispatch-card').filter({ has: game.locator('.request-trip', { hasText: /^[1-6]\d m · / }) }).first()
-    for (let i = 0; i < 67 && !await nearby.count(); i++) await tap(game, 'refreshOffers')
+    // Refresh waits three seconds between presses.
+    for (let i = 0; i < 67 && !await nearby.count(); i++) {
+      await game.clock.fastForward(3000)
+      await tap(game, 'refreshOffers')
+    }
     const house = (await nearby.innerText()).match(/[A-H]\d{2}/)![0]
     await nearby.locator('[data-act=accept]').tap({ force: true })
     if (delivered === 2) await tap(game, 'accept')
@@ -158,7 +178,7 @@ test('初回勤務の2個目を届けた瞬間から、その便の残りの操�
     await game.clock.fastForward(200)
     const hint = game.locator('.drive-help')
     await expect(hint).toBeVisible()
-    const quota = game.locator('.hud b').filter({ hasText: `${delivered} / 8` })
+    const quota = game.locator(`.hud .quota-chips[aria-label="${delivered} / 8"]`)
     for (let i = 0; i < 35 && !await quota.count(); i++) await game.clock.fastForward(200)
     await expect(quota).toBeVisible()
     if (delivered === 1) {

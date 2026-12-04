@@ -4,7 +4,7 @@ import { traceStops, act, expect, tap, test } from './fixture'
 test('更新は空き注文だけを入れ替え、受注済みのプレゼントを保持する', async ({ game }) => {
   await tap(game, 'start')
   await expect(game.locator('#surface [data-act="accept"]')).toHaveCount(0)
-  const route = game.getByRole('button', { name: 'ルート選択' })
+  const route = game.getByRole('button', { name: 'ルートを描く' })
   await expect(route).toBeDisabled()
   const footer = (await game.locator('.dispatch-footer').boundingBox())!
   const button = (await route.boundingBox())!
@@ -43,8 +43,8 @@ test('注文の更新中も選択位置を保ち、閉じたら操作元に戻�
   await help.focus()
   await game.keyboard.press('Enter')
   await expect(act(game, 'close')).toBeFocused()
-  await expect(game.locator('.help-steps h3')).toHaveText(['注文一覧', '配達ルート', '配達', '帰還'])
-  await expect(game.locator('.help-steps')).toContainText('指を置き')
+  await expect(game.locator('.help-steps h3')).toHaveText(['注文一覧', 'ルートを描く', '配達', '帰還'])
+  await expect(game.locator('.help-steps')).toContainText('指を置い')
   await expect(game.getByRole('dialog')).not.toContainText(/キー|パソコン|←/)
   await game.keyboard.press('Escape')
   await expect(help).toBeFocused()
@@ -71,7 +71,7 @@ test.describe('スマホにマウスを接続した場合', () => {
     await page.goto('./')
     expect(await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)).toBe(true)
     await act(page, 'help').click()
-    await expect(page.locator('.help-steps')).toContainText('指を置き')
+    await expect(page.locator('.help-steps')).toContainText('指を置い')
     await expect(page.locator('.help-steps')).not.toContainText('←')
     await act(page, 'close').click()
     await act(page, 'settings').click()
@@ -133,7 +133,7 @@ test('敵が当たる間は画面の縁だけが赤くなり、高度を変え�
   await tap(game, 'confirm')
   await game.clock.fastForward(3000)
   for (let i = 0; i < 6; i++) await game.clock.fastForward(200)
-  await expect(game.locator('.first-guide')).toContainText('指を置き')
+  await expect(game.locator('.first-guide')).toContainText('指を置い')
   for (let i = 0; i < 20; i++) await game.clock.fastForward(200)
   await expect(game.locator('body')).toHaveClass(/flight-danger/)
   const edge = () => game.evaluate(() => getComputedStyle(document.body, '::after').borderTopColor)
@@ -154,7 +154,8 @@ test('敵が当たる間は画面の縁だけが赤くなり、高度を変え�
   await game.clock.fastForward(200)
   await expect(game.locator('body')).not.toHaveClass(/flight-danger/)
   expect(await game.evaluate(() => getComputedStyle(document.body, '::after').content)).toBe('none')
-  await expect(game.locator('.cargo b')).toContainText('運搬中 1')
+  // In flight the corner cargo panel is gone. The boxes on the sleigh show the load.
+  await expect(game.locator('.cargo')).toHaveCount(0)
 })
 
 test('描いた曲がり角は案内だけに使い、指で機首を曲げる', async ({ game }) => {
@@ -239,7 +240,10 @@ test('5件のエリア色を受注後も保ち、経路選択では建物番号�
       if (colors.has(area)) expect(color).toBe(colors.get(area))
       else colors.set(area, color)
     }
-    if (colors.size < 8) await tap(game, 'refreshOffers')
+    if (colors.size < 8) {
+      await game.clock.fastForward(3000)
+      await tap(game, 'refreshOffers')
+    }
   }
   expect(new Set(colors.values()).size).toBe(8)
   const selected = []
@@ -249,6 +253,7 @@ test('5件のエリア色を受注後も保ち、経路選択では建物番号�
   }
   const accepted = game.locator('.accepted-list .area-badge')
   await expect(accepted).toHaveText(selected)
+  await game.clock.fastForward(3000)
   await tap(game, 'refreshOffers')
   await expect(accepted).toHaveText(selected)
   await tap(game, 'loadOrders')

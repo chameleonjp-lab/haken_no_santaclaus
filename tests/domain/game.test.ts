@@ -7,7 +7,7 @@ import {
 import { clearance, DEPOT, GIFTS, HOUSES, HOUSE_BY_ID, OBSTACLES } from '../../src/content/town'
 import { roofEntry, sweepContacts } from '../../src/domain/geometry'
 import { enemyHand } from '../../src/domain/ambush'
-import { nextThreat } from '../../src/domain/simulation'
+import { nextThreat, steeringLocked } from '../../src/domain/simulation'
 import { plotStops, shift, stick } from '../../tools/playtest/shift'
 
 const ready = { scene: true, input: true, content: true }
@@ -147,6 +147,8 @@ test('Five slots draw new addresses and gifts across the whole town and respect 
 })
 
 test('refresh excludes the held house and both neighbors in its district until the order is finished', () => {
+  // This test draws hundreds of boards. Lift the refresh cooldown, which shift-benchmark.test.ts covers.
+  const refreshNow = (s: RunState) => { s.refreshReadyAt = s.now; cmd(s, { type: 'refreshOffers' }) }
   for (const address of ['A01', 'A12', 'H25']) {
     const s = run('large')
     s.offers[0] = { ...s.offers[0]!, houseId: address }
@@ -154,7 +156,7 @@ test('refresh excludes the held house and both neighbors in its district until t
     const eligible = new Set<string>()
     for (let refresh = 0; refresh < 140; refresh++) {
       if (refresh === 70) pack(s, id)
-      cmd(s, { type: 'refreshOffers' })
+      refreshNow(s)
       for (const offer of s.offers) eligible.add(offer!.houseId)
     }
     const excluded = HOUSES.filter(h => h.id[0] === address[0] &&
@@ -168,7 +170,7 @@ test('refresh excludes the held house and both neighbors in its district until t
     assert.ok(['delivered', 'stolen'].includes(s.orders[id].phase))
     let found = false
     for (let refresh = 0; refresh < 400 && !found; refresh++) {
-      cmd(s, { type: 'refreshOffers' })
+      refreshNow(s)
       found = s.offers.some(o => o?.houseId === address)
     }
     assert.ok(found, address)
@@ -356,6 +358,35 @@ test('T14 a playable tower collision freezes for 0.4 seconds, rebounds and rearm
   assert.equal(s.collision.armed, true)
   assert.equal(s.accidents.length, 1)
   assert.ok(s.vehicle.forward.z > 0.99)
+})
+
+test('T14 after a tower wall hit the sleigh flies straight away for 0.8 seconds before steering returns', () => {
+  const s = run('small')
+  pack(s, accept(s))
+  plot(s, [DEPOT, { x: 0, z: -210 }, roof(s.route.stops[0].houseId)])
+  depart(s)
+  const obstacle = OBSTACLES.find(o => o.x === 0)!
+  const hitAt = s.now + (DEPOT.z - obstacle.z - 7.25) / s.rental.forwardSpeed
+  while (s.now < hitAt + 0.009) {
+    const a = nextThreat(s)
+    control(s, 0, a && !a.theftAttempted ? (a.impact.y >= 14 ? -1 : 1) : 0)
+    advanceTo(s, Math.min(hitAt + 0.01, s.now + .025))
+  }
+  assert.equal(s.accidents.length, 1)
+  advanceTo(s, hitAt + 0.5)
+  assert.equal(steeringLocked(s), true)
+  const z = s.vehicle.position.z
+  // Turning back toward the tower is ignored while the sleigh clears the wall.
+  control(s, -1, 0)
+  advanceTo(s, hitAt + 1.15)
+  assert.ok(s.vehicle.forward.z > 0.99)
+  assert.ok(s.vehicle.position.z > z + 0.6 * s.rental.forwardSpeed)
+  advanceTo(s, hitAt + 1.21)
+  assert.equal(steeringLocked(s), false)
+  control(s, -1, 0)
+  advanceTo(s, hitAt + 1.6)
+  assert.ok(s.vehicle.forward.x !== 0 && s.vehicle.forward.z < 0.99)
+  assert.equal(s.accidents.length, 1)
 })
 
 test('T14 repeated roof contact during recovery clearance blocks descent without charging or freezing again', () => {

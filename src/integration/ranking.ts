@@ -165,6 +165,8 @@ export function createRecords({
     },
     flush,
     get pending() { return local.keys(entries).filter(key => !!local.read(key, validEntry)).length },
+    // True only while a submission is on its way. Pending results that are not sending wait for a retry.
+    get sending() { return sending.size > 0 },
     get unsaved() { return local.unsaved },
   }
 }

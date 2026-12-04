@@ -149,7 +149,7 @@ test('初記録にファンファーレを鳴らし、内訳の開閉と同点�
     await tap(page, 'retire')
     await tap(page, 'retireNow')
     const actions = page.locator('.result-actions')
-    await expect(actions.locator('button,a')).toHaveCount(4)
+    await expect(actions.locator('button,a')).toHaveCount(5)
     await expect(page.locator('.result-details')).not.toHaveAttribute('open', '')
     await tap(page, 'breakdown')
     await expect(page.locator('.ledger')).toBeVisible()

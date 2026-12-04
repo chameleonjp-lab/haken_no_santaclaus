@@ -99,6 +99,8 @@ export type CollisionEpisode = {
   armed: boolean
   clearSince: Sec | null
   recoveringUntil: Sec | null
+  // After a wall hit the sleigh keeps flying straight away from the tower until this time.
+  steerAwayUntil?: Sec | null
   touchingIds: readonly Id[]
 }
 export type Attack = {
@@ -196,6 +198,9 @@ export type RunState = {
   nextOrderIndex: number
   offerSeed: number
   offers: OfferSlots
+  refreshReadyAt: Sec
+  // A first-time pilot meets no enemy until the first parcel of the first sortie lands.
+  calmFirstSortie: boolean
   orders: Record<Id, Order>
   parcels: Record<Id, Parcel>
   currentSortie: Sortie | null
