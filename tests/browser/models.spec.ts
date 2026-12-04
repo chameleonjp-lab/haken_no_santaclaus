@@ -59,7 +59,7 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   await expect.poll(parts, {timeout: 20000}).toContain('Santa')
   expect(await parts()).toContain('DeliveryCourier')
   expect(await parts()).not.toContain('Krampus')
-  expect(await parts()).not.toContain('DeliveryTown')
+  expect(await parts()).toContain('DeliveryTown')
   const headPose = () => game.evaluate(() => window.visibleJoint('Head', 'Santa'))
   const rest = await headPose()
   loadMotion()
@@ -67,7 +67,7 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   await tap(game, 'chooseRental')
   await expect(act(game, 'start')).toBeEnabled({timeout: 20000})
   await expect.poll(parts).toContain('DeliverySleigh')
-  expect(await parts()).not.toContain('DeliveryTown')
+  expect(await parts()).toContain('DeliveryTown')
   expect(await parts()).toEqual(
     expect.arrayContaining(['ReindeerBellMesh', 'DeliveryCourier']),
   )
@@ -186,7 +186,7 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   await tap(game, 'retire')
   await tap(game, 'retireNow')
   await game.clock.fastForward(100)
-  expect(await parts()).not.toContain('DeliveryTown')
+  expect(await parts()).toContain('DeliveryTown')
   expect(await parts()).toContain('Santa')
   await expect(game.locator('.santa-thanks')).toBeVisible()
 })

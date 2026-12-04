@@ -275,3 +275,57 @@ test('短い横画面で内訳を開いても結果のボタン全体が画面�
   expect(post.searchParams.get('text')).toContain(messages.ja.score + ' 0')
   expect(await game.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(320)
 })
+
+for (const viewport of [{ width: 402, height: 700 }, { width: 700, height: 402 }]) {
+  test(`5画面で町が操作欄の後ろまで見える ${viewport.width}×${viewport.height}`, async ({ appPage: page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('./')
+    const name = page.getByRole('textbox', { name: messages.ja.name })
+    const checkScene = async () => {
+      await page.clock.fastForward(150)
+      const canvas = await page.locator('#scene').boundingBox()
+      expect(canvas!.width).toBeGreaterThanOrEqual(viewport.width)
+      expect(canvas!.height).toBeGreaterThanOrEqual(viewport.height)
+      // Sample the margin alongside the controls. An opaque page or dialog
+      // backdrop gives identical pixels even when the 3D town is rendering.
+      const clip = { x: 2, y: Math.round(viewport.height * .7), width: 4, height: 30 }
+      const visible = await page.screenshot({ clip })
+      const covered = await page.screenshot({ clip, style: '#scene { visibility: hidden !important; }' })
+      expect(visible.equals(covered)).toBe(false)
+    }
+    const checkName = async () => {
+      await expect(name).toHaveAttribute('placeholder', messages.ja.name)
+      const input = await name.boundingBox()
+      const start = await page.locator('.start').boundingBox()
+      expect(input!.x).toBe(start!.x)
+      expect(input!.width).toBe(start!.width)
+    }
+    await checkName()
+    await name.fill('ゆき')
+    await act(page, 'chooseRental').tap()
+    await expect(act(page, 'start')).toBeEnabled({ timeout: 20000 })
+    await checkName()
+    await expect(name).toHaveValue('ゆき')
+    await checkScene()
+
+    await act(page, 'home').tap()
+    await expect(page.locator('.ticket')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(page.locator('.ticket')).toHaveCSS('border-top-width', '0px')
+    await expect(page.locator('.ticket')).toHaveCSS('box-shadow', 'none')
+    await checkScene()
+    await act(page, 'chooseRental').tap()
+    await act(page, 'start').tap()
+    await expect(page.locator('[data-panel="dispatch"]')).toBeVisible()
+    await checkScene()
+    await act(page, 'accept').first().tap()
+    await act(page, 'loadOrders').tap()
+    await expect(page.locator('[data-panel="route"]')).toBeVisible()
+    await checkScene()
+    await act(page, 'close').tap()
+    await act(page, 'pause').tap()
+    await act(page, 'retire').tap()
+    await act(page, 'retireNow').tap()
+    await expect(page.locator('.result')).toBeVisible()
+    await checkScene()
+  })
+}
