@@ -1258,8 +1258,19 @@ body.flight-danger::after { border-width: 8px; box-shadow: inset 0 0 46px 14px #
 }
 
 /* Seconds until the order list can be refreshed again. */
-.refresh-orders .cool-left { margin-left: .4em; padding: 0 .4em; border-radius: 999px; background: #f4d35e; color: #1b2a22; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A corner badge, so the button keeps its width in long languages and never covers the close button. */
+.refresh-orders .cool-left {
+  position: absolute; top: -9px; right: -5px; z-index: 1;
+  padding: 2px 6px; border-radius: 999px; background: #f4d35e; color: #1b2a22;
+  font: 800 12px/1.1 system-ui; font-variant-numeric: tabular-nums; white-space: nowrap;
+  box-shadow: 0 0 0 2px #10372e; pointer-events: none;
+}
 .refresh-orders .cool-left[hidden] { display: none; }
+/* Long titles and labels (German, Russian) wrap instead of running under the buttons. */
+.dialog[data-panel="dispatch"] header h2 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.dialog[data-panel="dispatch"] header .refresh-orders { flex: none; white-space: nowrap; }
+:lang(ko) .dialog[data-panel="dispatch"] header h2 { word-break: keep-all; }
+.dialog[data-panel="dispatch"] header [data-act="close"] { flex: none; }
 
 /* Wide screens taller than a phone: map on the left, list and buttons on the right,
    so "Start" stays on screen on laptops such as 1366×640 and 1024×600. */
@@ -1280,4 +1291,8 @@ body.flight-danger::after { border-width: 8px; box-shadow: inset 0 0 46px 14px #
   .dialog[data-panel="route"] .manifest-details:has(.trace-hint) { display: flex; flex-direction: column; align-items: flex-start; }
   .dialog[data-panel="route"] .manifest-details > :not(button) { align-self: stretch; }
   .dialog[data-panel="route"] .trace-actions { grid-column: 2; grid-row: 2; margin: 0; }
+}
+@media (max-width: 360px) {
+  .dialog[data-panel="dispatch"] header h2 { font-size: 16px; }
+  .dialog[data-panel="dispatch"] header .refresh-orders { padding-inline: 8px; }
 }

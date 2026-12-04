@@ -312,3 +312,24 @@ for (const [width, height] of [[1366, 640], [1024, 600]]) {
     })
   })
 }
+
+test.describe('320px幅で長い言語の注文一覧', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true })
+  for (const lang of ['de', 'ru', 'fr', 'ko']) {
+    test(`${lang}: 題名・更新・閉じると待ち秒数の札が重ならない`, async ({ appPage: p }) => {
+      await p.goto('./?lang=' + lang)
+      await act(p, 'chooseRental').click({ force: true })
+      await expect(act(p, 'start')).toBeEnabled({ timeout: 20000 })
+      await tap(p, 'start')
+      await tap(p, 'refreshOffers')
+      await p.clock.fastForward(100)
+      const header = p.locator('[data-panel=dispatch] header')
+      const box = async (q: string) => (await header.locator(q).boundingBox())!
+      const [title, refresh, close, badge] = await Promise.all(['h2', '[data-act=refreshOffers]', '[data-act=close]', '.cool-left'].map(box))
+      expect(title.x + title.width).toBeLessThanOrEqual(refresh.x + 1)
+      expect(refresh.x + refresh.width).toBeLessThanOrEqual(close.x + 1)
+      expect(badge.x + badge.width).toBeLessThanOrEqual(close.x + 1)
+      expect(await header.evaluate(h => h.scrollWidth <= h.clientWidth)).toBe(true)
+    })
+  }
+})
