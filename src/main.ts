@@ -61,7 +61,8 @@ const baseKeys = {
 }
 const prefs = records.loadPrefs()
 prefs.keys = { ...baseKeys, ...prefs.keys }
-let lang = detect(prefs.lang, navigator.languages),
+const requestedLanguage = new URLSearchParams(location.search).get('lang')
+let lang = detect(requestedLanguage && Object.hasOwn(names, requestedLanguage) ? requestedLanguage : prefs.lang, navigator.languages),
   t = translator(lang),
   kind: ReindeerType = 'medium',
   name = '',
@@ -747,6 +748,11 @@ function act(el: HTMLElement) {
     case 'language':
       lang = d.value as Lang
       prefs.lang = lang
+      if (requestedLanguage !== null) {
+        const url = new URL(location.href)
+        url.searchParams.set('lang', lang)
+        history.replaceState(history.state, '', url)
+      }
       t = translator(lang)
       document.documentElement.lang = lang
       settingsSave()

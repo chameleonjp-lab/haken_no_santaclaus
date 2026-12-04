@@ -19,11 +19,20 @@ async function openPost(page: Page) {
 
 test('home actions and one anonymous play per confirmed rental', async ({ appPage: p }) => {
   await p.goto('./')
-  await expect(p.getByRole('button', { name: 'Xにシェア' })).toBeInViewport({ ratio: 1 })
-  const post = await openPost(p)
-  expect(post.searchParams.get('url')).toBe('https://chameleonjp-lab.github.io/haken_no_santaclaus/')
+  for (const viewport of [{ width: 700, height: 402 }, { width: 402, height: 700 }]) {
+    await p.setViewportSize(viewport)
+    await expect(p.getByRole('button', { name: 'Xにシェア' })).toBeInViewport({ ratio: 1 })
+    const post = await openPost(p)
+    expect(post.searchParams.get('url')).toBe('https://chameleonjp-lab.github.io/haken_no_santaclaus/')
+  }
   await expect(p.locator('[data-lab-ranking]')).toHaveAttribute('href', rankingUrl('ja'))
   await expect(p.locator('[data-lab-ranking]')).toHaveAttribute('target', '_blank')
+  await p.context().route(rankingUrl('ja'), route => route.fulfill({ contentType: 'text/html', body: 'ranking' }))
+  const opened = p.context().waitForEvent('page')
+  await p.locator('[data-lab-ranking]').tap()
+  const ranking = await opened
+  await expect(ranking).toHaveURL(rankingUrl('ja'))
+  await ranking.close()
   expect(await starts(p)).toHaveLength(0)
   await tap(p, 'chooseRental')
   await act(p, 'rental').first().tap()
@@ -45,9 +54,9 @@ test('home actions and one anonymous play per confirmed rental', async ({ appPag
 })
 
 test('legacy ranking bookmark opens the lab detail page', async ({ appPage: p }) => {
-  await p.route(rankingUrl('ja'), route => route.fulfill({ contentType: 'text/html', body: 'ranking' }))
-  await p.goto('./#ranking', { waitUntil: 'commit' })
-  await expect(p).toHaveURL(rankingUrl('ja'))
+  await p.route(rankingUrl('fr'), route => route.fulfill({ contentType: 'text/html', body: 'ranking' }))
+  await p.goto('./?lang=fr#ranking', { waitUntil: 'commit' })
+  await expect(p).toHaveURL(rankingUrl('fr'))
 })
 
 test('T21 T23 T24 T28 languages, stored choices, private share and mobile controls', async ({
@@ -247,5 +256,9 @@ test('短い横画面で内訳を開いても結果のボタン全体が画面�
     const box = await act(game, action).boundingBox()
     expect(box!.y + box!.height).toBeLessThanOrEqual(320)
   }
+  await expect(game.getByTestId('share')).toBeInViewport({ ratio: 1 })
+  await expect(game.locator('[data-lab-ranking]')).toBeInViewport({ ratio: 1 })
+  const post = await openPost(game)
+  expect(post.searchParams.get('text')).toContain(messages.ja.score + ' 0')
   expect(await game.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(320)
 })
