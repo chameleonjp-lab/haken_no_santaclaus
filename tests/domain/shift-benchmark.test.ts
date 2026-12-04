@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DEPOT, HOUSE_BY_ID } from '../../src/content/town'
 import { advanceTo, applyCommand, createReadyState, startRun, type CommandBody, type SlotIndex } from '../../src/domain/game'
+import { awardIndex, referenceShiftScore } from '../../src/domain/awards'
 import { TURN_RATE } from '../../src/domain/manual-flight'
 
 // One reproducible six-minute run. Every refresh, pickup, flight input and return uses the normal commands.
@@ -50,4 +51,6 @@ test('a six-minute four-address route scores 36,572 without repeating an address
   assert.equal(state.receipts.length, 121)
   assert.equal(state.accidents.length + state.thefts.length, 0)
   assert.equal(state.result!.evaluationTotal, 36_572)
+  assert.equal(state.result!.finalScore, referenceShiftScore)
+  assert.equal(awardIndex(state.result!.finalScore), 99)
 })

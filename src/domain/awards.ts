@@ -1,6 +1,6 @@
-// Verified by the route upper bound and the 294-delivery replay in shift-maximum.test.ts.
-export const shiftMaximum = 88_080
-export const highestAwardAt = shiftMaximum - 2_000
+// The six-minute circuit in shift-benchmark.test.ts sets a provisional title threshold.
+export const referenceShiftScore = 36_572
+export const highestAwardAt = referenceShiftScore - 2_000
 
 // Anchor an ordinary seven-delivery shift at title 50; keep the upper tiers for longer streaks.
 const milestones = [[0, 0], [49, 1345], [79, 4500], [89, 12000], [99, highestAwardAt]]
