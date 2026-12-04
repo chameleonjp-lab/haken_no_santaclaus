@@ -129,7 +129,7 @@ test('初回勤務の2個目を届けた瞬間から、その便の残りの操�
   await tap(game, 'start')
   // Make two short straight deliveries. Keep another parcel on board at the second stop.
   for (const delivered of [1, 2]) {
-    const nearby = game.locator('.dispatch-card').filter({ hasText: / · [1-6]\d m · / }).first()
+    const nearby = game.locator('.dispatch-card').filter({ has: game.locator('.request-trip', { hasText: /^[1-6]\d m · / }) }).first()
     for (let i = 0; i < 67 && !await nearby.count(); i++) await tap(game, 'refreshOffers')
     const house = (await nearby.innerText()).match(/[A-H]\d{2}/)![0]
     await nearby.locator('[data-act=accept]').tap({ force: true })

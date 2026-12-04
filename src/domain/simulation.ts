@@ -637,7 +637,7 @@ export function applyCommand(state: RunState, c: Command): Transition {
       finish(s, 'retired', e)
       break
     case 'refreshOffers':
-      refill(s, true)
+      refill(s, 'all')
       break
     case 'acceptOffer': {
       const i = c.payload.slotIndex,
@@ -658,8 +658,7 @@ export function applyCommand(state: RunState, c: Command): Transition {
         parcelId: null,
         pickedUpAt: null,
       }
-      s.offers[i] = null
-      refill(s)
+      refill(s, i)
       break
     }
     case 'receiveParcel': {

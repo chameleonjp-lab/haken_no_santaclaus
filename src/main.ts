@@ -64,6 +64,12 @@ const baseKeys = {
   accept5: 'Digit5',
 }
 const prefs = records.loadPrefs()
+// Older settings may already use Digit4 or Digit5 for another action.
+for (const action of ['accept4', 'accept5'] as const) {
+  if (Object.hasOwn(prefs.keys, action) || !Object.values(prefs.keys).includes(baseKeys[action])) continue
+  const alternate = baseKeys[action].replace('Digit', 'Numpad')
+  prefs.keys[action] = Object.values(prefs.keys).includes(alternate) ? '' : alternate
+}
 prefs.keys = { ...baseKeys, ...prefs.keys }
 const requestedLanguage = new URLSearchParams(location.search).get('lang')
 let lang = detect(requestedLanguage && Object.hasOwn(names, requestedLanguage) ? requestedLanguage : prefs.lang, navigator.languages),

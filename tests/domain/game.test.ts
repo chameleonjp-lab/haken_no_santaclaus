@@ -146,6 +146,16 @@ test('Five slots draw new addresses and gifts across the whole town and respect 
   assert.deepEqual(new Set([...seen.values()].flatMap(gifts => [...gifts])), new Set(GIFTS))
 })
 
+test('Accepting a card replaces its address even when the next draw would repeat it', () => {
+  const s = createReadyState()
+  startRun(s, 'test', 'large', ready, 12)
+  const before = s.offers.map(o => o!.houseId)
+  const id = accept(s)
+  assert.equal(s.orders[id].houseId, before[0])
+  assert.ok(!before.includes(s.offers[0]!.houseId))
+  assert.deepEqual(s.offers.slice(1).map(o => o!.houseId), before.slice(1))
+})
+
 test('T07 T08 T09 T31 warehouse requires a complete manual trace, snaps and copies points, rejects stale maps', () => {
   const s = run()
   const first = accept(s), second = accept(s, 1)

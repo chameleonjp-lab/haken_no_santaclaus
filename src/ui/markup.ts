@@ -272,8 +272,8 @@ export function dispatch(t: Tr, s: RunState) {
     const seconds = Math.ceil(distance / s.rental.forwardSpeed)
     return `<li class="dispatch-card">
       <span class="gift-tile" aria-hidden="true">${icons[o.gift]}</span>
-      <div class="request-copy"><div class="request-meta"><span>#${String(o.n + 1).padStart(3, '0')}</span><time data-exp="${o.expiresAt}">⏱ ${esc(t('offerLeft').replace('{n}', String(Math.ceil(o.expiresAt - s.now))))}</time></div>
-      <h3>${esc(t(o.gift))}</h3><span class="request-trip">${addressBadge(h.id, t)} · ${meters} m · ${esc(t('flightEstimate').replace('{n}', String(seconds)))} · ${deliveryFee(h)} pt</span></div>
+      <div class="request-copy"><div class="request-meta">${addressBadge(h.id, t)}<span>#${String(o.n + 1).padStart(3, '0')}</span><time data-exp="${o.expiresAt}">⏱ ${esc(t('offerLeft').replace('{n}', String(Math.ceil(o.expiresAt - s.now))))}</time></div>
+      <h3>${esc(t(o.gift))}</h3><span class="request-trip">${meters} m · ${esc(t('flightEstimate').replace('{n}', String(seconds)))} · ${deliveryFee(h)} pt</span></div>
       ${button('accept', full ? 'capacityFull' : 'accept', t, 'terminal', `data-index="${i}" data-order="${esc(o.orderId)}"`, full)}</li>`
   }).join('')
   return `<ol class="dispatch-list">${offers}</ol>` + (accepted.length ?
@@ -497,7 +497,7 @@ export function settings(t: Tr, p: Prefs) {
       .map(([name, value]) =>
         btn(
           'bind',
-          esc(options[name]) + ' · ' + esc(value),
+          esc(options[name]) + ' · ' + esc(value || '—'),
           '',
           'data-key="' + esc(name) + '"',
         ),

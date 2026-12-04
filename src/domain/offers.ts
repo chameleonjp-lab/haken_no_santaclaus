@@ -1,5 +1,5 @@
 import { GIFTS, HOUSES } from '../content/town'
-import type { OfferSlots, RunState } from './types'
+import type { OfferSlots, RunState, SlotIndex } from './types'
 
 export const emptyOffers = (): OfferSlots => [null, null, null, null, null]
 
@@ -16,20 +16,21 @@ function excludeNeighbors(unavailable: Set<string>, id: string) {
     unavailable.add(block + String(neighbor).padStart(2, '0'))
 }
 
-export function refill(s: RunState, replaceAll = false) {
-  if (!replaceAll && s.offers.every(o => o && o.expiresAt > s.now)) return
+export function refill(s: RunState, replace?: 'all' | SlotIndex) {
+  if (replace === undefined && s.offers.every(o => o && o.expiresAt > s.now)) return
 
   // Each replacement must also differ from every address on the outgoing board.
   const unavailable = new Set(s.offers.flatMap(o => o ? [o.houseId] : []))
   for (const order of Object.values(s.orders))
     if (order.phase === 'awaitingPickup' || order.phase === 'carrying')
       excludeNeighbors(unavailable, order.houseId)
-  for (const offer of s.offers)
-    if (!replaceAll && offer && offer.expiresAt > s.now)
+  const keep = (i: number) => replace !== 'all' && replace !== i && (s.offers[i]?.expiresAt ?? 0) > s.now
+  for (const [i, offer] of s.offers.entries())
+    if (offer && keep(i))
       excludeNeighbors(unavailable, offer.houseId)
 
-  for (const [i, old] of s.offers.entries()) {
-    if (!replaceAll && old && old.expiresAt > s.now) continue
+  for (const i of s.offers.keys()) {
+    if (keep(i)) continue
     const candidates = HOUSES.filter(h => !unavailable.has(h.id))
     const house = candidates[drawIndex(s, candidates.length)]
     const n = s.nextOrderIndex++
