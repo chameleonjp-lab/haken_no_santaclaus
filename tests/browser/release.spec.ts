@@ -62,7 +62,7 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   const lastOffers = await act(p, 'accept').evaluateAll((buttons) =>
     buttons.map((b) => b.getAttribute('data-order')),
   )
-  const lastCargo = await p.locator('.cargo b').innerText()
+  const lastCargo = await p.locator('.hud').first().innerText()
   await p.evaluate(() => window.dispatchEvent(new Event('hold-test-frame')))
   await p.clock.fastForward(100)
   await tap(p, 'dispatch')
@@ -76,7 +76,7 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   const pad = (await p.locator('#stick').boundingBox())!
   expect(Math.abs(pad.x + pad.width / 2 - origin.x)).toBeLessThan(1)
   await p.mouse.move(origin.x + 25, origin.y)
-  await expect(p.locator('.cargo b')).toHaveText(lastCargo)
+  await expect(p.locator('.hud').first()).toHaveText(lastCargo)
   await p.evaluate(() => window.dispatchEvent(new Event('release-test-frame')))
   await p.clock.fastForward(201)
   await expect(act(p, 'resume')).toBeVisible()
@@ -84,7 +84,7 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await p.keyboard.up('ArrowLeft')
   await expect(p.locator('[data-clock]')).toHaveText(lastClock)
   await tap(p, 'resume')
-  await expect(p.locator('.cargo b')).toHaveText(lastCargo)
+  await expect(p.locator('.hud').first()).toHaveText(lastCargo)
   await expect(p.locator('[data-clock]')).toHaveText(lastClock)
   expect(
     await act(p, 'accept').evaluateAll((buttons) =>
@@ -103,7 +103,7 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
   await expect(p.getByRole('dialog')).toBeVisible()
   await p.keyboard.press('3')
   await p.clock.fastForward(50)
-  await expect(p.locator('.cargo b')).toContainText(/1.*1.*4/)
+  await expect(p.locator('.load-slots')).toHaveAttribute('aria-label', /2 \/ 4/)
   await tap(p, 'refreshOffers')
   await p.clock.fastForward(20)
   await tap(p, 'close')
@@ -123,26 +123,19 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
     await p.clock.fastForward(200)
   }
   await p.keyboard.up('ArrowUp')
-  await expect(p.locator('.hud')).toContainText('1 / 8')
+  await expect(p.locator('.hud .quota-chips[aria-label="1 / 8"]').first()).toBeVisible()
   await expect(act(p, 'skipReturn')).toBeVisible()
   await p.locator('#shell').focus()
   await p.keyboard.press('Enter')
   await expect(act(p, 'skipReturn')).toBeVisible()
-  await tap(p, 'sightsee')
-  // A requested switch takes effect at the next route connection.
-  for (let i = 0; i < 100 && !(await act(p, 'returnNormally').count()); i++)
-    await p.clock.fastForward(200)
-  await expect(act(p, 'returnNormally')).toBeVisible()
+  // The night view is a reward on the result screen. During the shift the sleigh simply flies home.
+  await expect(act(p, 'sightsee')).toHaveCount(0)
   await tap(p, 'route')
   await expect(p.locator('.map')).toBeVisible()
   await tap(p, 'close')
-  await tap(p, 'returnNormally')
-  for (let i = 0; i < 200 && !(await act(p, 'sightsee').count()); i++)
+  for (let i = 0; i < 300 && !(await p.locator('[data-panel=dispatch]').count()); i++)
     await p.clock.fastForward(200)
-  await expect(act(p, 'sightsee')).toBeVisible()
-  await tap(p, 'skipReturn')
   await expect(act(p, 'skipReturn')).toHaveCount(0)
-  await p.clock.fastForward(16)
   await expect(p.locator('[data-panel=dispatch] .accepted-list li')).toHaveCount(1)
   await tap(p, 'loadOrders')
   await expect(p.locator('[data-panel=route] .stops li')).toHaveCount(1)

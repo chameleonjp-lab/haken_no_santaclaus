@@ -56,17 +56,15 @@ for (const [width, height] of [[568, 320], [700, 402]]) {
         await depart(game)
         for (const node of [game.locator('.hud'), act(game, 'pause'), act(game, 'dispatch'),
           game.locator('.flight-nav .mini'), game.locator('[data-guide]'), game.locator('.drive-help'),
-          game.locator('.cargo'), act(game, 'route')]) await fits(node, width, height)
+          act(game, 'route')]) await fits(node, width, height)
+        // In flight the cargo count stays on the sleigh, not in a corner panel.
+        await expect(game.locator('.cargo')).toHaveCount(0)
         const mini = await game.locator('.mini').boundingBox()
         expect(mini!.width).toBeGreaterThanOrEqual(68)
         expect((await game.locator('[data-guide]').boundingBox())!.width).toBeGreaterThanOrEqual(80)
         expect(await game.locator('[data-guide]').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
         const nav = (await game.locator('.flight-nav').boundingBox())!
-        const cargo = (await game.locator('.cargo').boundingBox())!
         expect(nav.x).toBeLessThan(20)
-        expect(cargo.x + cargo.width).toBeGreaterThan(width - 20)
-        expect(nav.y).toBe(cargo.y)
-        expect(nav.x + nav.width).toBeLessThan(cargo.x)
         const offers = (await game.locator('.hud').boundingBox())!
         expect(nav.y - (offers.y + offers.height)).toBeLessThan(10)
         const dock = (await game.locator('.work-bottom').boundingBox())!
@@ -95,7 +93,7 @@ test.describe('キーボード操縦', () => {
     await press(game, 'close')
     await press(game, 'help')
     await expect(game.locator('.help-steps')).toContainText('W / ↓')
-    await expect(game.locator('.help-steps')).not.toContainText('指を置き')
+    await expect(game.locator('.help-steps')).not.toContainText('指を置い')
     await press(game, 'close')
     await press(game, 'start')
     await collectParcel(game, 2)

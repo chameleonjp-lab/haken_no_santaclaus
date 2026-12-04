@@ -76,6 +76,11 @@ test('legacy ranking bookmark opens the lab detail page', async ({ appPage: p })
 test('T21 T23 T24 T28 languages, stored choices, private share and mobile controls', async ({
   game: p,
 }) => {
+  // The rental screen only chooses a reindeer. The name and sharing stay on the home screen.
+  await expect(p.locator('#name')).toHaveCount(0)
+  await expect(p.getByTestId('share')).toHaveCount(0)
+  await expect(p.locator('[data-lab-ranking]')).toHaveCount(0)
+  await tap(p, 'home')
   await expect(act(p, 'lang')).toContainText('言語')
   await p.locator('#name').fill('PrivateName')
   const link = await openPost(p)
@@ -304,11 +309,11 @@ for (const viewport of [{ width: 402, height: 700 }, { width: 700, height: 402 }
     await name.fill('ゆき')
     await act(page, 'chooseRental').tap()
     await expect(act(page, 'start')).toBeEnabled({ timeout: 20000 })
-    await checkName()
-    await expect(name).toHaveValue('ゆき')
+    await expect(name).toHaveCount(0)
     await checkScene()
 
     await act(page, 'home').tap()
+    await expect(name).toHaveValue('ゆき')
     await expect(page.locator('.ticket')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     await expect(page.locator('.ticket')).toHaveCSS('border-top-width', '0px')
     await expect(page.locator('.ticket')).toHaveCSS('box-shadow', 'none')
