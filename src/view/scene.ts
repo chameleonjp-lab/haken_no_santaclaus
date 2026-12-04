@@ -927,8 +927,7 @@ export class NightScene {
     this.playerMarker.position.copy(this.player.position)
     this.playerMarker.position.y += 0.025
     this.animateCrowd(t, v.flight?.mode === 'sightseeing')
-    const receipt = s.receipts.at(-1),
-      theft = s.thefts.at(-1)
+    const receipt = s.receipts.at(-1)
     const deliveryAge = t - (receipt?.deliveredAt ?? -Infinity)
     let deliverySide = 1
     if (deliveryAge < .72 && receipt) {
@@ -938,8 +937,6 @@ export class NightScene {
       // Keep the gesture aimed at the release side even after passing over the roof.
       deliverySide = (house.x - origin.x) * Math.cos(yaw) - (house.z - origin.z) * Math.sin(yaw) < 0 ? -1 : 1
     }
-    const look = 15 * deliverySide * pulse(deliveryAge, .12, .72) +
-      18 * pulse(t - (theft?.at ?? -Infinity), .16, .55)
     const returning = !!flight && flight.mode !== 'delivery'
     if (flight) this.flightDistance = flight.distance
     const strideTime = gaitTime(s, kind, t, progress, this.flightDistance)
@@ -973,7 +970,6 @@ export class NightScene {
         deliveryAge,
         deliverySide,
         accident,
-        look,
         snatch,
         returning,
         sightseeing: flight?.mode === 'sightseeing',

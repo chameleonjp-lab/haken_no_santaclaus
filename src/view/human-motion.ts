@@ -19,7 +19,6 @@ export interface HumanFrame {
   deliverySide?: number
   snatch?: number
   accident: number
-  look: number
   returning: boolean
   sightseeing: boolean
 }
@@ -163,8 +162,7 @@ export class HumanMotion {
           : f.phase === 'summoning'
             ? ramp(0, 0.18, f.progress)
             : 0
-    const turn =
-      f.look + (f.sightseeing ? 15 * Math.sin((TAU * f.time) / 3) : 0)
+    const turn = f.sightseeing ? 15 * Math.sin((TAU * f.time) / 3) : 0
     const step =
       f.phase === 'boarding'
         ? pulse(f.progress, 0.16, 0.38)
@@ -232,7 +230,8 @@ export class HumanMotion {
       supportWeight *= 1 - Math.max(gather, cast, snatch)
       r.turn('Chest', 8 * climb + 18 * brace - 14 * snatch,
         -17 * lateral + side * (16 * cast - 10 * gather) + 32 * snatch, 9 * lateral)
-      r.turn('Head', -13 * climb + 14 * brace + 12 * cast, -20 * lateral + 35 * snatch, -7 * brace)
+      const roofLook = side * 15 * pulse(age, .12, .72) * free
+      r.turn('Head', -13 * climb + 14 * brace + 12 * cast, -20 * lateral + roofLook + 53 * snatch, -7 * brace)
       r.turn('UpperArm_L', -26 * climb - 34 * brace, 12 * lateral, -12 * lateral)
       r.turn('Forearm_L', -16 * lateral - 38 * brace)
       r.turn('UpperArm_R', 24 * gather - 58 * cast + 22 * snatch,
