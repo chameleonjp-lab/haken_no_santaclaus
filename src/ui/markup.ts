@@ -447,19 +447,8 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
       }).join('<br>') + '</div>') + '</li>'
     ).join('') + '</ol>' +
     (waiting.length ? '<h3>' + esc(t('waiting')) + '</h3>' : '') +
-    waiting.map(
-        (o) =>
-          '<p>#' +
-          (o.n + 1) +
-          '　' +
-          readOrder(o.houseId, t) +
-          ' · ' +
-          icons[o.gift] +
-          ' ' +
-          esc(t(o.gift)) +
-          '</p>',
-      )
-      .join('') + '</div>'
+    waiting.map(o => '<p>#' + (o.n + 1) + '　' + addressBadge(o.houseId, t) +
+      (s.vehicle.phase === 'warehouse' ? '' : ' · ' + icons[o.gift] + ' ' + esc(t(o.gift))) + '</p>').join('') + '</div>'
   )
 }
 export function settings(t: Tr, p: Prefs) {

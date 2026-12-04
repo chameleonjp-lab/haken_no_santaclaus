@@ -83,7 +83,7 @@ export function startRun(
   runId: string,
   type: ReindeerType,
   ready: { scene: boolean; input: boolean; content: boolean },
-  offerSeed: number,
+  offerSeed = Number.parseInt(runId.slice(0, 8), 16) >>> 0,
 ): Transition {
   const effects: Effect[] = []
   if (

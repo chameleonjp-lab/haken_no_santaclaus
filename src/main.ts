@@ -808,13 +808,12 @@ function act(el: HTMLElement) {
         contentReady
       ) {
         lastFrame = lastClock = performance.now()
-        const runId = crypto.randomUUID()
         effects(
-          startRun(s, runId, kind, {
+          startRun(s, crypto.randomUUID(), kind, {
             scene: true,
             content: true,
             input: true,
-          }, Number.parseInt(runId.slice(0, 8), 16)).effects,
+          }).effects,
         )
         window.scrollTo(0, 0)
         shell.focus({ preventScroll: true })
