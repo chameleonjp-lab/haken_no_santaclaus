@@ -7,6 +7,7 @@ export {
   quoteReturn,
   liveScore,
   hasOrderSpace,
+  steeringLocked,
 } from './simulation'
 export {
   HOUSES,

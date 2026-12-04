@@ -99,6 +99,8 @@ export type CollisionEpisode = {
   armed: boolean
   clearSince: Sec | null
   recoveringUntil: Sec | null
+  // After a wall hit the sleigh keeps flying straight away from the tower until this time.
+  steerAwayUntil?: Sec | null
   touchingIds: readonly Id[]
 }
 export type Attack = {

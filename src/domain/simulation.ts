@@ -11,7 +11,7 @@ import {
   RENTALS,
   samplePath,
 } from '../content/town'
-import { ATTACK_END, boardingSeconds, summonSeconds, STRIKE_DELAY, LUNGE_DURATION, REFRESH_COOLDOWN, RULES_VERSION, SCENARIO_ID, speedBonus, ACCIDENT_PENALTY, THEFT_PENALTY } from './rules'
+import { ATTACK_END, boardingSeconds, summonSeconds, STRIKE_DELAY, LUNGE_DURATION, REFRESH_COOLDOWN, RULES_VERSION, SCENARIO_ID, speedBonus, ACCIDENT_PENALTY, ACCIDENT_STUN, STEER_AWAY, THEFT_PENALTY } from './rules'
 import { emptyOffers, refill } from './offers'
 import { enemyContact, enemyHand } from './ambush'
 import { roofEntry, sweepContacts } from './geometry'
@@ -43,8 +43,12 @@ const resetCollision = () => ({
   armed: true,
   clearSince: null,
   recoveringUntil: null,
+  steerAwayUntil: null,
   touchingIds: [],
 })
+// Steering input is ignored while stopped after a tower hit and while flying away from it.
+export const steeringLocked = (s: RunState) =>
+  s.collision.recoveringUntil !== null || (s.collision.steerAwayUntil ?? -Infinity) > s.now + EPS
 export function createReadyState(): RunState {
   return {
     phase: 'ready',
@@ -467,7 +471,7 @@ function collide(s: RunState, f: Flight, contacts: ReturnType<typeof sweepContac
     s.accidents.push(accident)
     effects.push({ type: 'accident', accident })
     s.collision.armed = false
-    s.collision.recoveringUntil = clean(s.now + 0.4)
+    s.collision.recoveringUntil = clean(s.now + ACCIDENT_STUN)
     f.input = ZERO
     s.attacks.active.length = 0
     s.attacks.eligibleSec = 0
@@ -485,6 +489,21 @@ function collide(s: RunState, f: Flight, contacts: ReturnType<typeof sweepContac
     const p = s.vehicle.position
     s.vehicle.position = { x: p.x + n.x * 0.15, y: p.y + n.y * 0.15, z: p.z + n.z * 0.15 }
   }
+  if (!s.collision.recoveringUntil || s.collision.recoveringUntil <= s.now) return
+  // A wall hit points the nose at least 30 degrees away from the wall and holds it there,
+  // so steering back toward the house does not hit the same tower again at once.
+  const out = simultaneous.reduce((sum, {normal: n}) => ({ x: sum.x + n.x, z: sum.z + n.z }), { x: 0, z: 0 })
+  const outLength = Math.hypot(out.x, out.z)
+  if (outLength < EPS) return
+  const nx = out.x / outLength, nz = out.z / outLength
+  const v = s.vehicle.forward
+  const along = v.x * nx + v.z * nz
+  if (along < 0.5) {
+    const tx = v.x - along * nx, tz = v.z - along * nz, tl = Math.hypot(tx, tz)
+    s.vehicle.forward = tl < EPS ? { x: nx, y: 0, z: nz }
+      : { x: tx / tl * Math.sqrt(0.75) + nx * 0.5, y: 0, z: tz / tl * Math.sqrt(0.75) + nz * 0.5 }
+  }
+  s.collision.steerAwayUntil = clean(s.collision.recoveringUntil + STEER_AWAY)
 }
 
 function guide(s: RunState, f: Flight) {
@@ -731,7 +750,7 @@ export function applyCommand(state: RunState, c: Command): Transition {
       }
       break
     case 'setEvasion':
-      if (f?.mode === 'delivery' && s.collision.recoveringUntil === null) {
+      if (f?.mode === 'delivery' && !steeringLocked(s)) {
         const { lateral, vertical } = c.payload,
           n = Math.max(1, Math.hypot(lateral, vertical))
         if (Number.isFinite(n))

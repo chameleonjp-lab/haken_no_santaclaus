@@ -12,6 +12,7 @@ import {
   applyCommand,
   validateContent,
   hasOrderSpace,
+  steeringLocked,
   type CommandBody,
   type Effect,
   type ReindeerType,
