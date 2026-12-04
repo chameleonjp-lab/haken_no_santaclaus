@@ -18,6 +18,16 @@ test('更新は空き注文だけを入れ替え、受注済みのプレゼン�
   await tap(game, 'refreshOffers')
   const after = await orders()
   expect(after.every(id => !before.includes(id))).toBe(true)
+  // The greyed-out refresh button counts down the seconds until it can be pressed again.
+  const refresh = act(game, 'refreshOffers')
+  await game.clock.fastForward(100)
+  await expect(refresh).toBeDisabled()
+  await expect(refresh.locator('.cool-left')).toHaveText(/^3\s?秒$/)
+  await game.clock.fastForward(1000)
+  await expect(refresh.locator('.cool-left')).toHaveText(/^2\s?秒$/)
+  await game.clock.fastForward(2000)
+  await expect(refresh).toBeEnabled()
+  await expect(refresh.locator('.cool-left')).toBeHidden()
   await expect(game.locator('.cargo b')).toContainText('運搬中 1')
   await tap(game, 'close')
   await expect(act(game, 'accept')).toHaveCount(0)
@@ -283,4 +293,43 @@ test.describe('更新前から数字キーを変更していたパソコン', ()
     await appPage.keyboard.press('Numpad4')
     await expect(appPage.locator('.accepted-list .area-badge')).toHaveText(fourth)
   })
+})
+
+for (const [width, height] of [[1366, 640], [1024, 600]]) {
+  test.describe(`低いパソコン画面 ${width}×${height}`, () => {
+    test.use({ hasTouch: false, viewport: { width, height } })
+    test('ルートを描いた後の出発ボタンが画面の中にあり、押せる', async ({ game }) => {
+      await act(game, 'start').click()
+      for (let i = 0; i < 3; i++) await act(game, 'accept').first().click()
+      await act(game, 'loadOrders').click()
+      await traceStops(game)
+      const start = act(game, 'confirm')
+      const box = (await start.boundingBox())!
+      expect(box.y + box.height).toBeLessThanOrEqual(height)
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      await start.click()
+      await expect(game.locator('[data-panel=route]')).toHaveCount(0)
+    })
+  })
+}
+
+test.describe('320px幅で長い言語の注文一覧', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true })
+  for (const lang of ['de', 'ru', 'fr', 'ko']) {
+    test(`${lang}: 題名・更新・閉じると待ち秒数の札が重ならない`, async ({ appPage: p }) => {
+      await p.goto('./?lang=' + lang)
+      await act(p, 'chooseRental').click({ force: true })
+      await expect(act(p, 'start')).toBeEnabled({ timeout: 20000 })
+      await tap(p, 'start')
+      await tap(p, 'refreshOffers')
+      await p.clock.fastForward(100)
+      const header = p.locator('[data-panel=dispatch] header')
+      const box = async (q: string) => (await header.locator(q).boundingBox())!
+      const [title, refresh, close, badge] = await Promise.all(['h2', '[data-act=refreshOffers]', '[data-act=close]', '.cool-left'].map(box))
+      expect(title.x + title.width).toBeLessThanOrEqual(refresh.x + 1)
+      expect(refresh.x + refresh.width).toBeLessThanOrEqual(close.x + 1)
+      expect(badge.x + badge.width).toBeLessThanOrEqual(close.x + 1)
+      expect(await header.evaluate(h => h.scrollWidth <= h.clientWidth)).toBe(true)
+    })
+  }
 })

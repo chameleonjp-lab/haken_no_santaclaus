@@ -109,26 +109,11 @@ test.describe('最初のクランプス', () => {
     for (const first of [true, false]) {
       await tap(game, 'start')
       const intro = game.locator('[data-panel=krampus]')
-      if (first) {
-        // Before the introduction, the whole first sortie is for steering and delivering.
-        await act(game, 'accept').nth(2).tap({ force: true })
-        await tap(game, 'loadOrders')
-        await traceStops(game)
-        await tap(game, 'confirm')
-        await game.clock.fastForward(3800)
-        for (let i = 0; i < 250 && !await act(game, 'skipReturn').count(); i++) {
-          await expect(game.locator('body')).not.toHaveClass(/flight-danger/)
-          await game.clock.fastForward(200)
-        }
-        await expect(intro).toHaveCount(0)
-        await tap(game, 'skipReturn')
-        await expect(game.locator('[data-panel=dispatch]')).toBeVisible()
-      }
       await act(game, 'accept').nth(2).tap({ force: true })
       await tap(game, 'loadOrders')
       await traceStops(game)
       await tap(game, 'confirm')
-      await game.clock.fastForward(first ? 1800 : 3800)
+      await game.clock.fastForward(3800)
       for (let i = 0; i < 23; i++) await game.clock.fastForward(200)
       if (!first) {
         await expect(game.locator('.drive-help')).toHaveCount(0)

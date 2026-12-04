@@ -368,6 +368,17 @@ export function updateTimes(t: Tr, s: RunState) {
     const wait = Math.max(0, s.refreshReadyAt - s.now)
     refresh.disabled = wait > 1e-6
     refresh.style.setProperty('--cool', (wait / REFRESH_COOLDOWN).toFixed(3))
+    // Show how long until another refresh, so a greyed-out button does not look broken.
+    const left = wait > 1e-6 ? new Intl.NumberFormat(document.documentElement.lang, {
+      style: 'unit', unit: 'second', unitDisplay: 'short' }).format(Math.ceil(wait - 1e-6)) : ''
+    let badge = refresh.querySelector<HTMLElement>('.cool-left')
+    if (left && !badge) {
+      badge = document.createElement('span')
+      badge.className = 'cool-left'
+      refresh.append(badge)
+    }
+    if (badge && badge.textContent !== left) badge.textContent = left
+    badge?.toggleAttribute('hidden', !left)
   }
   const c = document.querySelector('[data-clock]')
   if (c) {

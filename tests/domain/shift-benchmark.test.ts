@@ -36,12 +36,7 @@ test('award bands: casual shifts stay below the top title, careful ones sometime
   assert.ok(median(grinder) < median(skilled), grinder + ' / ' + skilled)
 })
 
-test('before the Krampus introduction, the whole first sortie flies without enemies', () => {
-  for (const rental of ['small', 'large'] as const) {
-    const calm = play('casual', rental, 4242, 1.6, 15, true).enemies
-    const usual = play('casual', rental, 4242).enemies
-    assert.equal(calm[0], 0, rental)
-    assert.ok(usual[0] > 0, rental + ' ' + usual)
-    assert.ok(calm.slice(1).some(n => n > 0), rental + ' ' + calm)
-  }
+test('enemies appear from the first sortie', () => {
+  for (const rental of ['small', 'large'] as const)
+    assert.ok(play('casual', rental, 4242).enemies[0] > 0, rental)
 })

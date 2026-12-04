@@ -16,10 +16,10 @@ const distance = (id: string) => {
 }
 
 // overhead: seconds a person spends reading the board and drawing the route before each takeoff.
-export function play(style: Style, rental: ReindeerType, seed: number, hold = 1.6, overhead = style === 'casual' ? 15 : 7, calm = false) {
+export function play(style: Style, rental: ReindeerType, seed: number, hold = 1.6, overhead = style === 'casual' ? 15 : 7) {
   const s = createReadyState()
-  startRun(s, 'cal', rental, { scene: true, input: true, content: true }, seed, calm)
-  // Enemies seen on each sortie, to check the calm first sortie.
+  startRun(s, 'cal', rental, { scene: true, input: true, content: true }, seed)
+  // Enemies seen on each sortie.
   const enemies: number[] = []
   let seq = 0
   const send = (body: CommandBody) => applyCommand(s, { ...body, runId: 'cal', id: String(++seq), at: s.now })
