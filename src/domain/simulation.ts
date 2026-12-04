@@ -62,7 +62,6 @@ export function createReadyState(): RunState {
     offerSeed: 0,
     offers: emptyOffers(),
     refreshReadyAt: 0,
-    calmFirstSortie: false,
     orders: {},
     parcels: {},
     currentSortie: null,
@@ -90,7 +89,6 @@ export function startRun(
   type: ReindeerType,
   ready: { scene: boolean; input: boolean; content: boolean },
   offerSeed = Number.parseInt(runId.slice(0, 8), 16) >>> 0,
-  calmFirstSortie = false,
 ): Transition {
   const effects: Effect[] = []
   if (
@@ -105,7 +103,6 @@ export function startRun(
     state.runId = runId
     state.rental = RENTALS[type]
     state.offerSeed = offerSeed
-    state.calmFirstSortie = calmFirstSortie
     refill(state)
     effects.push({ type: 'started', runId })
   }
@@ -339,12 +336,6 @@ function attacks(s: RunState, e: Effect[], contactTimes?: ReadonlyMap<Attack, nu
       a.phase = 'lunge'
   }
   if (s.attacks.active[0] && s.now >= s.attacks.active[0].endsAt - EPS) s.attacks.active.shift()
-  // A first-time pilot learns to steer and deliver on the first sortie before any enemy appears.
-  const sortie = s.currentSortie
-  if (s.calmFirstSortie && sortie && sortie.departedAt === s.firstDepartureAt) {
-    s.attacks.eligibleSec = 0
-    return
-  }
   if (!s.collision.armed || s.attacks.active.length >= 2 || s.attacks.eligibleSec < warningDelay(s) - EPS) return
   const lastOrderId = s.route.stops.at(-1)?.orderIds.at(-1)
   const target = lastOrderId && s.orders[lastOrderId]

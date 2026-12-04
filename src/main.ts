@@ -835,12 +835,11 @@ function act(el: HTMLElement) {
       ) {
         lastFrame = lastClock = performance.now()
         effects(
-          // Before the Krampus introduction, the first sortie is for learning to steer.
           startRun(s, crypto.randomUUID(), kind, {
             scene: true,
             content: true,
             input: true,
-          }, undefined, !krampusSeen).effects,
+          }).effects,
         )
         window.scrollTo(0, 0)
         shell.focus({ preventScroll: true })

@@ -1256,3 +1256,28 @@ body.flight-danger::after { border-width: 8px; box-shadow: inset 0 0 46px 14px #
   .rental em { font-size: 10px; }
   .rental .boxes i { width: 7px; height: 7px; }
 }
+
+/* Seconds until the order list can be refreshed again. */
+.refresh-orders .cool-left { margin-left: .4em; padding: 0 .4em; border-radius: 999px; background: #f4d35e; color: #1b2a22; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.refresh-orders .cool-left[hidden] { display: none; }
+
+/* Wide screens taller than a phone: map on the left, list and buttons on the right,
+   so "Start" stays on screen on laptops such as 1366×640 and 1024×600. */
+@media (orientation: landscape) and (min-height: 521px) {
+  .dialog[data-panel="route"] { width: min(1100px, 100%); height: 100%; }
+  .dialog[data-panel="route"] .dialog-body {
+    flex: 1; min-height: 0; overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 8px 16px;
+    padding: 10px 14px;
+  }
+  .dialog[data-panel="route"] .map-slot { grid-column: 1; grid-row: 1 / 3; display: grid; place-items: center; container-type: size; }
+  .dialog[data-panel="route"] .map-slot .map { width: 100cqmin; }
+  .dialog[data-panel="route"] .manifest-details { display: block; grid-column: 2; grid-row: 1; overflow-y: auto; overscroll-behavior: contain; }
+  .dialog[data-panel="route"] .manifest-details .trace-hint { margin: 0 0 6px; order: -1; }
+  .dialog[data-panel="route"] .manifest-details:has(.trace-hint) { display: flex; flex-direction: column; align-items: flex-start; }
+  .dialog[data-panel="route"] .manifest-details > :not(button) { align-self: stretch; }
+  .dialog[data-panel="route"] .trace-actions { grid-column: 2; grid-row: 2; margin: 0; }
+}

@@ -18,6 +18,16 @@ test('更新は空き注文だけを入れ替え、受注済みのプレゼン�
   await tap(game, 'refreshOffers')
   const after = await orders()
   expect(after.every(id => !before.includes(id))).toBe(true)
+  // The greyed-out refresh button counts down the seconds until it can be pressed again.
+  const refresh = act(game, 'refreshOffers')
+  await game.clock.fastForward(100)
+  await expect(refresh).toBeDisabled()
+  await expect(refresh.locator('.cool-left')).toHaveText(/^3\s?秒$/)
+  await game.clock.fastForward(1000)
+  await expect(refresh.locator('.cool-left')).toHaveText(/^2\s?秒$/)
+  await game.clock.fastForward(2000)
+  await expect(refresh).toBeEnabled()
+  await expect(refresh.locator('.cool-left')).toBeHidden()
   await expect(game.locator('.cargo b')).toContainText('運搬中 1')
   await tap(game, 'close')
   await expect(act(game, 'accept')).toHaveCount(0)
@@ -284,3 +294,21 @@ test.describe('更新前から数字キーを変更していたパソコン', ()
     await expect(appPage.locator('.accepted-list .area-badge')).toHaveText(fourth)
   })
 })
+
+for (const [width, height] of [[1366, 640], [1024, 600]]) {
+  test.describe(`低いパソコン画面 ${width}×${height}`, () => {
+    test.use({ hasTouch: false, viewport: { width, height } })
+    test('ルートを描いた後の出発ボタンが画面の中にあり、押せる', async ({ game }) => {
+      await act(game, 'start').click()
+      for (let i = 0; i < 3; i++) await act(game, 'accept').first().click()
+      await act(game, 'loadOrders').click()
+      await traceStops(game)
+      const start = act(game, 'confirm')
+      const box = (await start.boundingBox())!
+      expect(box.y + box.height).toBeLessThanOrEqual(height)
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      await start.click()
+      await expect(game.locator('[data-panel=route]')).toHaveCount(0)
+    })
+  })
+}
