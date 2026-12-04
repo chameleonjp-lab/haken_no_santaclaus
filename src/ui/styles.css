@@ -421,7 +421,6 @@ h2 {
 .dialog[data-panel="route"] { width: min(900px, 100%); height: 100%; max-height: 100%; }
 .dialog[data-panel="route"] .map { width: min(100%, 65dvh); }
 .dialog[data-panel="route"] .dialog-body { padding: 6px; }
-.warning,
 .cargo,
 .work-actions > b {
   background: #183c36ed;
@@ -430,11 +429,6 @@ h2 {
   border-radius: 8px;
   padding: 8px 13px;
   font-size: 13px;
-}
-.warning {
-  background: #7e2e27;
-  box-shadow: 0 0 0 2px #ffda97;
-  align-self: center;
 }
 .work-bottom {
   margin-top: auto;
@@ -854,10 +848,8 @@ dd {
   .working #surface { gap: 4px; }
   .hud, .work-bottom { width: 100%; }
   .hud { padding-block: 2px; }
-  .warning { padding: 3px 10px; }
   .flight-nav .mini { width: clamp(68px, 19dvh, 90px); }
   .flight-nav [data-guide] {
-    min-width: 80px;
     padding: 3px 5px;
     font-size: 12px;
   }
@@ -935,10 +927,6 @@ dd {
   }
 }
 
-.warning { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.warning .threat-row { display: block; }
-.warning b { font-size: 1.65em; line-height: .85; vertical-align: middle; }
-[data-contact] { font-variant-numeric: tabular-nums; }
 [data-claimed]:empty { display: none; }
 .cargo { flex-wrap: wrap; }
 #toast { white-space: pre-line; }
@@ -1043,8 +1031,6 @@ dd {
   .ledger { max-height: 32dvh; }
 }
 
-.terminal-warning { align-self: stretch; flex: none; margin: 3px 8px; }
-.terminal-warning strong { margin-inline-start: .55em; }
 @media (orientation: landscape) and (max-height: 520px) {
   .finished { grid-template-rows: minmax(0, 1fr); }
   .finished #surface { min-height: 0; grid-template-rows: minmax(0, 1fr); }
@@ -1076,9 +1062,9 @@ dd {
   overflow-wrap: anywhere;
 }
 .flight-nav { max-width: 62%; flex-shrink: 0; }
-.flight-nav [data-guide] { min-width: 0; overflow-wrap: anywhere; }
+.flight-nav [data-guide] { min-width: 80px; overflow-wrap: anywhere; }
 .flight-nav [data-guide] b { flex-wrap: wrap; }
-body:has(.working .warning)::after {
+body.flight-danger::after {
   content: "";
   position: fixed;
   inset: 0;
@@ -1101,7 +1087,6 @@ body:has(.working .warning)::after {
   .points-ledger > :nth-child(5) { animation-delay: .60s; }
 }
 
-#shell[inert] .warning { visibility: hidden; }
 
 .dispatch-footer [data-act="loadOrders"] { margin-inline-start: auto; }
 #toast[data-event="accident"], #toast[data-event="stolen"] {

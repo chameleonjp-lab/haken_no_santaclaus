@@ -41,3 +41,20 @@ test('四方向の敵は警告の方向から進み、直進時の最初の接�
     }
   }
 })
+
+test('接近中も毎回いまの進路を見て、回避・再接近・すれ違いを区別する', () => {
+  const now = attack.warnedAt + 1
+  const z = 12 * (attack.strikeAt - now)
+  assert.ok(Number.isFinite(predictedContact(attack, now, pose(0, 12, z), 12, 'medium')))
+  assert.equal(predictedContact(attack, now, pose(0, 15, z), 12, 'medium'), Infinity)
+  assert.equal(predictedContact(attack, now, { ...pose(0, 12, z), forward: { x: 1, y: 0, z: 0 } }, 12, 'medium'), Infinity)
+  assert.ok(Number.isFinite(predictedContact(attack, now, pose(0, 12, z), 12, 'medium')))
+  assert.equal(predictedContact(attack, attack.strikeAt + .3, pose(0, 12, -10), 12, 'medium'), Infinity)
+})
+
+test('町の端でソリの前進が止まっても、横から当たる敵の警告を保つ', () => {
+  const atEdge = { ...pose(239, 12, 0), forward: { x: 1, y: 0, z: 0 } }
+  const crossing = { ...attack, impact: { x: 239, y: 12, z: 0 } }
+  const contact = predictedContact(crossing, attack.warnedAt, atEdge, 12, 'medium')
+  assert.ok(contact > attack.warnedAt && contact < attack.strikeAt)
+})

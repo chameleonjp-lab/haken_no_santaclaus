@@ -93,11 +93,14 @@ export function updateFlightMap(s: RunState) {
     if (next && guide) {
       if (house && map.classList.contains('mini')) {
         const xs = [pos.x, next.x, house.x], zs = [pos.z, next.z, house.z]
-        const width = (axis: number[]) => Math.max(...axis) - Math.min(...axis) + 32
-        const span = Math.min(2*TOWN_LIMIT, Math.max(100, width(xs), width(zs)))
-        const origin = (axis: number[]) => Math.max(-TOWN_LIMIT, Math.min(TOWN_LIMIT-span,
-          (Math.min(...axis) + Math.max(...axis) - span) / 2))
-        map.setAttribute('viewBox', [origin(xs), origin(zs), span, span].join(' '))
+        // Leave room for the fixed-size pilot even on the 68px landscape map.
+        const range = (axis: number[]) => Math.max(...axis) - Math.min(...axis)
+        const span = Math.max(100, range(xs) / .72, range(zs) / .72)
+        const origin = (axis: number[], pilot: number) => {
+          const middle = (Math.min(...axis) + Math.max(...axis) - span) / 2
+          return Math.max(pilot - .8 * span, Math.min(pilot - .2 * span, middle))
+        }
+        map.setAttribute('viewBox', [origin(xs, pos.x), origin(zs, pos.z), span, span].join(' '))
       }
       guide.setAttribute('x1',String(pos.x)); guide.setAttribute('y1',String(pos.z))
       guide.setAttribute('x2',String(next.x)); guide.setAttribute('y2',String(next.z))

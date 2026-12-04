@@ -1,3 +1,5 @@
+import { TOWN_LIMIT } from '../content/town'
+import { fly } from './manual-flight'
 import type { Attack, ReindeerType, RunState, Vec3 } from './types'
 
 // The animated grabbing hand follows this world-space path even when the pilot turns.
@@ -66,17 +68,27 @@ export function predictedContact(a: Readonly<Attack>, now: number, pose: Pose, s
   const duration = a.endsAt - now
   if (duration <= 0) return Infinity
   const { position, forward } = pose
-  const end = { x: position.x + forward.x * speed * duration, y: position.y,
-    z: position.z + forward.z * speed * duration }
-  const fraction = enemyContact(a, now, a.endsAt, pose, { position: end, forward }, kind)
-  return now + duration * fraction
+  // At the town boundary each horizontal component stops independently, as in fly().
+  const times = [duration]
+  for (const axis of ['x', 'z'] as const) {
+    const velocity = forward[axis] * speed
+    if (velocity === 0) continue
+    const time = (Math.sign(velocity) * TOWN_LIMIT - position[axis]) / velocity
+    if (time > 0 && time < duration) times.push(time)
+  }
+  let before = pose, start = 0
+  for (const end of times.sort((a, b) => a - b)) {
+    const after = fly(position, forward, { lateral: 0, vertical: 0 }, speed, end)
+    const fraction = enemyContact(a, now + start, now + end, before, after, kind)
+    if (Number.isFinite(fraction)) return now + start + (end - start) * fraction
+    before = after
+    start = end
+  }
+  return Infinity
 }
 
-export function flightThreats(s: RunState) {
-  if (s.phase !== 'active' || s.vehicle.flight?.mode !== 'delivery') return []
-  return s.attacks.active.flatMap(attack => {
-    if (attack.theftAttempted || s.parcels[attack.targetParcelId]?.phase !== 'carried') return []
-    const contact = predictedContact(attack, s.now, s.vehicle, s.rental.forwardSpeed, s.rental.reindeerType)
-    return Number.isFinite(contact) ? [{ attack, contact }] : []
-  })
+export function hasFlightDanger(s: RunState) {
+  return s.phase === 'active' && s.vehicle.flight?.mode === 'delivery' &&
+    s.attacks.active.some(attack => !attack.theftAttempted && s.parcels[attack.targetParcelId]?.phase === 'carried' &&
+      Number.isFinite(predictedContact(attack, s.now, s.vehicle, s.rental.forwardSpeed, s.rental.reindeerType)))
 }

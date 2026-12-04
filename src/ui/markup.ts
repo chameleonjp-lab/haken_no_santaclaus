@@ -1,4 +1,3 @@
-import type { flightThreats } from '../domain/ambush'
 import { deliveryFee, DEPOT, HOUSE_BY_ID } from '../content/town'
 import { routeMap, updateFlightMap } from './route-map'
 import type { RoutePoint } from '../domain/types'
@@ -285,19 +284,7 @@ export function dispatchFooter(t: Tr, s: RunState) {
   return `<footer class="dispatch-footer"><small data-claimed role="status"></small><b>${esc(t('capacity'))}　${used} / ${s.rental.capacity}</b>` +
     (s.vehicle.phase === 'warehouse' ? button('loadOrders', 'chooseRoute', t, 'primary', '', used === 0) : '') + '</footer>'
 }
-type FlightThreats = ReturnType<typeof flightThreats>
-export function attackWarning(t: Tr, warnings: FlightThreats, terminal = false) {
-  if (!warnings.length) return ''
-  const message = warnings.map(({ attack: warn }) => {
-    const arrow = { front: '↑', frontLeft: '↖', frontRight: '↗', above: '↓' }[warn.direction]
-    return '<span class="threat-row"><b aria-hidden="true">' + arrow + '</b> ' + esc(t(warn.direction)) +
-      ' · ' + esc(t('approach')) + ' <span data-contact="' + warn.n + '"></span></span>'
-  }).join('')
-  return terminal
-    ? btn('close', message + '　↩', 'warning terminal-warning', 'title="' + esc(t('resumeFlight')) + '"')
-    : '<aside class="warning" role="status">' + message + '</aside>'
-}
-export function work(t: Tr, s: RunState, warnings: FlightThreats, flightHint?: Key) {
+export function work(t: Tr, s: RunState, showFlightHelp: boolean) {
   const v = s.vehicle, f = v.flight, w = waitingOrders(s)
   const cargo = Object.values(s.orders).filter(o => o.phase === 'carrying')
   let action = ''
@@ -367,13 +354,12 @@ export function work(t: Tr, s: RunState, warnings: FlightThreats, flightHint?: K
     w.length +
     ' / ' +
     s.rental.capacity +
-    '</b></div></div>' + attackWarning(t, warnings) +
-    '<div class="work-bottom"><div class="controls">' +
+    '</b></div></div><div class="work-bottom"><div class="controls">' +
     (f?.mode === 'delivery'
       ? '<div class="stick" id="stick" role="group" aria-label="' +
         esc(t('evade')) +
         '"><span>↑</span><i></i><strong>←　 →</strong><span>↓</span></div>' +
-        (flightHint ? '<small class="drive-help first-guide">' + esc(t(flightHint)) + '</small>' : '')
+        (showFlightHelp ? '<small class="drive-help first-guide">' + esc(t('guideFly')) + '</small>' : '')
       : '') +
     '<div class="work-actions">' +
     action +
@@ -381,7 +367,7 @@ export function work(t: Tr, s: RunState, warnings: FlightThreats, flightHint?: K
     '</div></div></div>'
   )
 }
-export function updateTimes(t: Tr, s: RunState, warnings: FlightThreats) {
+export function updateTimes(t: Tr, s: RunState) {
   document
     .querySelectorAll<HTMLElement>('[data-exp]')
     .forEach(
@@ -391,12 +377,6 @@ export function updateTimes(t: Tr, s: RunState, warnings: FlightThreats) {
     )
   const c = document.querySelector('[data-clock]')
   if (c) c.textContent = clock(s)
-  for (const { attack, contact } of warnings) {
-    const copy = Math.max(0, contact - s.now).toFixed(1) + t('seconds')
-    for (const timer of document.querySelectorAll<HTMLElement>(`[data-contact="${attack.n}"]`)) {
-      if (timer.textContent !== copy) timer.textContent = copy
-    }
-  }
   updateFlightMap(s)
   const q = document.querySelector('[data-quote]')
   if (q) {

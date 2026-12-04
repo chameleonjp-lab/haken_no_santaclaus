@@ -58,12 +58,10 @@ for (const event of ['stolen', 'accident'] as const) {
     await tap(page, 'confirm')
     await page.clock.fastForward(3800)
     const notice = page.locator('#toast.visible[data-event="' + event + '"]')
-    let maxWarnings = 0
     for (let i = 0; i < 100 && !await notice.count(); i++) {
-      if (event === 'accident' && await page.locator('.warning').count()) await page.keyboard.down('ArrowUp')
+      if (event === 'accident' && await page.locator('body.flight-danger').count()) await page.keyboard.down('ArrowUp')
       else await page.keyboard.up('ArrowUp')
       await page.clock.fastForward(100)
-      if (event === 'stolen') maxWarnings = Math.max(maxWarnings, await page.locator('.warning [data-contact]').count())
     }
     await expect(notice).toContainText(event === 'stolen' ? '−70' : '−50')
     const actual = (await notice.boundingBox())!, viewport = page.viewportSize()!
@@ -71,7 +69,12 @@ for (const event of ['stolen', 'accident'] as const) {
     const shoulder = await page.evaluate(() => window.deerPixelY)
     expect(Math.abs(actual.y + actual.height / 2 - shoulder!)).toBeLessThan(2)
     if (event === 'stolen') {
-      expect(maxWarnings).toBe(2)
+      const edges = await notice.evaluate(el => {
+        const css = getComputedStyle(el)
+        return [css.borderTop, css.borderRight, css.borderBottom, css.borderLeft]
+      })
+      expect(edges).toEqual(Array(4).fill('3px solid rgb(182, 47, 57)'))
+      await expect(page.locator('body')).not.toHaveClass(/flight-danger/)
       expect(await page.evaluate(() => window.maxVisibleEnemies)).toBe(2)
       const first = await page.evaluate(() => window.firstEnemyPixel!)
       expect(first.x).toBeGreaterThan(0)
@@ -99,8 +102,9 @@ test.describe('最初のクランプス', () => {
       for (let i = 0; i < 23; i++) await game.clock.fastForward(200)
       const intro = game.locator('[data-panel=krampus]')
       if (!first) {
+        await expect(game.locator('.drive-help')).toHaveCount(0)
         await expect(intro).toBeHidden()
-        await expect(game.locator('.warning')).toBeVisible()
+        await expect(game.locator('body')).toHaveClass(/flight-danger/)
         break
       }
       await expect(intro).toContainText('クランプスに気をつけて！')
@@ -114,9 +118,46 @@ test.describe('最初のクランプス', () => {
       await tap(game, 'resume')
       await game.clock.fastForward(100)
       await expect(intro).toBeHidden()
-      await expect(game.locator('.warning')).toBeVisible()
+      await expect(game.locator('body')).toHaveClass(/flight-danger/)
       await expect(game.locator('[data-guide] .destination')).toContainText(/[A-H][0-9]{2}/)
       await openGame(game)
     }
   })
+})
+
+test('初回勤務の2個目を届けた瞬間から、その便の残りの操縦案内を消す', async ({ game }) => {
+  await tap(game, 'start')
+  // Make two short straight deliveries. Keep another parcel on board at the second stop.
+  for (const delivered of [1, 2]) {
+    const nearby = game.locator('.dispatch-card').filter({ hasText: / · [1-6]\d m · / }).first()
+    for (let i = 0; i < 67 && !await nearby.count(); i++) await tap(game, 'refreshOffers')
+    const house = (await nearby.innerText()).match(/[A-H]\d{2}/)![0]
+    await nearby.locator('[data-act=accept]').tap({ force: true })
+    if (delivered === 2) await tap(game, 'accept')
+    await tap(game, 'loadOrders')
+    await game.locator(`[data-act=traceHouse][data-house="${house}"]`).tap({ force: true })
+    const remaining = game.locator('[data-act=traceHouse][aria-pressed=false]')
+    if (await remaining.count()) await remaining.first().tap({ force: true })
+    await tap(game, 'confirm')
+    // Summoning and boarding take four seconds for the first flight and two for the next.
+    await game.clock.fastForward(delivered === 1 ? 3800 : 1800)
+    await game.clock.fastForward(200)
+    const hint = game.locator('.drive-help')
+    await expect(hint).toBeVisible()
+    const quota = game.locator('.hud b').filter({ hasText: `${delivered} / 8` })
+    for (let i = 0; i < 35 && !await quota.count(); i++) await game.clock.fastForward(200)
+    await expect(quota).toBeVisible()
+    if (delivered === 1) {
+      await tap(game, 'skipReturn')
+      await expect(game.locator('[data-panel=dispatch]')).toBeVisible()
+    } else {
+      await expect(game.locator('.flight-nav')).toBeVisible()
+      await expect(hint).toHaveCount(0)
+      await tap(game, 'route')
+      await game.clock.fastForward(16)
+      await tap(game, 'close')
+      await game.clock.fastForward(16)
+      await expect(hint).toHaveCount(0)
+    }
+  }
 })
