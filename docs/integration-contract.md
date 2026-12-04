@@ -1,20 +1,12 @@
 # 派遣のサンタクロースの記録
 
-## 接続先を確認した結果
+## 詳細ランキングへの連携
 
-カメレオンJPの実験場のコミット `4e1ee4361480453ce12d6fa276fe423240868cec` と、本番のデータベースを読み取りで確認した。接続先は `https://mlpnjgezrnhdxsxolyzj.supabase.co`。ブラウザーには実験場の `play-start.js` と同じ公開用キーを置く。所有者権限のキーは配布しない。［[開始スクリプト](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/4e1ee4361480453ce12d6fa276fe423240868cec/play-start.js)］
+ホームと結果画面から、選択した言語で[実験場の詳細ランキング](https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?game=haken_no_santaclaus&lang=ja)を開く。実験場の一覧には公開指示があるまで掲載しない。ゲームの登録は `is_active=false` とする。
 
-- 共通の `lab_record_play_start_v1` は同じ開始番号を再送しても集計を増やさない。公開登録とゲーム別の有効化が前提。本番のゲーム一覧では、サンタに該当する識別子・タイトルが見つからなかった。［[共通開始集計の定義](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/4e1ee4361480453ce12d6fa276fe423240868cec/docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql)］
-- 既存のランキング受付 v1 は開始時にも名前を必要とし、開始の返答で発行された番号で結果を送る。結果の追加項目を保存する旧関数はブラウザーの匿名権限では実行できない。点数再送の新しい共通関数 `submit_score_once_shared_v1` も本番には未適用だった。［[ランキング受付 v1](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/4e1ee4361480453ce12d6fa276fe423240868cec/docs/chameleonjp-lab/12_ranking_submission_contract_v1.md)］
-- 共通の `lab_ranking_page_v1` は同点同順位と最大501件の取得に対応する。ゲーム識別子で絞り、名前に対応する成績を返す。サンタが必要とするトナカイの種類、ルール・シナリオ、同名の別プレイヤーの区別はこの返答にない。［[共通順位表の定義](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/4e1ee4361480453ce12d6fa276fe423240868cec/docs/chameleonjp-lab/sql/lab-ranking-page-v1.sql)］
+受付先は実験場と同じ Supabase プロジェクト `mlpnjgezrnhdxsxolyzj`。勤務開始と結果は `haken_no_santaclaus`、`santa-manual-v8`、`christmas-blocks-v7` を指定する。再登録後は旧版を受け付けず、端末に残った旧版の送信待ちも破棄する。新しい受付でも第8版の飛行時間・配達明細の検査と20,000点の受付上限を使う。
 
-ホームと結果画面の「ランキング」は、選択中の言語で[実験場の詳細ランキング](https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?game=haken_no_santaclaus&lang=ja)を開く。ゲームは非公開設定（`is_active=false`）で登録し、公開の指示があるまで実験場の一覧には掲載しない。詳細ページには現行ルールの自己ベストと、全ルールを通算したプレイ回数を表示する。
-
-## サンタ専用の受付
-
-[データベースの変更](../db/20261201_santa_records_v1.sql) は、開始と結果を非公開の表に保存する。公開側には下の三つの受付を用意する。新しい採点の公開前に[手動操縦版の更新](../db/20261202_santa_manual_v3.sql)を適用する。過去の送信待ちは旧版として再送し、順位を分けて読む。各受付に `p_game_slug = haken_no_santaclaus`、`p_rules_version = santa-manual-v8`、`p_scenario_id = christmas-blocks-v7` を渡す。[襲撃変更版の更新](../db/20261203_santa_manual_v4.sql)で第4版を追加し、第1〜3版の再送も受け付ける。[距離加点版の更新](../db/20261204_santa_distance_v5.sql)では第5版の配達先住所から基本点を再計算する。[第6版の更新](../db/20261204_santa_playtest_v6.sql)を公開前に適用すると、離陸後の飛行時間から速さ加点を検査し、事故50点・盗難70点を差し引く。[5件抽選版の更新](../db/20261204_santa_district_v7.sql)を新しいゲームと実験場の公開前に適用する。旧版の記録と順位は別に扱う。第7版は同じ便の同じ住所・前後の住所を検査し、内訳から算出した得点を上限なしで保存する。[飛行時間検査版の更新](../db/20261205_santa_flight_v8.sql)は第8版を追加する。第8版では、すべての配達が最初の離陸から360秒以内にあること、倉庫や前の家からの距離をトナカイの速さで飛べる時間がたっていること、前の便の帰りより後に次の便が出ていることを確かめ、得点の上限を20,000点とする。称号の基準は提出点に影響しない。
-
-移行ファイルは日付の順ではなく、v1、v3、v4、v5、第6版、第7版、プレイ回数、第8版の順に適用する。第8版の確かめは[第8版の確認SQL](../db/santa-rules-v8-check.sql)で行う。
+[勤務記録の表と受付](../db/20261201_santa_records_v1.sql)、[飛行時間の検査](../db/20261205_santa_flight_v8.sql)、[プレイ回数](../db/20261204_santa_play_stats_v1.sql)を用意してから、[現行版の順位表](../db/20261205_santa_current_ranking.sql)を適用する。実験場はページの開始位置と取得件数だけを渡す。更新前の詳細ページから第7版を指定して読んだ場合も、再登録後の同じ順位を返す。
 
 | 受付 | 追加で送る項目 | 返答 |
 | --- | --- | --- |
@@ -38,4 +30,4 @@
 
 ## 適用と検査
 
-変更の適用後は、開始・結果・順位・回数の4関数の定義・公開権限、非公開の表へのアクセス拒否、順位の読み取りを確認する。隔離した PostgreSQL 用の [確認SQL](../db/santa-records-check.sql) は、合成データを使い、最後に全件を取り消す。本番で確認する場合は合成データを作らず、読み取りで確認する。ブラウザーの送信先はゲームの公式 GitHub Pages のオリジンとパスに限定し、通常のローカル開発や検査は本番へ送らない。
+変更の適用後は、開始・結果・順位・回数の関数の定義・公開権限、非公開の表へのアクセス拒否、順位の読み取りを確認する。隔離した PostgreSQL では[第8版の確認SQL](../db/santa-rules-v8-check.sql)で正当な配達結果の保存と、不正な時刻の拒否を確かめる。本番の確認は読み取りで行う。ゲームの送信先は公式 GitHub Pages のオリジンとパスに限定する。

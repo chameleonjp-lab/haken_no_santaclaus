@@ -17,6 +17,7 @@ const currentResult = (result: Result) => result.rulesVersion === RULES_VERSION 
 
 function supportedPair(rules: unknown, scenario: unknown) {
   return (rules === RULES_VERSION && scenario === SCENARIO_ID) ||
+    (rules === 'santa-manual-v7' && scenario === 'christmas-blocks-v7') ||
     (rules === 'santa-manual-v6' && scenario === 'christmas-blocks-v5') ||
     (rules === 'santa-manual-v5' && scenario === 'christmas-blocks-v5') ||
     (rules === 'santa-manual-v4' && scenario === 'christmas-blocks-v4') ||
@@ -94,6 +95,12 @@ export function createRecords({
       if (inFlight) return inFlight
       const entry = local.read(key, validEntry)
       if (!entry) return
+      const version = entry.kind === 'start' ? entry : entry.result
+      if (version.rulesVersion !== RULES_VERSION || version.scenarioId !== SCENARIO_ID) {
+        // Pre-reset entries were accepted under different rules. Keep local bests separately.
+        local.remove(key)
+        return
+      }
       const task = Promise.resolve().then(async () => {
         try {
           await remote.submit(entry)

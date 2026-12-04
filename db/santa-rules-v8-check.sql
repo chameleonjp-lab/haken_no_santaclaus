@@ -39,7 +39,27 @@ begin
     exception when sqlstate '22023' then null;
     end;
   end loop;
+  -- Results and their retries may arrive before the start.
   perform public.santa_submit_result_v1(game,rules,scenario,run,person,'Santa',payload);
+  perform public.santa_record_start_v1(game,rules,scenario,run,'medium');
+  perform public.santa_submit_result_v1(game,rules,scenario,run,person,'Santa',payload);
+  begin
+    perform public.santa_record_start_v1(game,'santa-manual-v7',scenario,run,'medium');
+    raise exception 'Retired rules were accepted for a start';
+  exception when sqlstate '22023' then null;
+  end;
+  begin
+    perform public.santa_submit_result_v1(game,'santa-manual-v7',scenario,run,person,'Santa',
+      jsonb_set(payload, '{rulesVersion}', '"santa-manual-v7"'));
+    raise exception 'Retired rules were accepted for a result';
+  exception when sqlstate '22023' then null;
+  end;
+  if (select total_play_count from public.santa_play_stats_v1()) is distinct from 1
+    or (select player_count from public.santa_play_stats_v1()) is distinct from 1
+    or (select score from public.santa_ranking_page_v1(0,501)) is distinct from 550
+    or (select score from public.santa_ranking_page_v1(game,'santa-manual-v7',scenario,0,501)) is distinct from 550 then
+    raise exception 'Current and published ranking pages must show the same single shift';
+  end if;
   if (select p.score from public.santa_ranking_page_v1(game,rules,scenario,0,30) p) is distinct from 550 then
     raise exception 'Version 8 result missing from the ranking';
   end if;
