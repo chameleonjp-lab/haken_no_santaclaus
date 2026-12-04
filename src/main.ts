@@ -1286,7 +1286,7 @@ async function loadScene() {
     if (contentErrors.length)
       throw new Error('Invalid town data: ' + contentErrors[0])
     contentReady = true
-    const next = await NightScene.load(canvas, (preview) => {
+    const next = await NightScene.load(canvas, select('#scene-frame'), (preview) => {
       if (version === sceneVersion && s.phase === 'ready') {
         previewScene = preview
         preview.portrait(false, 0, kind)

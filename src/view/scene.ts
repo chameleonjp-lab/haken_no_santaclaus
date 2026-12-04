@@ -334,10 +334,8 @@ export type WorkshopSound = 'wrap' | 'stamp' | 'stow'
 export class NightScene {
   renderer: T.WebGLRenderer
   private scene = new T.Scene()
-  private world = new T.Group()
+  private shiftObjects = new T.Group()
   private sky = skyMap()
-  private menuColor = new T.Color(0xfff9ef)
-  private nightFog = new T.FogExp2(0x202c4d, 0.0032)
   private camera = new T.PerspectiveCamera(55, 1, 0.12, 820)
   readonly cast = new DeliveryModels()
   private player = this.cast.player
@@ -451,7 +449,7 @@ export class NightScene {
   private lastSize = ''
   private workLow = false
   private warehousePose = V(0, 0, 17)
-  private constructor(private canvas: HTMLCanvasElement) {
+  private constructor(private canvas: HTMLCanvasElement, private frame: HTMLElement) {
     this.renderer = new T.WebGLRenderer({
       canvas,
       antialias: true,
@@ -460,23 +458,24 @@ export class NightScene {
       preserveDrawingBuffer: false,
     })
     this.renderer.outputColorSpace = T.SRGBColorSpace
-    this.world.name = 'DeliveryTown'
-    this.world.add(town())
+    const scenery = town()
+    scenery.name = 'DeliveryTown'
+    this.scene.add(scenery)
     this.scene.background = this.sky
-    this.scene.fog = this.nightFog
+    this.scene.fog = new T.FogExp2(0x202c4d, 0.0032)
     this.scene.add(new T.HemisphereLight(0xaabfeb, 0x292946, 0.7))
     const moon = new T.DirectionalLight(0xc5d5ff, 0.86)
     moon.position.set(-75, 90, 40)
     this.scene.add(
       moon,
-      this.world,
+      this.shiftObjects,
       this.cast.rig,
       this.shadows,
       this.player,
       this.cast.foreman,
       this.keyLight,
     )
-    this.world.add(
+    this.shiftObjects.add(
       this.marker,
       this.plate.sprite,
       this.pickupGift,
@@ -485,27 +484,27 @@ export class NightScene {
     this.pickupGift.name = 'HandoffParcel'
     this.addressSlip.name = 'AddressSlip'
     this.heldGift.add(...this.flaps)
-    this.world.add(this.heldGift, this.addressSlip)
+    this.shiftObjects.add(this.heldGift, this.addressSlip)
     for (const b of this.beltGifts) {
       b.mesh.visible = false
-      this.world.add(b.mesh)
+      this.shiftObjects.add(b.mesh)
     }
     this.playerMarker.rotation.x = -Math.PI / 2
-    this.world.add(this.playerMarker)
+    this.shiftObjects.add(this.playerMarker)
     for (const d of this.deliveries) {
-      this.world.add(d.gift, d.flash, d.windows)
+      this.shiftObjects.add(d.gift, d.flash, d.windows)
       d.flash.rotation.x = -Math.PI / 2
     }
     this.marker.rotation.x = Math.PI / 2
     const worker = crowdSanta()
     this.crowd = new T.InstancedMesh(worker.geometry, worker.material, 36)
     this.crowd.frustumCulled = false
-    this.world.add(this.crowd)
+    this.shiftObjects.add(this.crowd)
     const limbs = (arm: boolean) => {
       const part = crowdLimb(arm)
       const batch = new T.InstancedMesh(part.geometry, part.material, 72)
       batch.frustumCulled = false
-      this.world.add(batch)
+      this.shiftObjects.add(batch)
       return batch
     }
     this.arms = limbs(true)
@@ -517,12 +516,12 @@ export class NightScene {
       24,
     )
     this.crowdSled.frustumCulled = false
-    this.world.add(this.crowdSled)
+    this.shiftObjects.add(this.crowdSled)
     const box = giftMesh(0.51, '#af4547')
     this.workBoxes = new T.InstancedMesh(box.geometry, box.material, 12)
     this.distantGifts = new T.InstancedMesh(box.geometry, box.material, 24)
     this.workBoxes.frustumCulled = this.distantGifts.frustumCulled = false
-    this.world.add(this.workBoxes, this.distantGifts)
+    this.shiftObjects.add(this.workBoxes, this.distantGifts)
     const stars = new Float32Array(420 * 3)
     for (let i = 0; i < 420; i++) {
       stars[i * 3] = ((i * 73.31) % 47) - 23.5
@@ -540,13 +539,14 @@ export class NightScene {
         opacity: 0.78,
       }),
     )
-    this.world.add(this.glitter, this.trail.mesh)
+    this.shiftObjects.add(this.glitter, this.trail.mesh)
     this.observer = new ResizeObserver(() => this.resize())
     this.observer.observe(canvas)
+    this.observer.observe(frame)
     this.resize()
   }
-  static async load(c: HTMLCanvasElement, preview: (scene: NightScene) => void) {
-    const s = new NightScene(c)
+  static async load(c: HTMLCanvasElement, frame: HTMLElement, preview: (scene: NightScene) => void) {
+    const s = new NightScene(c, frame)
     try {
       await s.cast.loadPeople()
       preview(s)
@@ -568,7 +568,7 @@ export class NightScene {
             gift.name = 'StolenParcel'
             motion.socket.add(gift)
             root.visible = false
-            s.world.add(root)
+            s.shiftObjects.add(root)
             s.foes.push({ root, motion, gift })
           }
         }),
@@ -580,16 +580,19 @@ export class NightScene {
     }
   }
   private resize() {
-    const { width, height } = this.canvas.getBoundingClientRect()
-    if (!width || !height) return
-    const dpr = Math.min(devicePixelRatio, this.workLow ? 1 : 1.6),
-      key = [width, height, dpr, this.lastHome].join('-')
+    const canvas = this.canvas.getBoundingClientRect()
+    const frame = this.frame.getBoundingClientRect()
+    if (!canvas.width || !canvas.height || !frame.width || !frame.height) return
+    const x = canvas.left - frame.left, y = canvas.top - frame.top
+    const dpr = Math.min(devicePixelRatio, this.workLow ? 1 : 1.6)
+    const key = [canvas.width, canvas.height, frame.width, frame.height, x, y, dpr].join('/')
     if (key === this.lastSize) return
     this.lastSize = key
     this.renderer.setPixelRatio(dpr)
-    this.renderer.setSize(width, height, false)
-    this.camera.aspect = width / height
-    this.camera.updateProjectionMatrix()
+    this.renderer.setSize(canvas.width, canvas.height, false)
+    // Keep the actors framed in the space above (or beside) the controls.
+    // Extend the same scene across the rest of the canvas.
+    this.camera.setViewOffset(frame.width, frame.height, x, y, canvas.width, canvas.height)
   }
   quality(low: boolean) {
     this.workLow = low
@@ -733,16 +736,14 @@ export class NightScene {
   }
   private shadows = portraitShadows()
 
-  private showWorld(visible: boolean) {
-    if (this.world.visible !== visible) this.readyFrame = true
-    this.world.visible = visible
-    this.scene.background = visible ? this.sky : this.menuColor
-    this.scene.fog = visible ? this.nightFog : null
+  private showShiftObjects(visible: boolean) {
+    if (this.shiftObjects.visible !== visible) this.readyFrame = true
+    this.shiftObjects.visible = visible
   }
 
   portrait(finished: boolean, time: number, kind: ReindeerType, quotaMet = false) {
     if (this.trail.mesh.visible) this.trail.reset()
-    this.showWorld(false)
+    this.showShiftObjects(false)
     this.shadows.visible = true
     this.lastHome = false
     this.resize()
@@ -782,7 +783,7 @@ export class NightScene {
     cues = new MotionCues(),
     sound?: (name: WorkshopSound) => void,
   ) {
-    this.showWorld(!home)
+    this.showShiftObjects(!home)
     this.shadows.visible = false
     this.keyLight.intensity = 68
     this.cast.rig.visible = true

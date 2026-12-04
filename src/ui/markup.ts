@@ -164,13 +164,13 @@ export function home(t: Tr, lang: Lang, name: string, choosing: boolean) {
     ) +
     '</nav><section class="ticket"><div class="ticket-head">' + (choosing ? '<h2>' +
     esc(t('rental')) +
-    '</h2>' : '') + '<label class="name"><span>' +
+    '</h2>' : '') + '<input id="name" aria-label="' +
     esc(t('name')) +
-    '</span><input id="name" maxlength="20" autocomplete="off" value="' +
+    '" maxlength="20" autocomplete="off" value="' +
     esc(name) +
     '" placeholder="' +
-    esc(t('namePlaceholder')) +
-    '"></label></div>' +
+    esc(t('name')) +
+    '"></div>' +
     (choosing ? '<div class="rentals">' + rent + '</div>' + button('start', 'loading', t, 'primary start', '', true) : button('chooseRental', 'beginShift', t, 'primary start')) +
     '<p role="alert" hidden>' + esc(t('loadError')) + '</p>' +
     '<div class="aux">' +
