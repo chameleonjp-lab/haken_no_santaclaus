@@ -312,27 +312,27 @@ h2 {
   font-family: system-ui;
   margin-left: 0.8em;
 }
+/* Keep both external actions in the first row on phones. */
 .aux {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px;
-  flex-wrap: wrap;
   margin-top: 14px;
   border-top: 1px dashed var(--line);
   padding-top: 12px;
 }
-.aux button {
+.aux > :last-child:nth-child(3) { grid-column: 1 / -1; }
+.aux button:not(.compose-post) {
   border: 0;
   background: transparent;
   font-size: 13px;
 }
-.share {
+.compose-post {
   background: #101414;
   color: white;
   border-color: #101414;
 }
-.aux .share {
+.aux .compose-post {
   font-size: 12px;
 }
 .working {
@@ -567,14 +567,10 @@ h2 {
   font-size: 16px;
   line-height: 1.95 !important;
 }
-.actions,
-.pages {
+.actions {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-}
-.pages {
-  margin-top: 12px;
 }
 .setting {
   padding: 10px 12px;
@@ -832,7 +828,7 @@ dd {
     gap: 3px;
   }
   .aux button,
-  .aux .share {
+  .aux .compose-post {
     padding: 6px 9px;
     font-size: 12px;
   }

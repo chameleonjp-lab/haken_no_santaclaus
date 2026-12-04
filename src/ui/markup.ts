@@ -11,6 +11,7 @@ import {
   type RunState,
   type Result,
 } from '../domain/game'
+import { GAME_ID } from '../integration/protocol'
 import { records, type Prefs } from '../integration/ranking'
 import { pointsToNextAward } from '../domain/awards'
 import { awardName } from '../i18n/awards'
@@ -26,6 +27,14 @@ export const esc = (s: unknown) =>
   )
 export const icons = { bear: '🧸', train: '🚂', book: '📖', ball: '⚽' }
 const canonical = 'https://chameleonjp-lab.github.io/haken_no_santaclaus/'
+export function labRankingUrl(lang: Lang) {
+  const query = new URLSearchParams({ game: GAME_ID, lang })
+  return 'https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?' + query
+}
+function rankingLink(t: Tr, lang: Lang) {
+  return '<a class="btn" data-lab-ranking href="' + esc(labRankingUrl(lang)) +
+    '" target="_blank" rel="noopener noreferrer">' + esc(t('ranking')) + '</a>'
+}
 export function share(t: Tr, r?: Result | null) {
   const desc = r
     ? t('score') +
@@ -44,11 +53,9 @@ export function share(t: Tr, r?: Result | null) {
     hashtags: '派遣のサンタクロース',
   })
   return (
-    '<a class="btn share" data-testid="share" href="https://twitter.com/intent/tweet?' +
+    '<button type="button" class="btn compose-post" data-testid="share" data-compose-url="https://twitter.com/intent/tweet?' +
     esc(q) +
-    '" target="_blank" rel="noopener noreferrer">𝕏　' +
-    esc(t('share')) +
-    '</a>'
+    '">' + esc(t('share')) + '</button>'
   )
 }
 export function btn(
@@ -100,7 +107,7 @@ export function homeArt(t: Tr) {
     '</p></div>'
   )
 }
-export function home(t: Tr, name: string, choosing: boolean) {
+export function home(t: Tr, lang: Lang, name: string, choosing: boolean) {
   const rent = (['small', 'medium', 'large'] as const)
     .map((k) => {
       const r = RENTALS[k]
@@ -144,9 +151,8 @@ export function home(t: Tr, name: string, choosing: boolean) {
     (choosing ? '<div class="rentals">' + rent + '</div>' + button('start', 'loading', t, 'primary start', '', true) : button('chooseRental', 'beginShift', t, 'primary start')) +
     '<p role="alert" hidden>' + esc(t('loadError')) + '</p>' +
     '<div class="aux">' +
-    share(t) +
-    button('help', 'help', t) +
-    button('rank', 'ranking', t) + (choosing ? button('home', 'back', t) : '') +
+    share(t) + rankingLink(t, lang) +
+    button('help', 'help', t) + (choosing ? button('home', 'back', t) : '') +
     '</div></section>'
   )
 }
@@ -205,8 +211,8 @@ export function result(t: Tr, lang: Lang, r: Result, ranks: string) {
     '</h1><div class="result-total"><span data-score-count>' + r.finalScore + '</span>' + ' <small>' + esc(t('score')) +
     '</small></div>' + (remaining === null ? '' : '<small>' + esc(t('nextAward').replace('{n}', String(remaining))) + '</small>') + '</div><div class="result-actions">' +
     button('again', 'again', t, 'primary') + button('home', 'home', t) + share(t, r) +
-    '<a class="btn" data-lab-ranking href="https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?game=haken_no_santaclaus&amp;lang=' + esc(lang) + '" target="_blank" rel="noopener noreferrer">' + esc(t('ranking')) +
-    '</a></div><details class="result-details"><summary data-act="breakdown">' + esc(t('receipt')) +
+    rankingLink(t, lang) +
+    '</div><details class="result-details"><summary data-act="breakdown">' + esc(t('receipt')) +
     '</summary><div class="ledger"><p class="shift-recap">' + esc(recap) + '</p><p>' + esc(t(r.rental.reindeerType)) + ' · ' +
     esc(t('quota')) + ' ' + r.delivered + ' / 8</p>' +
     '<dl class="points-ledger">' +

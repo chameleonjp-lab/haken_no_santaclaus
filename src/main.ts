@@ -18,7 +18,7 @@ import {
 } from './domain/game'
 import { NightScene, type WorkshopSound } from './view/scene'
 import { Bells, musicFor } from './view/audio'
-import { records } from './integration/ranking'
+import { records, type RankingRow } from './integration/ranking'
 import { detect, names, translator, type Key, type Lang } from './i18n'
 import {
   attackWarning,
@@ -28,6 +28,7 @@ import {
   esc,
   home,
   homeArt,
+  labRankingUrl,
   manifest,
   dispatch,
   dispatchFooter,
@@ -71,12 +72,7 @@ let scene: NightScene | undefined,
   panel = '',
   binding = '',
   retiring = false
-let page = 0,
-  nextPage: number | null = null,
-  rankData: { rank: number; score: number; displayName: string }[] = [],
-  rankStatus = 'loading',
-  request = 0
-let topRows: typeof rankData = [],
+let topRows: RankingRow[] = [],
   topStatus = 'loading',
   topRequest = 0
 let choosing = false
@@ -314,25 +310,6 @@ async function fetchTop() {
   }
   paint(true)
 }
-async function fetchPage(offset: number) {
-  page = offset
-  const id = ++request
-  rankStatus = 'loading'
-  rankData = []
-  nextPage = null
-  paint(true)
-  try {
-    const r = await records.getRanking(offset, 500)
-    if (id !== request) return
-    rankData = r.rows
-    nextPage = r.nextOffset
-    rankStatus = 'loaded'
-  } catch {
-    if (id !== request) return
-    rankStatus = 'error'
-  }
-  paint(true)
-}
 function openOrdersOnArrival() {
   if (s.phase !== 'active' || s.vehicle.phase !== 'warehouse') return
   if (toast.dataset.event === 'stolen' || toast.dataset.event === 'accident') toast.classList.remove('visible')
@@ -361,18 +338,11 @@ function setPanel(p: string) {
     joyX = joyY = 0
     evade()
   }
-  if (p === 'rank' && location.hash !== '#ranking')
-    history.pushState({ santaRank: true }, '', '#ranking')
-  if (panel === 'rank' && p !== 'rank' && location.hash === '#ranking') {
-    if (history.state?.santaRank) history.back()
-    else history.replaceState(null, '', location.pathname + location.search)
-  }
   if (p !== 'dispatch') claimedUntil = 0
   panel = p
   binding = ''
   retiring = false
   down.clear()
-  if (p === 'rank') void fetchPage(0)
   paint(true)
 }
 function pause(gap = false) {
@@ -453,15 +423,6 @@ function modalBody() {
             ) +
             button('retire', 'retire', t) +
             '</div>'
-    case 'rank':
-      return (
-        rankRows(t, rankData, rankStatus) +
-        '<div class="pages">' +
-        button('prev', 'prev', t, '', '', page === 0) +
-        button('next', 'next', t, '', '', nextPage === null) +
-        (rankStatus === 'error' ? button('retryRanks', 'retry', t) : '') +
-        '</div>'
-      )
     default:
       return ''
   }
@@ -522,7 +483,7 @@ function paint(force = false) {
     if (homePage) {
       if (homeLanguage !== lang + choosing) {
         art.innerHTML = choosing ? '' : homeArt(t)
-        surface.innerHTML = home(t, name, choosing)
+        surface.innerHTML = home(t, lang, name, choosing)
         homeLanguage = lang + choosing
       }
       updateHomeRental(surface, t, kind, readiness, choosing)
@@ -552,8 +513,6 @@ function paint(force = false) {
     townView,
     binding,
     retiring,
-    page,
-    rankStatus,
   ].join('/')
   if (force || panelSignature !== modKey) {
     panelSignature = modKey
@@ -576,7 +535,6 @@ function paint(force = false) {
                 dispatch: 'orders',
                 pause: 'paused',
                 krampus: 'krampusTitle',
-                rank: 'ranking',
               } as Record<string, Key>
             )[panel] ?? 'close',
           )
@@ -782,7 +740,6 @@ function act(el: HTMLElement) {
     case 'lang':
     case 'help':
     case 'settings':
-    case 'rank':
     case 'dispatch':
     case 'route':
       setPanel(a)
@@ -812,7 +769,7 @@ function act(el: HTMLElement) {
       break
     case 'start':
       if (
-        s.phase === 'ready' &&
+        s.phase === 'ready' && choosing &&
         readiness === 'ready' &&
         scene &&
         !scene.renderer.getContext().isContextLost() &&
@@ -922,15 +879,6 @@ function act(el: HTMLElement) {
     case 'again':
     case 'home':
       reset(a === 'again')
-      break
-    case 'next':
-      if (nextPage !== null) void fetchPage(nextPage)
-      break
-    case 'prev':
-      void fetchPage(Math.max(0, page - 500))
-      break
-    case 'retryRanks':
-      void fetchPage(page)
       break
   }
   paint()
@@ -1103,7 +1051,11 @@ document.addEventListener('lostpointercapture', (e) => {
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')
   if (!b) {
-    if ((e.target as Element).closest('a.share')) bells.button('share')
+    const compose = (e.target as Element).closest<HTMLButtonElement>('button[data-compose-url]')
+    if (compose) {
+      bells.button('share')
+      window.open(compose.dataset.composeUrl!, '_blank', 'noopener,noreferrer')
+    }
     if ((e.target as Element).closest('a[data-lab-ranking]')) bells.button('rank')
     return
   }
@@ -1314,15 +1266,14 @@ async function loadScene() {
   }
   paint(true)
 }
-window.addEventListener('popstate', () => {
-  if (
-    location.hash === '#ranking' &&
-    (s.phase === 'ready' || s.phase === 'finished')
-  )
-    setPanel('rank')
-  else if (panel === 'rank') setPanel('')
-})
-if (location.hash === '#ranking') setPanel('rank')
-paint(true)
-void loadScene()
-requestAnimationFrame(frame)
+function redirectLegacyRanking() {
+  if (location.hash !== '#ranking' || (s.phase !== 'ready' && s.phase !== 'finished')) return false
+  location.replace(labRankingUrl(lang))
+  return true
+}
+window.addEventListener('hashchange', redirectLegacyRanking)
+if (!redirectLegacyRanking()) {
+  paint(true)
+  void loadScene()
+  requestAnimationFrame(frame)
+}
