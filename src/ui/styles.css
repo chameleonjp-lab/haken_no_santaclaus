@@ -141,6 +141,7 @@ h2 {
 }
 .ticket-head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-bottom: 14px;
 }
@@ -810,8 +811,10 @@ dd {
 .hero-copy { padding: 0 12px 5px; }
 .hero-copy h1 {
   font: 400 clamp(23px, 6.3vw, 44px)/1.45 'Mochiy Title', ui-rounded, system-ui, sans-serif;
-  color: #ffacaa;
-  text-shadow: 0 2px 2px #331723, 0 0 5px #241522;
+  color: #a41e37;
+  -webkit-text-stroke: .13em #fff5d8;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 4px #241522;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -828,10 +831,10 @@ dd {
     radial-gradient(ellipse at 27% 58%, #22674d 0 27%, transparent 29%),
     radial-gradient(ellipse at 61% 29%, #2b7558 0 26%, transparent 28%);
 }
-.title-prefix { font-size: .8em; color: #c7f0ce; margin-inline-end: .06em; }
+.title-prefix { font-size: .8em; color: #19503e; margin-inline-end: .06em; }
 .hero-copy strong { font-weight: inherit; }
 .hero-copy p { margin: 6px auto 0; color: #fff8e8; text-shadow: 0 1px 3px #10252a, 0 0 5px #10252a; font-size: 14px; line-height: 1.5; text-wrap: balance; }
-.home #surface { padding-block: 14px max(10px, env(safe-area-inset-bottom)); }
+.home #surface { padding-block: 12px max(8px, env(safe-area-inset-bottom)); }
 .home .ticket { width: min(620px,100%); border-radius: 12px; border: 1px solid #d9bd7a; border-top: 4px solid #aa2a3b; background: #fff6dc; }
 .home:not(.choosing) .ticket { border: 0; background: transparent; box-shadow: none; }
 .home:not(.choosing) .ticket-head { margin: 0; }
@@ -953,7 +956,7 @@ dd {
   .home #stage { height: 100dvh; display: flex; flex-direction: column; }
   .home #scene-frame, .home.choosing #scene-frame { height: 0; flex: 1; min-height: 0; }
   .home #art { padding-bottom: env(safe-area-inset-bottom); }
-  .home #surface { padding: 10px; }
+  .home #surface { padding: max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) 10px; }
   .home .hero-copy h1 { font-size: 24px; }
   .home .ticket { padding: 9px; }
   .home .mast { left: max(8px,env(safe-area-inset-left)); right: calc(50% + 8px); }

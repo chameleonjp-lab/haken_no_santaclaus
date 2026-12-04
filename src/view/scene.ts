@@ -747,14 +747,16 @@ export class NightScene {
     this.shadows.visible = true
     this.lastHome = false
     this.resize()
-    this.player.position.set(finished ? .42 : .55, 0, 25)
+    // Stand by the edge of the depot so the street is in view behind both actors.
+    const depotEdge = 11
+    this.player.position.set(depotEdge + (finished ? .42 : .55), 0, 25)
     this.player.rotation.set(0, -1.22, 0)
     this.cast.foreman.visible = true
-    this.cast.foreman.position.set(finished ? -.34 : -.55, 0, 25)
+    this.cast.foreman.position.set(depotEdge - (finished ? .34 : .55), 0, 25)
     this.cast.foreman.rotation.set(0, 1.16, 0)
     const rig = this.cast.rig
     rig.visible = finished
-    rig.position.set(-1.7, 0, 20.9)
+    rig.position.set(depotEdge - 1.7, 0, 20.9)
     rig.rotation.set(0, 1.04, 0)
     if (finished) this.cast.parkRental(kind, time, -.15, quotaMet)
     this.cast.humans?.portrait(time, finished, quotaMet)
@@ -766,11 +768,11 @@ export class NightScene {
       shadow.scale.set(i < 2 ? .95 : 2.0, i < 2 ? .75 : 1.4, 1)
     }
     this.keyLight.intensity = 39
-    this.keyLight.position.set(-1, 3, 27.5)
+    this.keyLight.position.set(depotEdge - 1, 3, 27.5)
     const aspect = this.camera.aspect
     const distance = Math.max(finished ? 3.95 : 2.55, (finished ? 3.3 : 1.75) / aspect)
-    this.camera.position.set(0, 1.45 + distance * .13, 25 + distance)
-    this.camera.lookAt(0, 1.12, 25)
+    this.camera.position.set(depotEdge, 1.45 + distance * .13, 25 + distance)
+    this.camera.lookAt(depotEdge, 1.12, 25)
     this.renderer.render(this.scene, this.camera)
   }
 
