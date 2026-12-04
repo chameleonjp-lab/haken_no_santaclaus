@@ -1,6 +1,63 @@
+import type { Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import messages from '../../src/i18n/messages.json' with { type: 'json' }
 import { traceStops, act, expect, tap, test } from './fixture'
+
+const rankingUrl = (lang: string) => 'https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?game=haken_no_santaclaus&lang=' + lang
+const starts = (p: Page) => p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('haken-no-santaclaus:v1:outbox/start/')))
+
+async function openPost(page: Page) {
+  await page.context().route('https://twitter.com/intent/tweet?**', route => route.fulfill({ contentType: 'text/html', body: 'compose' }))
+  const opened = page.context().waitForEvent('page')
+  await page.getByTestId('share').tap()
+  const popup = await opened
+  await popup.waitForURL('https://twitter.com/intent/tweet?**')
+  const url = new URL(popup.url())
+  await popup.close()
+  return url
+}
+
+test('home actions and one anonymous play per confirmed rental', async ({ appPage: p }) => {
+  await p.goto('./')
+  for (const viewport of [{ width: 700, height: 402 }, { width: 402, height: 700 }]) {
+    await p.setViewportSize(viewport)
+    await expect(p.getByRole('button', { name: 'Xにシェア' })).toBeInViewport({ ratio: 1 })
+    const post = await openPost(p)
+    expect(post.searchParams.get('url')).toBe('https://chameleonjp-lab.github.io/haken_no_santaclaus/')
+  }
+  await expect(p.locator('[data-lab-ranking]')).toHaveAttribute('href', rankingUrl('ja'))
+  await expect(p.locator('[data-lab-ranking]')).toHaveAttribute('target', '_blank')
+  await p.context().route(rankingUrl('ja'), route => route.fulfill({ contentType: 'text/html', body: 'ranking' }))
+  const opened = p.context().waitForEvent('page')
+  await p.locator('[data-lab-ranking]').tap()
+  const ranking = await opened
+  await expect(ranking).toHaveURL(rankingUrl('ja'))
+  await ranking.close()
+  expect(await starts(p)).toHaveLength(0)
+  await tap(p, 'chooseRental')
+  await act(p, 'rental').first().tap()
+  await act(p, 'rental').last().tap()
+  await expect(act(p, 'start')).toBeEnabled()
+  expect(await starts(p)).toHaveLength(0)
+  await act(p, 'start').evaluate(el => { (el as HTMLButtonElement).click(); (el as HTMLButtonElement).click() })
+  await expect(act(p, 'accept')).toHaveCount(3)
+  expect(await starts(p)).toHaveLength(1)
+  await tap(p, 'close')
+  await tap(p, 'pause')
+  await tap(p, 'retire')
+  await tap(p, 'retireNow')
+  await tap(p, 'again')
+  expect(await starts(p)).toHaveLength(1)
+  await expect(act(p, 'start')).toBeEnabled()
+  await tap(p, 'start')
+  expect(await starts(p)).toHaveLength(2)
+})
+
+test('legacy ranking bookmark opens the lab detail page', async ({ appPage: p }) => {
+  await p.route(rankingUrl('fr'), route => route.fulfill({ contentType: 'text/html', body: 'ranking' }))
+  await p.goto('./?lang=fr#ranking', { waitUntil: 'commit' })
+  await expect(p).toHaveURL(rankingUrl('fr'))
+})
 
 test('T21 T23 T24 T28 languages, stored choices, private share and mobile controls', async ({
   game: p,
@@ -8,7 +65,7 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
   await expect(act(p, 'lang')).toContainText('言語')
   await p.locator('#name').fill('PrivateName')
   const link = new URL(
-    (await p.getByTestId('share').getAttribute('href')) ?? '',
+    (await p.getByTestId('share').getAttribute('data-compose-url')) ?? '',
   )
   expect(link.searchParams.get('url')).toBe(
     'https://chameleonjp-lab.github.io/haken_no_santaclaus/',
@@ -58,6 +115,7 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
     await p
       .locator('[data-act="language"][data-value="' + lang + '"]')
       .tap({ force: true })
+    await expect(p.locator('[data-lab-ranking]')).toHaveAttribute('href', rankingUrl(lang))
     await expect(p.locator('html')).toHaveAttribute('lang', lang)
     await tap(p, 'lang')
   }
@@ -107,7 +165,11 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
     await expect(p.locator('.award')).toHaveText(messages.th.awardRookie)
     const details = p.locator('.result-details')
     await expect(details).not.toHaveAttribute('open', '')
-    await expect(p.locator('[data-lab-ranking]')).toBeVisible()
+    await expect(p.locator('[data-lab-ranking]')).toHaveAttribute('href', rankingUrl('th'))
+    await expect(p.getByTestId('share')).toBeInViewport({ ratio: 1 })
+    const resultPost = await openPost(p)
+    expect(resultPost.searchParams.get('text')).toContain(messages.th.score + ' 0')
+    expect(resultPost.searchParams.get('text')).not.toContain('PrivateName')
     const replay = await act(p, 'again').boundingBox()
     expect(replay!.y + replay!.height).toBeLessThanOrEqual(size.height)
     await expect(details.locator('.points-ledger > div')).toHaveCount(5)
@@ -194,5 +256,9 @@ test('短い横画面で内訳を開いても結果のボタン全体が画面�
     const box = await act(game, action).boundingBox()
     expect(box!.y + box!.height).toBeLessThanOrEqual(320)
   }
+  await expect(game.getByTestId('share')).toBeInViewport({ ratio: 1 })
+  await expect(game.locator('[data-lab-ranking]')).toBeInViewport({ ratio: 1 })
+  const post = await openPost(game)
+  expect(post.searchParams.get('text')).toContain(messages.ja.score + ' 0')
   expect(await game.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(320)
 })

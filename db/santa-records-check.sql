@@ -66,6 +66,9 @@ begin
     raise exception 'Tie, portable display name or best-per-participant regression';
   end if;
 
+  if not exists (select from public.santa_play_stats_v1() where total_play_count = 4 and player_count = 2) then
+    raise exception 'Each shift must count once, including an anonymous unfinished shift';
+  end if;
   reset role;
   if (select count(*) from santa_records_private.runs) <> 4
     or (select count(*) from santa_records_private.runs where finished_at is null) <> 1
