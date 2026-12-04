@@ -134,7 +134,7 @@ test('Five slots draw new addresses and gifts across the whole town and respect 
         for (const id of held) {
           const address = s.orders[id].houseId
           if (address[0] === offer.houseId[0])
-            assert.notEqual(Math.abs(Number(address.slice(1)) - Number(offer.houseId.slice(1))), 1)
+            assert.ok(Math.abs(Number(address.slice(1)) - Number(offer.houseId.slice(1))) > 1)
         }
         if (!seen.has(offer.houseId)) seen.set(offer.houseId, new Set())
         seen.get(offer.houseId)!.add(offer.gift)
@@ -144,6 +144,35 @@ test('Five slots draw new addresses and gifts across the whole town and respect 
   }
   assert.equal(seen.size, HOUSES.length)
   assert.deepEqual(new Set([...seen.values()].flatMap(gifts => [...gifts])), new Set(GIFTS))
+})
+
+test('refresh excludes the held house and both neighbors in its district until the order is finished', () => {
+  for (const address of ['A01', 'A12', 'H25']) {
+    const s = run('large')
+    s.offers[0] = { ...s.offers[0]!, houseId: address }
+    const id = accept(s)
+    const eligible = new Set<string>()
+    for (let refresh = 0; refresh < 140; refresh++) {
+      if (refresh === 70) pack(s, id)
+      cmd(s, { type: 'refreshOffers' })
+      for (const offer of s.offers) eligible.add(offer!.houseId)
+    }
+    const excluded = HOUSES.filter(h => h.id[0] === address[0] &&
+      Math.abs(Number(h.id.slice(1)) - Number(address.slice(1))) <= 1)
+    for (const h of excluded) assert.ok(!eligible.has(h.id), h.id)
+    assert.ok([...eligible].some(id => id[0] !== address[0] && id.slice(1) === address.slice(1)))
+    plot(s)
+    depart(s)
+    pilotToRoof(s)
+    route(s, 'skipReturn')
+    assert.ok(['delivered', 'stolen'].includes(s.orders[id].phase))
+    let found = false
+    for (let refresh = 0; refresh < 400 && !found; refresh++) {
+      cmd(s, { type: 'refreshOffers' })
+      found = s.offers.some(o => o?.houseId === address)
+    }
+    assert.ok(found, address)
+  }
 })
 
 test('Accepting a card replaces its address even when the next draw would repeat it', () => {

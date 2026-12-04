@@ -1,70 +1,53 @@
-import { nextThreat } from '../../src/domain/simulation'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DEPOT, HOUSES, HOUSE_BY_ID, RENTALS, deliveryFee } from '../../src/content/town'
-import { advanceTo, applyCommand, createReadyState, startRun, type CommandBody, type Rental, type SlotIndex } from '../../src/domain/game'
-import { shiftMaximum } from '../../src/domain/awards'
+import { DEPOT, HOUSE_BY_ID } from '../../src/content/town'
+import { advanceTo, applyCommand, createReadyState, startRun, type CommandBody, type SlotIndex } from '../../src/domain/game'
+import { TURN_RATE } from '../../src/domain/manual-flight'
 
-// Any completed round trip must reach each delivered roof and return to the depot.
-// Replace its cargo by a full load to its highest-paying address: the trip's optimistic
-// score can only increase and the necessary travel time can only decrease.
-function upperBound(rental: Rental) {
-  const choices = HOUSES.map(h => {
-    const outbound = (Math.hypot(h.x - DEPOT.x, h.z - DEPOT.z) - 6) / rental.forwardSpeed
-    const points = rental.capacity * (deliveryFee(h) + 3 * Math.max(0, 60 - Math.floor(outbound)))
-    return { points, outbound, cycle: 2 * outbound + 3 }
-  })
-  const scoreLimit = Math.ceil(360 * Math.max(...choices.map(c => c.points / c.cycle)))
-  const minimumTime = new Float64Array(scoreLimit + 1).fill(Infinity)
-  minimumTime[0] = 0
-  let best = 0
-  for (let score = 0; score <= scoreLimit; score++) {
-    const time = minimumTime[score]
-    if (time >= 360) continue
-    for (const { points, outbound, cycle } of choices) {
-      const next = score + points
-      if (time + outbound < 360) best = Math.max(best, next)
-      if (next <= scoreLimit) minimumTime[next] = Math.min(minimumTime[next], time + cycle)
-    }
-  }
-  return best
-}
-
-test('the full-shift ceiling is attainable with ordinary orders, flight, evasion and return commands', () => {
-  assert.equal(Math.max(...Object.values(RENTALS).map(upperBound)), shiftMaximum)
-  const s = createReadyState()
-  startRun(s, 'perfect', 'large', { scene: true, input: true, content: true }, 14682982)
+// One reproducible six-minute run. Every refresh, pickup, flight input and return uses the normal commands.
+test('a six-minute four-address route scores 36,572 without repeating an address in a load', () => {
+  const corners = [
+    { id: 'G01', x: 11.42677, z: 41.26795 }, { id: 'G06', x: 10.62497, z: 58.67395 },
+    { id: 'F10', x: -12.72814, z: 52.85580 }, { id: 'F05', x: -10.30307, z: 38.18708 },
+  ]
+  const first = corners[0]
+  const heading = Math.atan2(first.z - DEPOT.z, first.x - DEPOT.x) + .07722
+  const headingPoint = { x: DEPOT.x + 5 * Math.cos(heading), z: DEPOT.z + 5 * Math.sin(heading) }
+  const state = createReadyState()
+  startRun(state, 'circuit', 'medium', { scene: true, input: true, content: true }, 14682982)
   let sequence = 0
-  const send = (c: CommandBody) => applyCommand(s, { ...c, id: String(++sequence), at: s.now, runId: 'perfect' })
-  for (let sortie = 0; sortie < 49; sortie++) {
-    const house = HOUSE_BY_ID.get(sortie === 48 ? 'B24' : 'F05')!
-    for (let parcel = 0; parcel < 6; parcel++) {
-      let slot = s.offers.findIndex(o => o?.houseId === house.id)
-      for (let refresh = 0; slot < 0 && refresh < 1000; refresh++) {
+  const send = (c: CommandBody) => applyCommand(state, { ...c, id: String(++sequence), runId: 'circuit', at: state.now })
+  for (let sortie = 0; sortie < 100 && state.phase === 'active'; sortie++) {
+    for (const { id } of corners) {
+      let slot = state.offers.findIndex(o => o?.houseId === id)
+      for (let count = 0; slot < 0 && count < 1000; count++) {
         send({ type: 'refreshOffers' })
-        slot = s.offers.findIndex(o => o?.houseId === house.id)
+        slot = state.offers.findIndex(o => o?.houseId === id)
       }
-      assert.ok(slot >= 0)
-      const orderId = s.offers[slot]!.orderId
+      assert.notEqual(slot, -1, id)
+      const orderId = state.offers[slot]!.orderId
       send({ type: 'acceptOffer', payload: { slotIndex: slot as SlotIndex, orderId } })
       send({ type: 'receiveParcel', payload: { orderId } })
     }
-    send({ type: 'setTrace', payload: { points: [DEPOT, { ...house, houseId: house.id }], routeVersion: s.route.version } })
-    for (const type of ['confirmRoute','board'] as const) send({ type, payload: { routeVersion: s.route.version } })
-    advanceTo(s, s.vehicle.completesAt!)
-    advanceTo(s, s.vehicle.completesAt!)
-    const departure = s.now
-    const time = (Math.hypot(house.x - DEPOT.x, house.z - DEPOT.z) - 6) / s.rental.forwardSpeed
-    const arrival = departure + time + 0.000001
-    while (s.now < arrival - 1e-8) {
-      const a = nextThreat(s)
-      if (a && !a.theftAttempted)
-        send({ type: 'setEvasion', payload: { lateral: 0, vertical: a.impact.y > 14 ? -1 : 1 } })
-      advanceTo(s, Math.min(arrival, s.now + 0.05))
+    send({ type: 'setTrace', payload: { routeVersion: state.route.version,
+      points: [DEPOT, headingPoint, ...corners.map(c => ({ ...HOUSE_BY_ID.get(c.id)!, houseId: c.id }))] } })
+    for (const type of ['confirmRoute', 'board'] as const) send({ type, payload: { routeVersion: state.route.version } })
+    for (let leg = 0; leg < 2 && state.vehicle.completesAt !== null; leg++)
+      advanceTo(state, state.vehicle.completesAt)
+    while (state.phase === 'active' && state.vehicle.flight?.mode === 'delivery') {
+      const goal = corners.find(c => c.id === state.vehicle.flight!.leg.targetHouseId)!
+      const { forward, position } = state.vehicle
+      const dx = goal.x - position.x, dz = goal.z - position.z
+      const angle = Math.atan2(forward.x * dz - forward.z * dx, forward.x * dx + forward.z * dz)
+      const dt = .035
+      send({ type: 'setEvasion', payload: { lateral: Math.max(-1, Math.min(1, angle / (TURN_RATE * dt))),
+        vertical: 0 } })
+      advanceTo(state, state.now + dt)
     }
-    assert.equal(s.receipts.length, 6 * (sortie + 1))
-    if (sortie < 48) send({ type: 'skipReturn', payload: { routeVersion: s.route.version } })
+    if (state.phase === 'active') send({ type: 'skipReturn', payload: { routeVersion: state.route.version } })
   }
-  send({ type: 'retire' })
-  assert.equal(s.result!.finalScore, shiftMaximum)
+  assert.equal(state.result!.reason, 'timeout')
+  assert.equal(state.receipts.length, 121)
+  assert.equal(state.accidents.length + state.thefts.length, 0)
+  assert.equal(state.result!.evaluationTotal, 36_572)
 })

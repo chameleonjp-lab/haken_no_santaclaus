@@ -9,10 +9,10 @@ function drawIndex(s: RunState, length: number) {
   return Math.floor(s.offerSeed / 0x100000000 * length)
 }
 
-function excludeNeighbors(unavailable: Set<string>, id: string) {
+function excludeAddressAndNeighbors(unavailable: Set<string>, id: string) {
   const block = id[0]
   const number = Number(id.slice(1))
-  for (const neighbor of [number - 1, number + 1])
+  for (const neighbor of [number - 1, number, number + 1])
     unavailable.add(block + String(neighbor).padStart(2, '0'))
 }
 
@@ -23,11 +23,11 @@ export function refill(s: RunState, replace?: 'all' | SlotIndex) {
   const unavailable = new Set(s.offers.flatMap(o => o ? [o.houseId] : []))
   for (const order of Object.values(s.orders))
     if (order.phase === 'awaitingPickup' || order.phase === 'carrying')
-      excludeNeighbors(unavailable, order.houseId)
+      excludeAddressAndNeighbors(unavailable, order.houseId)
   const keep = (i: number) => replace !== 'all' && replace !== i && (s.offers[i]?.expiresAt ?? 0) > s.now
   for (const [i, offer] of s.offers.entries())
     if (offer && keep(i))
-      excludeNeighbors(unavailable, offer.houseId)
+      excludeAddressAndNeighbors(unavailable, offer.houseId)
 
   for (const i of s.offers.keys()) {
     if (keep(i)) continue
@@ -40,7 +40,6 @@ export function refill(s: RunState, replace?: 'all' | SlotIndex) {
       openedAt: s.now,
       expiresAt: Math.round((s.now + 14 + 2 * (n % 3)) * 1e10) / 1e10,
     }
-    unavailable.add(house.id)
-    excludeNeighbors(unavailable, house.id)
+    excludeAddressAndNeighbors(unavailable, house.id)
   }
 }

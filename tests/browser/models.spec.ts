@@ -137,8 +137,14 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   await game.clock.fastForward(200)
   expect(await grasp()).not.toEqual(closed)
   await traceStops(game)
+  const rightArm = () => game.evaluate(() => window.visibleJoint('UpperArm_R', 'DeliveryCourier')!)
+  const restArm = await rightArm()
+  const angleBetween = (a: number[], b: number[]) =>
+    2 * Math.acos(Math.min(1, Math.abs(a.reduce((dot, n, i) => dot + n * b[i], 0))))
   await tap(game, 'confirm')
-  await game.clock.fastForward(1700)
+  await game.clock.fastForward(560)
+  expect(angleBetween(restArm, await rightArm())).toBeGreaterThan(.55)
+  await game.clock.fastForward(1140)
   const boxes = async () =>
     (await parts()).filter((n) => /^Parcel_\d_\d$/.test(n))
   expect(await boxes()).toHaveLength(1)
@@ -153,6 +159,7 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
     ]),
   )
   expect(await riderLeg()).not.toEqual(standing)
+  const ridingArm = await rightArm()
   for (let i = 0; i < 250 && !(await act(game, 'skipReturn').count()); i++) {
     if (await game.locator('body.flight-danger').count()) await game.keyboard.down('ArrowUp')
     else await game.keyboard.up('ArrowUp')
@@ -161,6 +168,10 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   await game.keyboard.up('ArrowUp')
   await expect(game.locator('.hud')).toContainText('1 / 8')
   expect(await boxes()).toHaveLength(0)
+  await game.clock.fastForward(130)
+  expect(angleBetween(ridingArm, await rightArm())).toBeGreaterThan(.35)
+  for (let i = 0; i < 4; i++) await game.clock.fastForward(200)
+  expect(angleBetween(ridingArm, await rightArm())).toBeLessThan(.18)
   // Let the empty sleigh fly back and finish landing without pressing a return control.
   for (let i = 0; i < 160 && !await game.locator('[data-panel=dispatch]').count(); i++)
     await game.clock.fastForward(200)
