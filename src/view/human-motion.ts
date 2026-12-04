@@ -15,6 +15,8 @@ export interface HumanFrame {
   previousPickupAge: number
   lateral: number
   vertical: number
+  deliveryAge?: number
+  deliverySide?: number
   snatch?: number
   accident: number
   look: number
@@ -146,10 +148,6 @@ export class HumanMotion {
       age = f.pickupAge
     r.reset()
     w.reset()
-    const startled = f.snatch ?? 0
-    r.turn('Chest', -10 * startled, 22 * startled)
-    r.turn('UpperArm_L', -34 * startled, 0, -18 * startled)
-    r.turn('Forearm_L', -26 * startled)
     const hold = 1 - ramp(0.62, 0.85, age)
     // A second pickup starts from the previous reach instead of snapping the arm to rest.
     const previous =
@@ -210,6 +208,39 @@ export class HumanMotion {
         15 * f.accident +
         5 * Number(f.returning) * s,
     )
+    let supportWeight = f.phase === 'landing' ? mountTravel('landing', f.progress) : s
+    if (f.phase === 'summoning') {
+      // Signal the approaching driver, then lower the arm before climbing aboard.
+      const wave = pulse(f.progress, .3, 1) * ground
+      r.turn('Chest', -4 * wave, -16 * wave)
+      r.turn('Head', -11 * wave, -18 * wave)
+      r.turn('UpperArm_R', -58 * wave, 0, 42 * wave)
+      r.turn('Forearm_R', -57 * wave, 0, -16 * wave * Math.sin(TAU * f.progress * 2))
+    }
+    if (f.phase === 'flying') {
+      const brace = f.accident
+      const snatch = (f.snatch ?? 0) * (1 - brace)
+      const age = f.deliveryAge ?? Infinity
+      const free = (1 - brace) * (1 - snatch)
+      const gather = pulse(age, .12, .38) * free
+      const cast = pulse(age - .10, .20, .62) * free
+      const side = f.deliverySide ?? 1
+      const steer = free * (1 - Math.max(gather, cast))
+      const lateral = f.lateral * steer, climb = f.vertical * steer
+
+      // The left hand holds the terminal. Release the right support grip for the parcel and theft gestures.
+      supportWeight *= 1 - Math.max(gather, cast, snatch)
+      r.turn('Chest', 8 * climb + 18 * brace - 14 * snatch,
+        -17 * lateral + side * (16 * cast - 10 * gather) + 32 * snatch, 9 * lateral)
+      r.turn('Head', -13 * climb + 14 * brace + 12 * cast, -20 * lateral + 35 * snatch, -7 * brace)
+      r.turn('UpperArm_L', -26 * climb - 34 * brace, 12 * lateral, -12 * lateral)
+      r.turn('Forearm_L', -16 * lateral - 38 * brace)
+      r.turn('UpperArm_R', 24 * gather - 58 * cast + 22 * snatch,
+        side * 20 * cast + 15 * snatch, 18 * gather + 28 * snatch)
+      r.turn('Forearm_R', -32 * gather + 28 * cast + 16 * snatch)
+      r.turn('Thigh_L', 8 * brace, 0, -5 * brace)
+      r.turn('Thigh_R', 8 * brace, 0, 5 * brace)
+    }
     for (const side of sides) {
       const lead = side === 'L' ? 1 : 0.3
       const legSeat =
@@ -228,7 +259,7 @@ export class HumanMotion {
         this.supportArm,
         this.palm,
         seatSupport,
-        f.phase === 'landing' ? mountTravel('landing', f.progress) : s,
+        supportWeight,
       )
 
     if (!this.santa.visible) return
