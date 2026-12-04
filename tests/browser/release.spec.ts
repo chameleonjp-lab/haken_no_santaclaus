@@ -118,7 +118,7 @@ test('T02 T29 T38 a parcel reaches its house offline, and flight gaps require re
     await touch.detach()
   }
   for (let i = 0; i < 250 && !(await act(p, 'skipReturn').count()); i++) {
-    if (await p.locator('.warning:not(.outside)').count()) await p.keyboard.down('ArrowUp')
+    if (await p.locator('body.flight-danger').count()) await p.keyboard.down('ArrowUp')
     else await p.keyboard.up('ArrowUp')
     await p.clock.fastForward(200)
   }
@@ -161,5 +161,5 @@ test('自動召喚から離陸をまたぐ7秒の描画中断では荷物と勤�
   await tap(game, 'resume')
   for (let i = 0; i < 21; i++) await game.clock.fastForward(200)
   await expect(game.locator('.flight-nav')).toBeVisible()
-  await expect(game.locator('.warning')).toHaveCount(0)
+  await expect(game.locator('body')).not.toHaveClass(/flight-danger/)
 })

@@ -29,12 +29,16 @@ export function routeMap(s: RunState, points: readonly RoutePoint[], edit: boole
     const label = mini ? '' : `<text x="${h.x}" y="${h.z-12}">${h.id}</text>`
     return `<g class="map-stop ${visit ? 'traced' : ''}" data-map-house="${h.id}"><circle cx="${h.x}" cy="${h.z}" r="8"/><text class="visit" x="${h.x}" y="${h.z+4}">${visit || '•'}</text>${label}</g>`
   }).join('')
+  const pilotId = mini ? 'pilot-mini' : 'pilot-full'
   const view = edit && !townView ? stopBounds(s) : '-240 -240 480 480'
   return `<svg class="route-map ${mini ? 'mini' : ''}" viewBox="${view}" ${edit ? 'data-trace-board' : ''} aria-hidden="true">
-    <defs><marker id="arrow-${mini ? 'mini' : 'full'}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path fill="#a13c26" d="M0 0L10 5L0 10z"/></marker></defs>
+    <defs><marker id="arrow-${mini ? 'mini' : 'full'}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path fill="#a13c26" d="M0 0L10 5L0 10z"/></marker>
+      <marker id="${pilotId}" markerUnits="strokeWidth" markerWidth="28" markerHeight="28" viewBox="-14 -14 28 28" refX="0" refY="0">
+        <path d="M0 -12L9 9 0 5 -9 9Z" fill="#a23423" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+      </marker></defs>
     ${blockArt}${houses}${towers}<polyline class="planned-line" points="${path(points)}"/>
     ${marks}<path class="map-depot" d="M-7 18l7-6 7 6v7h-14z"/>
-    ${s.vehicle.flight?.mode === 'delivery' ? `<line class="guide-line" marker-end="url(#arrow-${mini ? 'mini' : 'full'})"/>` : ''}<path class="map-pilot" d="M0 -7 L5 6 0 3 -5 6Z" transform="translate(${from.x} ${from.z})"/></svg>`
+    ${s.vehicle.flight?.mode === 'delivery' ? `<line class="guide-line" marker-end="url(#arrow-${mini ? 'mini' : 'full'})"/>` : ''}<path class="map-pilot" d="M0 1V0" stroke="transparent" stroke-width="1" vector-effect="non-scaling-stroke" marker-end="url(#${pilotId})" transform="translate(${from.x} ${from.z})"/></svg>`
 }
 
 export function markVisits(board: SVGSVGElement, points: readonly RoutePoint[]) {
@@ -89,11 +93,14 @@ export function updateFlightMap(s: RunState) {
     if (next && guide) {
       if (house && map.classList.contains('mini')) {
         const xs = [pos.x, next.x, house.x], zs = [pos.z, next.z, house.z]
-        const width = (axis: number[]) => Math.max(...axis) - Math.min(...axis) + 32
-        const span = Math.min(2*TOWN_LIMIT, Math.max(100, width(xs), width(zs)))
-        const origin = (axis: number[]) => Math.max(-TOWN_LIMIT, Math.min(TOWN_LIMIT-span,
-          (Math.min(...axis) + Math.max(...axis) - span) / 2))
-        map.setAttribute('viewBox', [origin(xs), origin(zs), span, span].join(' '))
+        // Leave room for the fixed-size pilot even on the 68px landscape map.
+        const range = (axis: number[]) => Math.max(...axis) - Math.min(...axis)
+        const span = Math.max(100, range(xs) / .72, range(zs) / .72)
+        const origin = (axis: number[], pilot: number) => {
+          const middle = (Math.min(...axis) + Math.max(...axis) - span) / 2
+          return Math.max(pilot - .8 * span, Math.min(pilot - .2 * span, middle))
+        }
+        map.setAttribute('viewBox', [origin(xs, pos.x), origin(zs, pos.z), span, span].join(' '))
       }
       guide.setAttribute('x1',String(pos.x)); guide.setAttribute('y1',String(pos.z))
       guide.setAttribute('x2',String(next.x)); guide.setAttribute('y2',String(next.z))

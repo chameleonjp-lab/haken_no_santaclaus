@@ -1,4 +1,3 @@
-import { expectedContact } from '../domain/ambush'
 import { deliveryFee, DEPOT, HOUSE_BY_ID } from '../content/town'
 import { routeMap, updateFlightMap } from './route-map'
 import type { RoutePoint } from '../domain/types'
@@ -285,21 +284,7 @@ export function dispatchFooter(t: Tr, s: RunState) {
   return `<footer class="dispatch-footer"><small data-claimed role="status"></small><b>${esc(t('capacity'))}　${used} / ${s.rental.capacity}</b>` +
     (s.vehicle.phase === 'warehouse' ? button('loadOrders', 'chooseRoute', t, 'primary', '', used === 0) : '') + '</footer>'
 }
-export function attackWarning(t: Tr, s: RunState, terminal = false) {
-  const warnings = s.attacks.active.filter(a => !a.theftAttempted && s.parcels[a.targetParcelId]?.phase === 'carried')
-  if (!warnings.length) return ''
-  const message = warnings.map(warn => {
-    const arrow = { front: '↑', frontLeft: '↖', frontRight: '↗', above: '↓' }[warn.direction]
-    const eta = expectedContact(warn, s.rental.forwardSpeed, s.rental.reindeerType)
-    return '<span class="threat-row"><b aria-hidden="true">' + arrow + '</b> ' + esc(t(warn.direction)) +
-      ' · <span data-approach>' + esc(t('approach')) + '</span> <span data-contact="' + eta +
-      '" data-end="' + warn.endsAt + '" data-strike="' + eta + '"></span></span>'
-  }).join('')
-  return terminal
-    ? btn('close', message + '　↩', 'warning terminal-warning', 'title="' + esc(t('resumeFlight')) + '"')
-    : '<aside class="warning" role="status">' + message + '</aside>'
-}
-export function work(t: Tr, s: RunState, flightHint?: Key) {
+export function work(t: Tr, s: RunState, showFlightHelp: boolean) {
   const v = s.vehicle, f = v.flight, w = waitingOrders(s)
   const cargo = Object.values(s.orders).filter(o => o.phase === 'carrying')
   let action = ''
@@ -344,8 +329,7 @@ export function work(t: Tr, s: RunState, flightHint?: Key) {
     ' / 8</b></div>' +
     btn('pause', 'Ⅱ', 'pause', 'aria-label="' + esc(t('pause')) + '"') +
     '</header><aside data-delivery-notice role="status"></aside></div>' +
-    attackWarning(t, s) +
-    '<div class="work-bottom">' +
+    '<div class="flight-overview">' +
     (f?.mode === 'delivery' ? '<aside class="flight-nav">' + routeMap(s, s.route.trace, false, true) +
       guide(t, s) + '</aside>' : '') +
     '<div class="cargo"><span>' +
@@ -370,11 +354,12 @@ export function work(t: Tr, s: RunState, flightHint?: Key) {
     w.length +
     ' / ' +
     s.rental.capacity +
-    '</b></div><div class="controls">' +
+    '</b></div></div><div class="work-bottom"><div class="controls">' +
     (f?.mode === 'delivery'
       ? '<div class="stick" id="stick" role="group" aria-label="' +
         esc(t('evade')) +
-        '"><span>↑</span><i></i><strong>←　 →</strong><span>↓</span></div><small class="drive-help' + (flightHint ? ' first-guide' : '') + '">' + esc(t(flightHint ?? 'driveHint')) + '</small>'
+        '"><span>↑</span><i></i><strong>←　 →</strong><span>↓</span></div>' +
+        (showFlightHelp ? '<small class="drive-help first-guide">' + esc(t('guideFly')) + '</small>' : '')
       : '') +
     '<div class="work-actions">' +
     action +
@@ -392,16 +377,6 @@ export function updateTimes(t: Tr, s: RunState) {
     )
   const c = document.querySelector('[data-clock]')
   if (c) c.textContent = clock(s)
-  for (const timer of document.querySelectorAll<HTMLElement>('[data-strike]')) {
-    const contact = Number(timer.dataset.contact)
-    const passing = s.now >= contact
-    const until = passing ? Number(timer.dataset.end) : contact
-    timer.dataset.strike = String(until)
-    timer.textContent = Math.max(0, until - s.now).toFixed(1) + t('seconds')
-    const label = timer.parentElement!.querySelector('[data-approach]')!
-    const copy = t(passing ? 'enemyPassing' : 'approach')
-    if (label.textContent !== copy) label.textContent = copy
-  }
   updateFlightMap(s)
   const q = document.querySelector('[data-quote]')
   if (q) {

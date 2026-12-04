@@ -61,7 +61,14 @@ for (const [width, height] of [[568, 320], [700, 402]]) {
         expect(mini!.width).toBeGreaterThanOrEqual(68)
         expect((await game.locator('[data-guide]').boundingBox())!.width).toBeGreaterThanOrEqual(80)
         expect(await game.locator('[data-guide]').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+        const nav = (await game.locator('.flight-nav').boundingBox())!
+        const cargo = (await game.locator('.cargo').boundingBox())!
+        expect(nav.x).toBeLessThan(20)
+        expect(cargo.x + cargo.width).toBeGreaterThan(width - 20)
+        expect(nav.y).toBe(cargo.y)
+        expect(nav.x + nav.width).toBeLessThan(cargo.x)
         const offers = (await game.locator('.hud').boundingBox())!
+        expect(nav.y - (offers.y + offers.height)).toBeLessThan(10)
         const dock = (await game.locator('.work-bottom').boundingBox())!
         const openTop = offers.y + offers.height
         expect(dock.y - openTop).toBeGreaterThan(55)
@@ -70,8 +77,7 @@ for (const [width, height] of [[568, 320], [700, 402]]) {
         await expect(game.locator('#stick')).toBeVisible()
         await game.mouse.up()
         for (let i = 0; i < 20; i++) await game.clock.fastForward(200)
-        const warning = await fits(game.locator('.warning'), width, height)
-        expect(warning.y + warning.height).toBeLessThanOrEqual(dock.y)
+        await expect(game.locator('body')).toHaveClass(/flight-danger/)
         await press(game, 'route')
         await game.clock.fastForward(20)
         await expect(game.getByRole('dialog')).toBeVisible()

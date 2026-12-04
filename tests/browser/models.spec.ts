@@ -153,7 +153,7 @@ test('選んだトナカイと派遣サンタを描き、受取と配達を荷�
   )
   expect(await riderLeg()).not.toEqual(standing)
   for (let i = 0; i < 250 && !(await act(game, 'skipReturn').count()); i++) {
-    if (await game.locator('.warning:not(.outside)').count()) await game.keyboard.down('ArrowUp')
+    if (await game.locator('body.flight-danger').count()) await game.keyboard.down('ArrowUp')
     else await game.keyboard.up('ArrowUp')
     await game.clock.fastForward(200)
   }
