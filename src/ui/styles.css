@@ -1108,3 +1108,65 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .dialog[data-panel="krampus"] { align-self: end; }
 .destination { color: #ffe5a0; }
 .result-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 6px; }
+
+/* Keep the shift controls above the open dialog and inside its keyboard scope. */
+.shade:has(.dialog-hud) {
+  padding-top: calc(max(8px, env(safe-area-inset-top)) + 64px);
+}
+.dialog-hud {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.dialog-hud button { pointer-events: auto; }
+.hud .urgent { color: #ffdb41; animation: clock-pulse 1s ease-in-out infinite; }
+@keyframes clock-pulse { 50% { opacity: .52; } }
+#countdown {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  user-select: none;
+  z-index: 20;
+  color: #fff0c1;
+  opacity: .65;
+  text-shadow: 0 2px 9px #27180f;
+  font: 900 clamp(58px, 16vmin, 138px)/1 system-ui, sans-serif;
+}
+#countdown:empty { display: none; }
+.finished #art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.santa-thanks {
+  position: absolute;
+  left: 42%;
+  transform: translateX(-50%);
+  bottom: 69%;
+  width: max-content;
+  max-width: 78%;
+  border-radius: 15px;
+  padding: 8px 14px;
+  background: #fff3d7;
+  color: #233b32;
+  box-shadow: 0 3px 12px #13242155;
+  font-size: clamp(13px, 2.3vmin, 18px);
+  text-align: center;
+}
+.santa-thanks::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 8px solid transparent;
+  border-top-color: #fff3d7;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud .urgent { animation: none; }
+}

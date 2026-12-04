@@ -1,3 +1,4 @@
+import { SleighTrail } from './sleigh-trail'
 import { deliveryView } from './flight-framing'
 import { CLIMB_RATE } from '../domain/manual-flight'
 import { enemyFacing, enemyHand } from '../domain/ambush'
@@ -375,6 +376,8 @@ export class NightScene {
     new T.TorusGeometry(5.2, 0.11, 8, 48),
     new T.MeshBasicMaterial({ color: 0xffd782 }),
   )
+  private trail = new SleighTrail()
+  private lastSkipCount = 0
   private glitter: T.Points
   private foes: FoeActor[] = []
   private socketOffset = V()
@@ -555,7 +558,7 @@ export class NightScene {
         opacity: 0.78,
       }),
     )
-    this.scene.add(this.glitter)
+    this.scene.add(this.glitter, this.trail.mesh)
     this.observer = new ResizeObserver(() => this.resize())
     this.observer.observe(canvas)
     this.resize()
@@ -765,6 +768,7 @@ export class NightScene {
   }
 
   portrait(finished: boolean, time: number, kind: ReindeerType, quotaMet = false) {
+    if (this.trail.mesh.visible) this.trail.reset()
     this.setPortrait(true)
     this.lastHome = false
     this.resize()
@@ -818,6 +822,8 @@ export class NightScene {
     const t = home ? this.visualAt : s.now,
       run = s.runId ?? ''
     if (run !== this.lastRun) {
+      this.trail.reset()
+      this.lastSkipCount = 0
       this.lastRun = run
       this.readyFrame = true
       for (const foe of this.foes) foe.attack = undefined
@@ -985,6 +991,11 @@ export class NightScene {
       this.cargo.slots,
       leadYaw,
     )
+    if (this.lastSkipCount !== s.returnSkips.length) {
+      this.trail.reset()
+      this.lastSkipCount = s.returnSkips.length
+    }
+    this.trail.update(t, rig.position, rig.rotation.y, s.receipts.length, fly && !home)
     this.handoff(s, home, pickupAge)
     this.keyLight.position.copy(
       rig.visible ? rig.position : this.player.position,

@@ -221,7 +221,8 @@ function empty(s: RunState, e: Effect[]) {
   const stolenCount = s.currentSortie!.parcelIds.filter(
     (id) => s.parcels[id].phase === 'stolen',
   ).length
-  e.push({ type: 'cargoEmpty', deliveredAll: !stolenCount, stolenCount })
+  const perfect = !stolenCount && !s.accidents.some(a => a.at >= s.currentSortie!.departedAt)
+  e.push({ type: 'cargoEmpty', deliveredAll: !stolenCount, stolenCount, perfect })
 }
 function deliver(s: RunState, h: string, e: Effect[]) {
   for (const o of carried(s)

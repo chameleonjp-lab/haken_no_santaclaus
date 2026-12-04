@@ -222,7 +222,7 @@ export type Effect =
   | { type: 'attackWarning'; attack: Readonly<Attack> }
   | { type: 'dodged' }
   | { type: 'stolen'; theft: Theft; attack: Readonly<Attack> }
-  | { type: 'cargoEmpty'; deliveredAll: boolean; stolenCount: number }
+  | { type: 'cargoEmpty'; deliveredAll: boolean; stolenCount: number; perfect: boolean }
   | { type: 'quotaReached'; runId: Id }
   | { type: 'returnSkipped'; record: ReturnSkip }
   | { type: 'finished'; result: Result }
