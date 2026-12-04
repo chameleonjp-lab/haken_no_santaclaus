@@ -28,6 +28,9 @@ import {
   esc,
   home,
   homeArt,
+  howToPlay,
+  flightGuide,
+  orderGuide,
   labRankingUrl,
   manifest,
   dispatch,
@@ -63,6 +66,8 @@ const baseKeys = {
 }
 const prefs = records.loadPrefs()
 prefs.keys = { ...baseKeys, ...prefs.keys }
+const desktopInput = matchMedia('(hover: hover) and (pointer: fine)')
+const flightControls = () => flightGuide(t, desktopInput.matches ? prefs.keys : undefined)
 const requestedLanguage = new URLSearchParams(location.search).get('lang')
 let lang = detect(requestedLanguage && Object.hasOwn(names, requestedLanguage) ? requestedLanguage : prefs.lang, navigator.languages),
   t = translator(lang),
@@ -398,14 +403,14 @@ function modalBody() {
     case 'krampus':
       return '<p class="krampus-copy">' + esc(t('krampusIntro')) + '</p>' + button('resume', 'resume', t, 'primary')
     case 'help':
-      return '<p class="how">' + esc(t('how')) + '</p><p>' + esc(t('dodgeTip')) + '</p>'
+      return howToPlay(t, flightControls())
     case 'settings':
       return (
         settings(t, prefs) +
         (binding ? '<p role="status">⌨　' + esc(binding) + ' …</p>' : '')
       )
     case 'dispatch':
-      return (visibleGuide === 'guideOrder' ? '<p class="first-guide">' + esc(t('guideOrder')) + '</p>' : '') + dispatch(t, s)
+      return (visibleGuide === 'guideOrder' ? '<p class="first-guide">' + esc(orderGuide(t)) + '</p>' : '') + dispatch(t, s)
     case 'route':
       return manifest(t, s, draft, townView, visibleGuide === 'guideRoute')
     case 'pause':
@@ -519,7 +524,7 @@ function paint(force = false) {
       const activeControl = !panel && surface.contains(document.activeElement)
         ? controlSelector(document.activeElement) : ''
       art.replaceChildren()
-      surface.innerHTML = work(t, s, guide === 'guideFly', !panel)
+      surface.innerHTML = work(t, s, guide === 'guideFly' ? flightControls() : '', !panel)
       if (activeControl) surface.querySelector<HTMLElement>(activeControl + ':enabled')?.focus({ preventScroll: true })
       stickVisual()
     }
@@ -1202,6 +1207,7 @@ window.addEventListener('pagehide', () => {
   pause()
 })
 window.addEventListener('pageshow', () => bells.setVisible(!document.hidden))
+desktopInput.addEventListener('change', () => paint(true))
 const orientation = matchMedia('(orientation: landscape)')
 orientation.addEventListener('change', () => pause())
 let sceneVersion = 0
