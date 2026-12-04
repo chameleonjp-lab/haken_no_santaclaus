@@ -8,7 +8,7 @@ export type Rental =
   | Readonly<{ reindeerType: 'large'; capacity: 6; forwardSpeed: 9 }>
   | Readonly<{ reindeerType: 'medium'; capacity: 4; forwardSpeed: 12 }>
   | Readonly<{ reindeerType: 'small'; capacity: 2; forwardSpeed: 18 }>
-export type SlotIndex = 0 | 1 | 2
+export type SlotIndex = 0 | 1 | 2 | 3 | 4
 export type Offer = Readonly<{
   orderId: Id
   n: number
@@ -17,7 +17,7 @@ export type Offer = Readonly<{
   openedAt: Sec
   expiresAt: Sec
 }>
-export type OfferSlots = [Offer | null, Offer | null, Offer | null]
+export type OfferSlots = [Offer | null, Offer | null, Offer | null, Offer | null, Offer | null]
 export type Expiry = Readonly<{
   slotIndex: SlotIndex
   orderId: Id
@@ -194,7 +194,7 @@ export type RunState = {
   firstDepartureAt: Sec | null
   rental: Rental
   nextOrderIndex: number
-  nextHouseIndex: number
+  offerSeed: number
   offers: OfferSlots
   orders: Record<Id, Order>
   parcels: Record<Id, Parcel>

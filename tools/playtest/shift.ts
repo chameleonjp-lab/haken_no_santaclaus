@@ -45,7 +45,7 @@ export function stick(s: RunState, evadeFor: number, dt: number): Offset {
 
 export function shift(rental: ReindeerType, hold: number, nearest: boolean) {
   const s = createReadyState()
-  startRun(s, 'bench', rental, { scene: true, input: true, content: true })
+  startRun(s, 'bench', rental, { scene: true, input: true, content: true }, 14682982)
   const time = { warehouse: 0, delivery: 0, empty: 0 }
   let seq = 0, warnings = 0, quotaEvents = 0
   function step(seconds: number) {

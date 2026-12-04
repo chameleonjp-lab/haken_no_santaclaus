@@ -12,7 +12,7 @@ test('中型で遠い屋根に向かい、上を離した時刻と盗難を比�
     const send = (body: CommandBody) => applyCommand(s, {
       ...body, runId: 'repro', id: String(++seq), at: s.now,
     })
-    startRun(s, 'repro', 'medium', { scene: true, input: true, content: true })
+    startRun(s, 'repro', 'medium', { scene: true, input: true, content: true }, 14682982)
     const orderId = s.offers[2]!.orderId
     send({ type: 'acceptOffer', payload: { slotIndex: 2, orderId } })
     send({ type: 'receiveParcel', payload: { orderId } })

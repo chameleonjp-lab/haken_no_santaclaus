@@ -2,7 +2,7 @@ import { nextThreat } from '../../src/domain/simulation'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DEPOT, HOUSES, HOUSE_BY_ID, RENTALS, deliveryFee } from '../../src/content/town'
-import { advanceTo, applyCommand, createReadyState, startRun, type CommandBody, type Rental } from '../../src/domain/game'
+import { advanceTo, applyCommand, createReadyState, startRun, type CommandBody, type Rental, type SlotIndex } from '../../src/domain/game'
 import { shiftMaximum } from '../../src/domain/awards'
 
 // Any completed round trip must reach each delivered roof and return to the depot.
@@ -33,20 +33,20 @@ function upperBound(rental: Rental) {
 test('the full-shift ceiling is attainable with ordinary orders, flight, evasion and return commands', () => {
   assert.equal(Math.max(...Object.values(RENTALS).map(upperBound)), shiftMaximum)
   const s = createReadyState()
-  startRun(s, 'perfect', 'large', { scene: true, input: true, content: true })
+  startRun(s, 'perfect', 'large', { scene: true, input: true, content: true }, 14682982)
   let sequence = 0
   const send = (c: CommandBody) => applyCommand(s, { ...c, id: String(++sequence), at: s.now, runId: 'perfect' })
   for (let sortie = 0; sortie < 49; sortie++) {
     const house = HOUSE_BY_ID.get(sortie === 48 ? 'B24' : 'F05')!
     for (let parcel = 0; parcel < 6; parcel++) {
       let slot = s.offers.findIndex(o => o?.houseId === house.id)
-      for (let refresh = 0; slot < 0 && refresh < 200; refresh++) {
+      for (let refresh = 0; slot < 0 && refresh < 1000; refresh++) {
         send({ type: 'refreshOffers' })
         slot = s.offers.findIndex(o => o?.houseId === house.id)
       }
       assert.ok(slot >= 0)
       const orderId = s.offers[slot]!.orderId
-      send({ type: 'acceptOffer', payload: { slotIndex: slot as 0|1|2, orderId } })
+      send({ type: 'acceptOffer', payload: { slotIndex: slot as SlotIndex, orderId } })
       send({ type: 'receiveParcel', payload: { orderId } })
     }
     send({ type: 'setTrace', payload: { points: [DEPOT, { ...house, houseId: house.id }], routeVersion: s.route.version } })

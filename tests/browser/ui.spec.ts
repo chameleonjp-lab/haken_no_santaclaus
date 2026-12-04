@@ -45,7 +45,7 @@ test('home actions and one anonymous play per confirmed rental', async ({ appPag
   await expect(act(p, 'start')).toBeEnabled()
   expect(await starts(p)).toHaveLength(0)
   await act(p, 'start').evaluate(el => { (el as HTMLButtonElement).click(); (el as HTMLButtonElement).click() })
-  await expect(act(p, 'accept')).toHaveCount(3)
+  await expect(act(p, 'accept')).toHaveCount(5)
   expect(await starts(p)).toHaveLength(1)
   await tap(p, 'close')
   await tap(p, 'pause')
@@ -140,9 +140,10 @@ test('T21 T23 T24 T28 languages, stored choices, private share and mobile contro
     await p.setViewportSize(size)
     await tap(p, 'start')
     await expect(p.locator('.first-guide')).toHaveCount(size.width === 402 ? 1 : 0)
-    await expect(act(p, 'accept')).toHaveCount(3)
+    await expect(act(p, 'accept')).toHaveCount(5)
     for (const node of [...(await act(p, 'accept').all()), act(p, 'refreshOffers')]) {
-      // All three live offers and their controls must already fit before scrolling.
+      // Every card must remain operable through the scrolling list.
+      await node.scrollIntoViewIfNeeded()
       const box = await node.boundingBox()
       expect(box).toBeTruthy()
       expect(box!.width).toBeGreaterThanOrEqual(44)

@@ -83,6 +83,10 @@ export const button = (
 export const close = (t: Tr) =>
   btn('close', '×', 'icon', 'aria-label="' + esc(t('close')) + '"')
 const readOrder = (id: string, t: Tr) => esc(t('house')) + ' ' + esc(id)
+function addressBadge(id: string, t: Tr) {
+  return `<span class="area-badge" data-area="${esc(id[0])}" aria-label="${readOrder(id, t)}">${esc(id)}</span>`
+}
+
 export function secondsLeft(s: RunState) {
   const elapsed = s.firstDepartureAt === null ? 0 : s.now - s.firstDepartureAt
   return Math.max(0, Math.ceil(360 - elapsed))
@@ -269,11 +273,11 @@ export function dispatch(t: Tr, s: RunState) {
     return `<li class="dispatch-card">
       <span class="gift-tile" aria-hidden="true">${icons[o.gift]}</span>
       <div class="request-copy"><div class="request-meta"><span>#${String(o.n + 1).padStart(3, '0')}</span><time data-exp="${o.expiresAt}">⏱ ${esc(t('offerLeft').replace('{n}', String(Math.ceil(o.expiresAt - s.now))))}</time></div>
-      <h3>${esc(t(o.gift))}</h3><span class="request-trip">${readOrder(h.id, t)} · ${meters} m · ${esc(t('flightEstimate').replace('{n}', String(seconds)))} · ${deliveryFee(h)} pt</span></div>
+      <h3>${esc(t(o.gift))}</h3><span class="request-trip">${addressBadge(h.id, t)} · ${meters} m · ${esc(t('flightEstimate').replace('{n}', String(seconds)))} · ${deliveryFee(h)} pt</span></div>
       ${button('accept', full ? 'capacityFull' : 'accept', t, 'terminal', `data-index="${i}" data-order="${esc(o.orderId)}"`, full)}</li>`
   }).join('')
   return `<ol class="dispatch-list">${offers}</ol>` + (accepted.length ?
-    `<h3>${esc(t('acceptedOrders'))}</h3><ul class="accepted-list">${accepted.map(o => `<li>${icons[o.gift]} ${esc(t(o.gift))} · ${readOrder(o.houseId,t)}</li>`).join('')}</ul>` : '')
+    `<h3>${esc(t('acceptedOrders'))}</h3><ul class="accepted-list">${accepted.map(o => `<li>${icons[o.gift]} ${esc(t(o.gift))} · ${addressBadge(o.houseId, t)}</li>`).join('')}</ul>` : '')
 }
 export function dispatchFooter(t: Tr, s: RunState) {
   const waiting = waitingOrders(s).length
@@ -435,12 +439,12 @@ export function manifest(t: Tr, s: RunState, draft: readonly RoutePoint[], townV
     (s.vehicle.flight?.mode === 'delivery' ? guide(t, s) : '') +
     '<ol class="stops">' + s.route.stops.map(stop =>
       '<li>' + (edit ? btn('traceHouse', esc(stop.houseId), 'house-chip',
-        'data-house="' + esc(stop.houseId) + '"') : '<b>' + esc(stop.houseId) + '</b>') +
+        'data-house="' + esc(stop.houseId) + '" data-area="' + esc(stop.houseId[0]) + '"') : '<b>' + esc(stop.houseId) + '</b>' +
       '<div>' + stop.orderIds.map(id => {
         const o = s.orders[id]
         return icons[o.gift] + ' ' + esc(t(o.gift)) + ' #' + (o.n+1) +
           (s.currentSortie ? ' · <span data-age="' + s.currentSortie.departedAt + '"></span>' : '')
-      }).join('<br>') + '</div></li>'
+      }).join('<br>') + '</div>') + '</li>'
     ).join('') + '</ol>' +
     (waiting.length ? '<h3>' + esc(t('waiting')) + '</h3>' : '') +
     waiting.map(
@@ -470,6 +474,8 @@ export function settings(t: Tr, p: Prefs) {
     accept1: t('accept') + ' 1',
     accept2: t('accept') + ' 2',
     accept3: t('accept') + ' 3',
+    accept4: t('accept') + ' 4',
+    accept5: t('accept') + ' 5',
   }
   const checkbox = (v: string, label: string, on: boolean) =>
     '<label class="setting"><span>' +

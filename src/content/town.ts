@@ -28,22 +28,7 @@ export const HOUSE_BY_ID = new Map(HOUSES.map(h => [h.id, h]))
 export const OBSTACLES = [
   [-108, -78], [108, 78], [0, -93], [-108, 107],
 ].map(([x, z], i) => ({ id: 'O0' + (i + 1), x, z }))
-// 79 is coprime to 200. F08 gives the first shift a nearby delivery.
-export const ORDER_HOUSES = HOUSES.map((_, i) => HOUSES[(132 + 79 * i) % HOUSES.length].id)
-export const GIFTS: Gift[] = [
-  'bear',
-  'train',
-  'book',
-  'ball',
-  'book',
-  'ball',
-  'bear',
-  'train',
-  'train',
-  'bear',
-  'book',
-  'ball',
-]
+export const GIFTS: readonly Gift[] = ['bear', 'train', 'book', 'ball']
 export const DEPOT = point(0, 18)
 // Only depot-to-address distance earns points. Detours do not change the fee.
 export function deliveryFee(house: { x: number; z: number }) {
@@ -228,16 +213,12 @@ export function validateContent() {
     BLOCKS.some(b => HOUSES.filter(h => h.block === b.id).length !== 25) ||
     HOUSE_BY_ID.size !== 200 ||
     new Set(HOUSES.map(h => h.x + '/' + h.z)).size !== 200 ||
-    HOUSES.some(h => Math.max(Math.abs(h.x), Math.abs(h.z)) > TOWN_LIMIT - 6) ||
-    ORDER_HOUSES.length !== 200 ||
-    new Set(ORDER_HOUSES).size !== 200 ||
-    GIFTS.length !== 12 ||
-    ORDER_HOUSES.some((id) => !HOUSES.some((h) => h.id === id))
+    HOUSES.some(h => Math.max(Math.abs(h.x), Math.abs(h.z)) > TOWN_LIMIT - 6)
   ) {
     errors.push({
-      id: 'offers',
-      field: 'sequence',
-      message: 'Invalid order sequence',
+      id: 'town',
+      field: 'houses',
+      message: 'Invalid delivery addresses',
     })
   }
   // Only the sightseeing loop follows fixed paths. Delivery is steered in world space.

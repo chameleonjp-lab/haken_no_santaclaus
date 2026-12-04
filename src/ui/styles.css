@@ -995,6 +995,50 @@ dd {
 .dispatch-card h3 { font: bold clamp(13px, 3.4vw, 17px)/1.25 system-ui; margin: 4px 0; overflow-wrap: anywhere; }
 .request-trip { display: block; border: 0; margin: 0; padding: 0; color: #cee4d6; font-size: 12px; }
 .dispatch-card button { background: #a72a42; color: white; border-color: #d98a78; max-width: 8em; overflow-wrap: anywhere; }
+/* The address letters stay visible alongside the eight district colors. */
+[data-area="A"] { --area-color: #ffb1a8; }
+[data-area="B"] { --area-color: #ffbc76; }
+[data-area="C"] { --area-color: #f5df76; }
+[data-area="D"] { --area-color: #aed98b; }
+[data-area="E"] { --area-color: #76daca; }
+[data-area="F"] { --area-color: #95c7ff; }
+[data-area="G"] { --area-color: #bfacfa; }
+[data-area="H"] { --area-color: #f3aad3; }
+.area-badge {
+  display: inline-block; padding: 2px 7px; border-radius: 4px;
+  background: var(--area-color); color: #192b2b; white-space: nowrap;
+  font: 800 14px/1.2 ui-monospace, monospace; letter-spacing: .04em;
+}
+.dialog:has([data-trace-board]) {
+  border-color: #b39659; border-top-color: #9a2f43;
+  background: radial-gradient(ellipse at top, #fffaf0, #f4e8cb);
+}
+.dialog:has([data-trace-board]) header {
+  color: #fff4da; border-bottom: 3px solid #d7ad62;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 30px, #f2cc8312 30px 32px, transparent 32px 38px),
+    repeating-linear-gradient(0deg, transparent 0 16px, #071d2742 16px 29px),
+    #164b3d;
+}
+.dialog:has([data-trace-board]) header h2::before {
+  content: ''; display: inline-block; width: .85em; height: .85em;
+  margin-inline-end: .4em; background: #f5d58c;
+  clip-path: polygon(50% 0, 62% 35%, 100% 38%, 70% 62%, 80% 100%, 50% 78%, 20% 100%, 30% 62%, 0 38%, 38% 35%);
+}
+.dialog:has([data-trace-board]) .map {
+  border-color: #a88145;
+  box-shadow: 0 0 0 2px #fff6dc, 0 0 0 3px #bb9859;
+}
+.route-map[data-trace-board] { background: #f4f4e9; }
+[data-trace-board] .city-block { fill: var(--area-color); fill-opacity: .45; stroke: #879b88; }
+[data-trace-board] .city-roof { fill: #718b7e; }
+[data-trace-board] .planned-line { stroke: #9a263f; }
+[data-trace-board] .map-stop.traced circle { stroke: #9a263f; }
+.dialog:has([data-trace-board]) .stops { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.dialog:has([data-trace-board]) .stops li { padding: 0; border: 0; }
+.house-chip { border-inline-start: 7px solid var(--area-color); }
+.house-chip[aria-pressed="true"] { background: #195241; }
+.trace-actions .primary { background: #922d41; color: #fff8e9; border-color: #7e2336; }
 .dispatch-card button:disabled { background: #334c44; }
 .accepted-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 3px 8px; font-size: 12px; color: #dcf2e3; }
 .accepted-list li { padding: 3px; border-top: 1px solid #68867977; }
