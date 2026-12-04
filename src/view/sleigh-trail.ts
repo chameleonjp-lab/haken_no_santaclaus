@@ -3,7 +3,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, D
 const lifetime = 5
 const interval = 1 / 24
 const slots = Math.ceil(lifetime / interval) + 2
-const lanes = [0, -.27, .27, -.52, .52]
+const lanes = [-.86, .86, -1.03, 1.03, -1.20, 1.20, -1.37, 1.37, -1.54, 1.54]
 const colors = ['#c1edff', '#ffcf66', '#71f8cb', '#ff9cba', '#fff1a3']
 const verticesPerSlot = lanes.length * 4
 
@@ -52,7 +52,7 @@ export class SleighTrail {
     const indices = []
     const palette = colors.map(color => new Color(color))
     for (let v = 0; v < edge.length; v += 4) {
-      const color = palette[(v / 4) % lanes.length]
+      const color = palette[Math.floor(((v / 4) % lanes.length) / 2)]
       for (let j = 0; j < 4; j++) {
         color.toArray(tint, (v + j) * 3)
         edge[v + j] = j % 2 ? 1 : -1
@@ -90,9 +90,9 @@ export class SleighTrail {
     this.lastFlightAt = time
     this.mesh.visible = true
     this.tip.copy(position)
-    this.tip.x -= 1.4 * Math.sin(yaw)
-    this.tip.z -= 1.4 * Math.cos(yaw)
-    this.tip.y += .18
+    this.tip.x -= .85 * Math.sin(yaw)
+    this.tip.z -= .85 * Math.cos(yaw)
+    this.tip.y += .72
     if (!Number.isFinite(this.startAt)) {
       this.start.copy(this.tip)
       this.startAt = time
@@ -101,7 +101,7 @@ export class SleighTrail {
     const tier = Math.min(4, Math.floor(delivered / 10))
     let vertex = this.slot * verticesPerSlot
     for (let lane = 0; lane < lanes.length; lane++) {
-      const width = lane <= tier ? .085 + .008 * tier : 0
+      const width = Math.floor(lane / 2) <= tier ? .09 : 0
       for (const end of [false, true]) {
         const point = end ? this.tip : this.start
         const angle = end ? yaw : this.startYaw

@@ -19,7 +19,7 @@ test('各言語のお礼は得点帯ごとに5種類あり全20種類を選べ�
   }
 })
 
-test('飛行の軌跡は配達10件ごとに1本増え、40件で止まり、最後の通過から5秒で消える', () => {
+test('飛行の軌跡は配達10件ごとに左右に1本ずつ増え、40件で止まり、最後の通過から5秒で消える', () => {
   const trail = new SleighTrail()
   const point = new Vector3(0, 12, 30)
   for (const count of [0, 9, 10, 19, 20, 30, 39, 40, 100]) {
@@ -27,8 +27,8 @@ test('飛行の軌跡は配達10件ごとに1本増え、40件で止まり、最
     trail.update(1, point, 0, count, true)
     const pos = trail.mesh.geometry.getAttribute('position')
     let ribbons = 0
-    for (let i = 0; i < 20; i += 4) if (pos.getX(i + 1) > pos.getX(i)) ribbons++
-    assert.equal(ribbons, 1 + Math.min(4, Math.floor(count / 10)))
+    for (let i = 0; i < 40; i += 4) if (pos.getX(i + 1) > pos.getX(i)) ribbons++
+    assert.equal(ribbons, 2 * (1 + Math.min(4, Math.floor(count / 10))))
   }
   trail.update(5.99, point, 0, 100, false)
   assert.ok(trail.mesh.visible)

@@ -392,6 +392,7 @@ h2 {
     serif;
   font-variant-numeric: tabular-nums;
 }
+.pause-bars { width: 12px; height: 16px; border-inline: 4px solid currentColor; }
 .hud .pause {
   margin-left: auto;
   background: #fff3cf16;

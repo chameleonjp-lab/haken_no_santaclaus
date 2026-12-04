@@ -296,7 +296,7 @@ export function shiftHud(t: Tr, s: RunState) {
     '</small><b>' +
     s.receipts.length +
     ' / 8</b></div>' +
-    btn('pause', 'Ⅱ', 'pause', 'aria-label="' + esc(t('pause')) + '"', s.phase !== 'active') +
+    btn('pause', '<span class="pause-bars" aria-hidden="true"></span>', 'pause', 'aria-label="' + esc(t('pause')) + '"', s.phase !== 'active') +
     '</div>'
   )
 }
