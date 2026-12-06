@@ -23,6 +23,11 @@ const validJournal = (v: unknown): v is StartJournal => object(v) && validEntry(
 const lastKey = 'last'
 const localParticipant = 'participant'
 const currentResult = (result: Result) => result.rulesVersion === RULES_VERSION && result.scenarioId === SCENARIO_ID
+function currentEntry(entry: Entry) {
+  const version = entry.kind === 'start' ? entry : entry.result
+  return version.rulesVersion === RULES_VERSION && version.scenarioId === SCENARIO_ID
+}
+
 
 function supportedPair(rules: unknown, scenario: unknown) {
   return (rules === RULES_VERSION && scenario === SCENARIO_ID) ||
@@ -137,8 +142,7 @@ export function createRecords({
       if (inFlight) return inFlight
       const entry = local.read(key, validEntry)
       if (!entry) return
-      const version = entry.kind === 'start' ? entry : entry.result
-      if (version.rulesVersion !== RULES_VERSION || version.scenarioId !== SCENARIO_ID) {
+      if (!currentEntry(entry)) {
         // The remote no longer accepts this rule pair; retain the unsent receipt for reconciliation.
         return
       }
@@ -228,7 +232,19 @@ export function createRecords({
     },
     flush,
     flushStarts,
-    get pending() { return local.keys(entries).filter(key => !!local.read(key, validEntry)).length },
+    // Retired receipts are recoverable, but the player must not see an indefinite "will send later".
+    get pending() {
+      return local.keys(entries).filter(key => {
+        const entry = local.read(key, validEntry)
+        return entry !== undefined && currentEntry(entry)
+      }).length
+    },
+    get retainedRetired() {
+      return local.keys(entries).filter(key => {
+        const entry = local.read(key, validEntry)
+        return entry !== undefined && !currentEntry(entry)
+      }).length
+    },
     // True only while a submission is on its way. Pending results that are not sending wait for a retry.
     get sending() { return sending.size > 0 },
     get unsaved() { return local.unsaved },
