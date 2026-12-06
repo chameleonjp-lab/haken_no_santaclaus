@@ -18,6 +18,7 @@ import {
   type Effect,
   type ReindeerType,
 } from './domain/game'
+import { bindSantaResultShare } from './ui/result-image'
 import { santaThanks } from './i18n/santa-thanks'
 import { NightScene, type WorkshopSound } from './view/scene'
 import { Bells, musicFor } from './view/audio'
@@ -90,7 +91,9 @@ let lang = detect(requestedLanguage && Object.hasOwn(names, requestedLanguage) ?
   kind: ReindeerType = 'medium',
   name = '',
   s = createReadyState()
+const sceneFrame = select<HTMLElement>('#scene-frame')
 let previewScene: NightScene | undefined
+let imageShare: ReturnType<typeof bindSantaResultShare> = null
 let scene: NightScene | undefined,
   readiness = 'loading',
   panel = '',
@@ -525,6 +528,9 @@ function paint(force = false) {
     homePage = s.phase === 'ready',
     finished = s.phase === 'finished' && !timeUp,
     key = [stamp, finished, Boolean(panel), guide, lang, kind, choosing, readiness, topStatus, nightView].join('/')
+  if ((!finished || s.result!==imageShare?.result || lang!==imageShare?.lang) && imageShare) {
+    imageShare.dispose(); imageShare=null
+  }
   if (force || signature !== key) {
     signature = key
     const mode = homePage ? 'home' : finished ? 'finished' : 'working'
@@ -538,13 +544,14 @@ function paint(force = false) {
       }
       updateHomeRental(surface, t, kind, readiness, choosing)
     } else if (finished && s.result) {
-      if (!surface.querySelector('.result')) {
+      if (!surface.querySelector('.result') || !imageShare) {
         const bubble = document.createElement('p')
         bubble.className = 'santa-thanks'
         bubble.textContent = santaThanks(lang, s.result.finalScore)
         art.replaceChildren(bubble)
         scoreStartedAt = performance.now()
         surface.innerHTML = result(t, lang, s.result, rankRows(t, topRows, topStatus))
+        imageShare = bindSantaResultShare(surface,t,lang,s.result,records.getBest()?.finalScore??s.result.finalScore,bubble.textContent??'')
       } else {
         const board = surface.querySelector<HTMLElement>('.result-ranks')!
         const rows = rankRows(t, topRows, topStatus)
@@ -740,7 +747,10 @@ function frame(wall: number) {
     motionInput.reading = panel === 'dispatch' || panel === 'route'
     motionInput.selected = panel === 'dispatch' && s.now - motionInput.acceptedAt < 0.4
     if (ceremony && nightView && s.phase === 'finished') scene.nightTour(motionInput.homeTime, prefs.steady)
-    else if (ceremony) scene.portrait(s.phase === 'finished', motionInput.homeTime, s.rental.reindeerType, s.result?.quotaShortfall === 0)
+    else if (ceremony) {
+      scene.portrait(s.phase === 'finished', motionInput.homeTime, s.rental.reindeerType, s.result?.quotaShortfall === 0)
+      if (s.phase === 'finished') imageShare?.capture(canvas, sceneFrame)
+    }
     else scene.draw(
       s,
       home ? kind : s.rental.reindeerType,
@@ -1314,7 +1324,7 @@ async function loadScene() {
     if (contentErrors.length)
       throw new Error('Invalid town data: ' + contentErrors[0])
     contentReady = true
-    const next = await NightScene.load(canvas, select('#scene-frame'), (preview) => {
+    const next = await NightScene.load(canvas, sceneFrame, (preview) => {
       if (version === sceneVersion && s.phase === 'ready') {
         previewScene = preview
         preview.portrait(false, 0, kind)
