@@ -7,18 +7,20 @@
     "dev": "vite --host 0.0.0.0",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
-    "test": "node --import tsx --test tests/domain/*.test.ts tests/integration/*.test.ts && node --test tests/integration/start-batch.test.mjs",
+    "test": "node --import tsx --test tests/domain/*.test.ts tests/integration/*.test.ts && node --test tests/integration/start-batch.test.mjs && npm run test:db",
     "test:browser": "playwright test",
     "typecheck": "tsc --noEmit",
     "test:domain": "node --import tsx --test tests/domain/*.test.ts",
     "test:content": "node --import tsx --test --test-name-pattern=\"validation|rental\" tests/domain/*.test.ts",
     "test:integration": "node --import tsx --test tests/integration/*.test.ts && node --test tests/integration/start-batch.test.mjs",
-    "check:docs": "node scripts/check-docs.mjs"
+    "check:docs": "node scripts/check-docs.mjs",
+    "test:db": "node --test db/santa-start-batch.test.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
     "@playwright/test": "1.62.1",
     "@types/node": "24.19.4",
     "@types/three": "0.187.0",
