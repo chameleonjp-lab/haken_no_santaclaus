@@ -1,3 +1,5 @@
+import { createBatch, createLedger, tokyoDay } from './start-batch.mjs'
+import type { Batch } from './start-batch.mjs'
 import type { ReindeerType, Rental, Result } from '../domain/types'
 import { createLocal, DEFAULT_PREFS, normalizePrefs, object, prefix, recordBucket, validResult, validStoredResult } from './local'
 import type { Prefs, StorageAccess, StoredResult } from './local'
@@ -11,6 +13,13 @@ export type { RankingRow, RankingPage } from './protocol'
 const validUuid = (value: unknown): value is string => typeof value === 'string' && uuidPattern.test(value)
 const entries = 'outbox/'
 const journals = 'results/'
+const startJournal = 'start-route-journal/'
+const startOwnership = 'start-route-owner/'
+const batchOptIn = false // Release gate: set only after isolated SQL and Pages integration verification.
+const route = (v: unknown): v is 'legacy' | 'batch' => v === 'legacy' || v === 'batch'
+type StartJournal = { entry: Extract<Entry, { kind: 'start' }>; day: string; enabled: boolean }
+const validJournal = (v: unknown): v is StartJournal => object(v) && validEntry(v.entry) &&
+  v.entry.kind === 'start' && typeof v.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.day) && typeof v.enabled === 'boolean'
 const lastKey = 'last'
 const localParticipant = 'participant'
 const currentResult = (result: Result) => result.rulesVersion === RULES_VERSION && result.scenarioId === SCENARIO_ID
@@ -45,6 +54,8 @@ type Options = {
   now?: () => number
   newId?: () => string
   locks?: Pick<LockManager, 'request'>
+  batch?: Batch
+  batchEnabled?: boolean
 }
 
 export function createRecords({
@@ -53,11 +64,42 @@ export function createRecords({
   now = Date.now,
   newId = () => crypto.randomUUID(),
   locks,
+  batch,
+  batchEnabled = false,
 }: Options = {}) {
   const local = createLocal(storage)
   let compacting = false
   const sending = new Map<string, Promise<void>>()
   let participantId: string | undefined
+  let processingJournal: Promise<void> | undefined
+  const routeStarts = () => processingJournal ??= (async () => {
+    if (!batch) return
+    const scanned = new Set<string>()
+    for (;;) {
+      const fresh = local.keys(startJournal).filter(key => !scanned.has(key))
+      if (!fresh.length) break
+      for (const key of fresh) {
+        scanned.add(key)
+        const saved = local.read(key, validJournal)
+        if (!saved) continue
+        const e = saved.entry
+        const legacy = entries + 'start/' + e.runId
+        const owner = await batch.register({
+          run_id: e.runId, rules_version: e.rulesVersion ?? LEGACY_RULES,
+          scenario_id: e.scenarioId ?? LEGACY_SCENARIO, reindeer_type: e.rental,
+        }, saved.day, saved.enabled, !!local.read(legacy, validEntry))
+        if (owner === 'legacy' && !local.read(legacy, validEntry) && !local.write(legacy, e).ok) continue
+        if (local.write(startOwnership + e.runId, owner).ok) local.remove(key)
+      }
+    }
+  })().catch(() => { /* captured journal remains intact for the next durable transfer */ })
+    .finally(() => { processingJournal = undefined })
+
+  async function flushStarts(urgent = false) {
+    if (!batch) return
+    await routeStarts()
+    try { await batch.flush(urgent) } catch { /* leases expire and receipts remain available */ }
+  }
 
   const journalsIn = () => local.keys(journals)
     .map(key => ({ key, data: local.read(key, validStoredResult) }))
@@ -97,8 +139,7 @@ export function createRecords({
       if (!entry) return
       const version = entry.kind === 'start' ? entry : entry.result
       if (version.rulesVersion !== RULES_VERSION || version.scenarioId !== SCENARIO_ID) {
-        // Pre-reset entries were accepted under different rules. Keep local bests separately.
-        local.remove(key)
+        // The remote no longer accepts this rule pair; retain the unsent receipt for reconciliation.
         return
       }
       const task = Promise.resolve().then(async () => {
@@ -117,8 +158,10 @@ export function createRecords({
 
   function enqueue(entry: Entry) {
     const key = entries + entry.kind + '/' + entry.runId
-    if (!local.read(key, validEntry)) local.write(key, entry)
+    const prior = local.read(key, validEntry)
+    const durable = prior ? !local.unsaved : local.write(key, entry).ok
     void flush()
+    return durable
   }
 
   function getParticipant() {
@@ -134,7 +177,20 @@ export function createRecords({
     savePrefs: (prefs: Prefs) => local.write('prefs', normalizePrefs(prefs)),
     onStart(runId: string, rental: Rental | ReindeerType) {
       const type = typeof rental === 'string' ? rental : rental.reindeerType
-      if (validUuid(runId) && isRental(type)) enqueue({ kind: 'start', runId, rental: type, rulesVersion: RULES_VERSION, scenarioId: SCENARIO_ID })
+      if (!validUuid(runId) || !isRental(type)) return
+      const entry = { kind: 'start', runId, rental: type, rulesVersion: RULES_VERSION, scenarioId: SCENARIO_ID } as const
+      const owner = local.read(startOwnership + runId, route)
+      if (owner) return
+      const key = startJournal + runId
+      if (local.read(key, validJournal)) { void flushStarts(); return }
+      if (!batch || !batchEnabled || local.read(entries + 'start/' + runId, validEntry)) {
+        const durable = enqueue(entry)
+        // Track previously routed old-client starts so the staged flag cannot reroute them.
+        if (batch && durable) local.write(startOwnership + runId, 'legacy')
+        return
+      }
+      local.write(key, { entry, day: tokyoDay(now()), enabled: true })
+      void flushStarts()
     },
     onResult(result: Result, name = '') {
       if (!validResult(result)) return
@@ -171,6 +227,7 @@ export function createRecords({
       return { rows: fetched.slice(0, limit), nextOffset: fetched.length > limit ? offset + limit : null }
     },
     flush,
+    flushStarts,
     get pending() { return local.keys(entries).filter(key => !!local.read(key, validEntry)).length },
     // True only while a submission is on its way. Pending results that are not sending wait for a retry.
     get sending() { return sending.size > 0 },
@@ -180,13 +237,22 @@ export function createRecords({
 
 const location = typeof window !== 'undefined' ? window.location : undefined
 const remote = createProductionRemote(location)
-export const records = createRecords({ remote, locks: globalThis.navigator?.locks })
+let batch: Batch | undefined
+try {
+  if (remote?.submitStartBatch && globalThis.indexedDB) {
+    batch = createBatch({ transact: createLedger(globalThis.indexedDB), submit: remote.submitStartBatch })
+  }
+} catch { /* existing non-batched route remains available when IndexedDB cannot be accessed */ }
+export const records = createRecords({ remote, locks: globalThis.navigator?.locks, batch, batchEnabled: batchOptIn })
 
 if (remote && typeof window !== 'undefined') {
-  window.addEventListener('online', () => void records.flush())
+  const resume = () => { void records.flush(); void records.flushStarts() }
+  window.addEventListener('online', resume)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void records.flush()
+    if (document.visibilityState === 'visible') resume()
+    else void records.flushStarts(true)
   })
-  window.addEventListener('pageshow', () => void records.flush())
-  window.setInterval(() => { if (document.visibilityState === 'visible') void records.flush() }, 10_000)
+  window.addEventListener('pageshow', resume)
+  window.addEventListener('pagehide', () => void records.flushStarts(true))
+  window.setInterval(() => { if (document.visibilityState === 'visible') resume() }, 10_000)
 }

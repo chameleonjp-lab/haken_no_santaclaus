@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { emptyLedger, createBatch, register, claim, settle, tokyoDay } from '../../src/integration/start-batch.mjs'
+const run = (uuid, rental = 'large') => ({
+  run_id: uuid, rules_version: 'santa-manual-v8', scenario_id: 'christmas-blocks-v7', reindeer_type: rental,
+})
+test('explicit opt-in, stable owner, exact wire body, JST, durable same-route retry and enqueue during send', async () => {
+  let at = Date.parse('2026-12-06T14:59:59Z')
+  const state = emptyLedger(), requests = []
+  const browserId = 'e292b1f3-a48f-49e0-9274-2e4f94979cc7'
+  assert.equal(tokyoDay(at), '2026-12-06')
+  assert.equal(tokyoDay(at + 1000), '2026-12-07')
+  const a = run('1fb404a9-6a52-4b05-8ab8-0ff1da84ef31', 'medium')
+  const b = run('1332af63-3909-4870-a108-0800fbd714ee', 'small')
+  const c = run('5a1503df-20e6-4ca8-b15f-26c662785f41')
+  const d = run('b903b4c0-af3e-42a1-9cb4-400039608030')
+  const make = () => createBatch({
+    transact: async cb => cb(state), now: () => at, newId: () => browserId, jitter: () => 0,
+    submit: async (body, keepalive) => {
+      requests.push([body, keepalive])
+      if (requests.length === 1) {
+        await batch.register(d, '2026-12-06', true, false)
+        throw Error('response lost despite server receipt')
+      }
+      return { status: 'accepted', accepted_through: 2 }
+    },
+  })
+  let batch = make()
+  assert.equal(await batch.register(a, '2026-12-06', false, false), 'legacy')
+  assert.equal(await batch.register(a, '2026-12-06', true, false), 'legacy')
+  assert.equal(await batch.register(b, '2026-12-06', true, true), 'legacy')
+  assert.equal(await batch.register(c, '2026-12-06', true, false), 'batch')
+  assert.equal(await batch.register(c, '2026-12-06', false, false), 'batch')
+  at += 59999; await batch.flush(); assert.equal(requests.length, 0)
+  at++; await batch.flush(); assert.deepEqual(requests[0], [{
+    p_producer_id: browserId, p_play_day: '2026-12-06', p_from: 1, p_runs: [c],
+  }, false])
+  batch = make() // reconstruct client using same durable-store interface
+  await batch.flush(true); assert.equal(requests.length, 1)
+  at += 60000; await batch.flush(true)
+  assert.deepEqual(requests[1], [{
+    p_producer_id: browserId, p_play_day: '2026-12-06', p_from: 1, p_runs: [c, d],
+  }, true])
+  assert.equal(state.streams[browserId].rows.length, 0)
+  assert.equal(state.streams[browserId].next, 3)
+})
+test('lease fence, stale completion, prefix ack and deterministic exact-ordinal terminal recovery', () => {
+  const state = emptyLedger()
+  for (let i = 1; i <= 35; i++) register(state, run(String(i)), '2026-12-07', true, false, () => 'old', 0)
+  const first = claim(state, 60000, false)
+  assert.equal(first.body.p_runs.length, 30)
+  assert.equal(claim(state, 61000, true), undefined)
+  const second = claim(state, 75100, false)
+  settle(state, first, { status: 'accepted', accepted_through: 30 }, 75101, () => 'ignored')
+  assert.equal(state.streams.old.rows.length, 35)
+  settle(state, second, { status: 'invalid', accepted_through: 2, ordinal: 4, reason: 'receipt_conflict' }, 75102, () => 'replacement')
+  assert.equal(state.streams.old.rows.length, 0)
+  assert.equal(state.streams.old.rejected.payload.run_id, '4')
+  assert.deepEqual(state.streams.replacement.rows.slice(0, 3).map(r => [r.n, r.payload.run_id]), [[1,'3'],[2,'5'],[3,'6']])
+  assert.equal(state.streams.replacement.rows.length, 32)
+})
