@@ -196,8 +196,8 @@ export function bindSantaResultShare(host: HTMLElement, t: Tr, lang: Lang, resul
     event.preventDefault()
     const stamp=token;busy=true
     const finish=(error?: unknown)=>{
-      if(dead||stamp!==token)return
       busy=false
+      if(dead||stamp!==token)return
       if(error && !(error instanceof DOMException&&error.name==='AbortError'))fallback(true)
     }
     try{Promise.resolve(navigator.share(payload)).then(()=>finish(),finish)}catch(error){finish(error)}
