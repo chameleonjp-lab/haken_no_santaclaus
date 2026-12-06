@@ -147,7 +147,7 @@ test('ranking waits for a pending submission, paginates ties, and makes read err
   await assert.rejects(() => records.getRanking(501, 30), /offline/)
 })
 
-test('再登録後は旧版の送信待ちを破棄し、現行版だけを再送する', async () => {
+test('再登録後は旧版の送信待ちをそのまま保持し、現行版だけを再送する', async () => {
   const { createProductionRemote, LEGACY_RULES, LEGACY_SCENARIO } = await import('../../src/integration/protocol')
   const store = makeStorage()
   const legacy = { ...result(start, 0, LEGACY_SCENARIO), rulesVersion: LEGACY_RULES }
@@ -179,25 +179,49 @@ test('再登録後は旧版の送信待ちを破棄し、現行版だけを再�
   store.setItem(prefix + 'outbox/result/' + v7Id, JSON.stringify({
     kind: 'result', runId: v7Id, name: 'Santa', participantId: participant, result: { ...result(v7Id), ...v7 },
   }))
-  const current = result(third)
-  store.setItem(prefix + 'outbox/result/' + third, JSON.stringify({
-    kind: 'result', runId: third, name: 'Santa', participantId: participant, result: current,
+  const retainedBefore = Object.fromEntries(Array.from({ length: store.length }, (_, i) => {
+    const key = store.key(i)!
+    return [key, store.getItem(key)]
   }))
+  assert.equal(Object.keys(retainedBefore).length, 9)
+  const current = result(third)
+  const currentKey = prefix + 'outbox/result/' + third
+  const currentValue = JSON.stringify({
+    kind: 'result', runId: third, name: 'Santa', participantId: participant, result: current,
+  })
+  store.setItem(currentKey, currentValue)
   const realFetch = globalThis.fetch
-  const sent: Record<string, unknown>[] = []
+  const sent: [string, string][] = []
   try {
-    globalThis.fetch = async (_url, init) => {
-      sent.push(JSON.parse(String(init?.body)))
+    globalThis.fetch = async (url, init) => {
+      sent.push([String(url).split('/').pop()!, String(init?.body)])
+      if (sent.length === 1) throw Error('lost response')
       return new Response('true')
     }
     const remote = createProductionRemote({ origin: 'https://chameleonjp-lab.github.io', pathname: '/haken_no_santaclaus/' })
     const records = createRecords({ storage: () => store, remote })
+    assert.equal(records.pending, 1)
+    assert.equal(records.retainedRetired, 9)
     await records.flush()
-    assert.equal(records.pending, 0)
-    assert.deepEqual(sent.map(body => [body.p_run_id, body.p_rules_version, body.p_scenario_id]), [
-      [third, RULES_VERSION, SCENARIO_ID],
+    assert.equal(records.pending, 1)
+    assert.equal(store.getItem(currentKey), currentValue)
+
+    const resumed = createRecords({ storage: () => store, remote })
+    await resumed.flush()
+    await resumed.flushStarts(true)
+    assert.equal(resumed.pending, 0)
+    assert.equal(resumed.retainedRetired, 9)
+    assert.deepEqual(sent.map(([rpc, body]) => {
+      const payload = JSON.parse(body)
+      return [rpc, payload.p_run_id, payload.p_rules_version, payload.p_scenario_id, payload.p_result]
+    }), [
+      ['santa_submit_result_v1', third, RULES_VERSION, SCENARIO_ID, current],
+      ['santa_submit_result_v1', third, RULES_VERSION, SCENARIO_ID, current],
     ])
-    assert.equal(store.length, 0)
+    assert.deepEqual(sent[0], sent[1])
+    assert.equal(store.getItem(currentKey), null)
+    assert.equal(store.length, 9)
+    for (const [key, original] of Object.entries(retainedBefore)) assert.equal(store.getItem(key), original, key)
   } finally {
     globalThis.fetch = realFetch
   }

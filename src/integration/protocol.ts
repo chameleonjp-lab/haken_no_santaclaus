@@ -1,3 +1,4 @@
+import type { BatchBody } from './start-batch.mjs'
 import type { ReindeerType, Result } from '../domain/types'
 
 import { RULES_VERSION, SCENARIO_ID } from '../domain/rules'
@@ -22,6 +23,7 @@ export type RankingRow = { rank: number; displayName: string; score: number; rei
 export type RankingPage = { rows: RankingRow[]; nextOffset: number | null }
 export type Remote = {
   submit(entry: Entry): Promise<void>
+  submitStartBatch?(body: BatchBody, keepalive: boolean): Promise<unknown>
   rank(offset: number, limit: number): Promise<RankingRow[]>
 }
 
@@ -32,11 +34,12 @@ export function normalizeName(value: string) {
 export function createProductionRemote(location: Pick<Location, 'origin' | 'pathname'> | undefined): Remote | undefined {
   if (location?.origin !== officialOrigin || !location.pathname.startsWith(officialPath)) return
   const identifiers = { p_game_slug: GAME_ID, p_rules_version: RULES_VERSION, p_scenario_id: SCENARIO_ID }
-  const rpc = async (endpoint: string, body: object): Promise<unknown> => {
+  const rpc = async (endpoint: string, body: object, batch = false, keepalive = false): Promise<unknown> => {
     const response = await fetch(`${project}/rest/v1/rpc/${endpoint}`, {
       method: 'POST',
       headers: { apikey: publishableKey, 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ ...identifiers, ...body }),
+      body: JSON.stringify(batch ? body : { ...identifiers, ...body }),
+      keepalive,
       credentials: 'omit',
       redirect: 'error',
       signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(8000) : undefined,
@@ -45,6 +48,7 @@ export function createProductionRemote(location: Pick<Location, 'origin' | 'path
     return response.json()
   }
   return {
+    submitStartBatch: (body, keepalive) => rpc('santa_record_start_batch_v1', body, true, keepalive),
     async submit(entry) {
       const body = {
         p_run_id: entry.runId,
