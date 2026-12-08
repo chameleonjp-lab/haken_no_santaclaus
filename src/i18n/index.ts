@@ -21,11 +21,14 @@ export const names: Record<Lang, string> = {
 export function detect(saved: string, languages: readonly string[]): Lang {
   if (Object.hasOwn(names, saved)) return saved as Lang
   for (const s of languages) {
-    const code = s.toLowerCase()
-    if (code.startsWith('zh'))
-      return /hant|tw|hk|mo/.test(code) ? 'zh-Hant' : 'zh-Hans'
-    if (code.startsWith('pt')) return 'pt-BR'
-    const key = code.split('-')[0]
+    let tag: Intl.Locale
+    try { tag = new Intl.Locale(s.trim().replaceAll('_', '-')) } catch { continue }
+    if (tag.language === 'zh') {
+      if (tag.script) return tag.script === 'Hant' ? 'zh-Hant' : 'zh-Hans'
+      return ['TW', 'HK', 'MO'].includes(tag.region ?? '') ? 'zh-Hant' : 'zh-Hans'
+    }
+    if (tag.language === 'pt') return 'pt-BR'
+    const key = tag.language
     if (Object.hasOwn(names, key)) return key as Lang
   }
   return 'ja'

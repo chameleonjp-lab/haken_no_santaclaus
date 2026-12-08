@@ -334,3 +334,18 @@ for (const viewport of [{ width: 402, height: 700 }, { width: 700, height: 402 }
     await checkScene()
   })
 }
+
+for (const [preferred, expected] of [
+  [['zh-Hans-HK'], 'zh-Hans'],
+  [['zh-TW'], 'zh-Hant'],
+  [['zh-x-hant'], 'zh-Hans'],
+  [['ptolemy', 'fr-CA'], 'fr'],
+] as const) {
+  test('初回表示の言語は明示文字体系と有効な言語タグを優先: ' + preferred.join(', '), async ({ page }) => {
+    await page.addInitScript((languages) => {
+      Object.defineProperty(navigator, 'languages', { get: () => languages })
+    }, [...preferred])
+    await page.goto('./')
+    await expect(page.locator('html')).toHaveAttribute('lang', expected)
+  })
+}
