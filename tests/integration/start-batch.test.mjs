@@ -116,3 +116,35 @@ test('a throttled partial receipt keeps the valid uncredited tail and the shared
  assert.equal(claim(s,at+239999,true),undefined);
  assert.equal(claim(s,at+240000,true).body.p_play_day,following);
 });
+
+test('unproven slot rejection never reassigns a durable start or accepts a contradictory cursor', () => {
+  for (const reply of [
+    { reason:'receipt_conflict', ordinal:1 },
+    { reason:'receipt_conflict', ordinal:1, accepted_through:1 },
+    { reason:'receipt_conflict', ordinal:1, accepted_through:2 },
+    { reason:'invalid_receipt', ordinal:1 },
+    { reason:'invalid_receipt', ordinal:1, accepted_through:2 },
+  ]) {
+    const s=emptyLedger(), a=run('1fb404a9-6a52-4b05-8ab8-0ff1da84ef31'), b=run('1332af63-3909-4870-a108-0800fbd714ee')
+    register(s,a,'2026-12-09',true,false,()=> 'original',1)
+    register(s,b,'2026-12-09',true,false,()=> 'original',2)
+    const sent=claim(s,60001,false)
+    settle(s,sent,{status:'invalid',...reply},60002,()=> 'replacement',()=>0)
+    assert.deepEqual(s.streams.original.rows.map(x => x.payload),[a,b])
+    assert.equal(s.streams.original.rejected,undefined)
+    assert.equal(s.streams.replacement,undefined)
+    assert.equal(claim(s,120001,true),undefined)
+    assert.deepEqual(claim(s,120002,false).body,sent.body)
+  }
+})
+
+test('pinned receiver can prove a malformed row without a cursor while preserving its sibling', () => {
+  const s=emptyLedger(), a={...run('1fb404a9-6a52-4b05-8ab8-0ff1da84ef31'), scenario_id:'unknown'}, b=run('1332af63-3909-4870-a108-0800fbd714ee')
+  register(s,a,'2026-12-09',true,false,()=> 'original',1)
+  register(s,b,'2026-12-09',true,false,()=> 'original',2)
+  const sent=claim(s,60001,false)
+  settle(s,sent,{status:'invalid',reason:'invalid_receipt',ordinal:1},60002,()=>'replacement',()=>0)
+  assert.deepEqual(s.streams.original.rejected.payload,a)
+  assert.deepEqual(s.streams.replacement.rows.map(x => x.payload),[b])
+  assert.equal(s.routes[a.run_id],'batch')
+})
