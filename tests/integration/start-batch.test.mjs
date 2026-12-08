@@ -79,3 +79,40 @@ test('JST streams share the active send and the minute after acceptance', () => 
   assert.equal(tomorrow.body.p_play_day, next)
   assert.deepEqual(tomorrow.body.p_runs.map(r => r.run_id), ['following-1'])
 })
+
+test('another day cannot send early when the server postponed the same game', () => {
+ const state=emptyLedger(), at=Date.parse('2026-12-07T14:59:59Z');
+ const prior=tokyoDay(at), next=tokyoDay(at+2000);
+ register(state,run('prior-retry'),prior,true,false,()=> 'prior',at);
+ const sent=claim(state,at,true);
+ settle(state,sent,{status:'retry',retry_after_seconds:180},at,()=> 'unused',()=>0);
+ register(state,run('next-retry'),next,true,false,()=> 'next',at+2000);
+ assert.equal(claim(state,at+2000,true),undefined);
+ assert.equal(claim(state,at+179999,true),undefined);
+ const replay=claim(state,at+180000,true);
+ assert.deepEqual(replay.body,sent.body);
+ settle(state,replay,{status:'accepted',accepted_through:1},at+180000,()=> 'unused',()=>0);
+ const follow=claim(state,at+240000,true);
+ assert.equal(follow.body.p_play_day,next);
+ assert.equal(follow.body.p_runs[0].run_id,'next-retry');
+});
+
+test('a throttled partial receipt keeps the valid uncredited tail and the shared server wait', () => {
+ const s=emptyLedger(), at=Date.parse('2026-12-07T14:59:59Z');
+ const prior=tokyoDay(at), following=tokyoDay(at+2000);
+ const first=run('already-credited','medium'), tail=run('still-due','small');
+ register(s,first,prior,true,false,()=> 'prior',at);
+ register(s,tail,prior,true,false,()=> 'prior',at);
+ const sent=claim(s,at,true);
+ settle(s,sent,{status:'retry',accepted_through:1,retry_after_seconds:180},at,()=> 'unused',()=>0);
+ register(s,run('next-date'),following,true,false,()=> 'following',at+2000);
+ assert.equal(claim(s,at+60000,true),undefined);
+ const retry=claim(s,at+180000,true);
+ assert.equal(retry.body.p_producer_id,sent.body.p_producer_id);
+ assert.equal(retry.body.p_play_day,prior);
+ assert.equal(retry.body.p_from,2);
+ assert.deepEqual(retry.body.p_runs,[tail]);
+ settle(s,retry,{status:'accepted',accepted_through:2},at+180000,()=> 'unused',()=>0);
+ assert.equal(claim(s,at+239999,true),undefined);
+ assert.equal(claim(s,at+240000,true).body.p_play_day,following);
+});
