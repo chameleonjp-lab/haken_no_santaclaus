@@ -17,6 +17,8 @@ export function register(s, run, day, batchEnabled, legacyQueued, id, now) {
   return s.routes[run.run_id] = 'batch'
 }
 export function claim(s, now, urgent) {
+  // 日付別の送信枠でも、同じ公式モードの受理待ちと送信間隔を共有する。
+  if ((s.rateFloor ?? 0) > now || Object.values(s.streams).some(q => (q.lease ?? 0) > now)) return
   const available = Object.entries(s.streams).find(([, q]) =>
     q.rows.length && (q.backoff ?? 0) <= now && (q.lease ?? 0) <= now && (urgent || q.due <= now))
   if (!available) return
@@ -41,6 +43,7 @@ export function settle(s, sent, reply, now, newId, jitter = Math.random) {
   if (['accepted', 'retry'].includes(reply?.status) || terminal) {
     if (Number.isSafeInteger(cursor) && cursor >= low && cursor <= high && (!terminal || cursor < reply.ordinal)) {
       q.rows = q.rows.filter(row => row.n > cursor)
+      s.rateFloor = Math.max(s.rateFloor ?? 0, now + minute)
     }
   }
   if (terminal) {
