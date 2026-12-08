@@ -72,6 +72,8 @@ export function settle(s, sent, reply, now, newId, jitter = Math.random) {
     const server = Number.isFinite(reply?.retry_after_seconds) ? Math.max(0, reply.retry_after_seconds) * 1000 : 0
     const delay = Math.max(server, Math.min(900000, minute * 2 ** Math.min(4, q.failures - 1))) * (1 + 0.25 * jitter())
     q.backoff = now + delay
+    // Contention belongs to the official game, not only the date-specific stream.
+    s.rateFloor = Math.max(s.rateFloor ?? 0, q.backoff)
   }
 }
 /** Cross-tab serializable read+modify+write. Transaction completes before caller acknowledges journal. */

@@ -79,3 +79,20 @@ test('JST streams share the active send and the minute after acceptance', () => 
   assert.equal(tomorrow.body.p_play_day, next)
   assert.deepEqual(tomorrow.body.p_runs.map(r => r.run_id), ['following-1'])
 })
+
+test('another day cannot send early when the server postponed the same game', () => {
+ const state=emptyLedger(), at=Date.parse('2026-12-07T14:59:59Z');
+ const prior=tokyoDay(at), next=tokyoDay(at+2000);
+ register(state,run('prior-retry'),prior,true,false,()=> 'prior',at);
+ const sent=claim(state,at,true);
+ settle(state,sent,{status:'retry',retry_after_seconds:180},at,()=> 'unused',()=>0);
+ register(state,run('next-retry'),next,true,false,()=> 'next',at+2000);
+ assert.equal(claim(state,at+2000,true),undefined);
+ assert.equal(claim(state,at+179999,true),undefined);
+ const replay=claim(state,at+180000,true);
+ assert.deepEqual(replay.body,sent.body);
+ settle(state,replay,{status:'accepted',accepted_through:1},at+180000,()=> 'unused',()=>0);
+ const follow=claim(state,at+240000,true);
+ assert.equal(follow.body.p_play_day,next);
+ assert.equal(follow.body.p_runs[0].run_id,'next-retry');
+});
