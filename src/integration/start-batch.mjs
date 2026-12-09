@@ -1,5 +1,12 @@
 /** Receipt queues for exact Santa runs. Never use this as a ranking transport. */
 const minute = 60000
+const receiptUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+function matchesPinnedReceipt(run) {
+  return run !== null && typeof run === 'object' && !Array.isArray(run) &&
+    Object.keys(run).length === 4 && typeof run.run_id === 'string' && receiptUuid.test(run.run_id) &&
+    run.rules_version === 'santa-manual-v8' && run.scenario_id === 'christmas-blocks-v7' &&
+    ['large', 'medium', 'small'].includes(run.reindeer_type)
+}
 export const tokyoDay = ms => new Date(ms + 9 * 3600000).toISOString().slice(0, 10)
 export const emptyLedger = () => ({ routes: {}, streams: {} })
 function stream(s, day, id) {
@@ -38,8 +45,14 @@ export function settle(s, sent, reply, now, newId, jitter = Math.random) {
   q.lease = 0
   const low = sent.body.p_from, high = low + sent.body.p_runs.length - 1
   const cursor = reply?.accepted_through
-  const terminal = reply?.status === 'invalid' && ['invalid_receipt', 'receipt_conflict'].includes(reply.reason) &&
-    Number.isSafeInteger(reply.ordinal) && reply.ordinal >= low && reply.ordinal <= high
+  const hasOrdinal = Number.isSafeInteger(reply?.ordinal) && reply.ordinal >= low && reply.ordinal <= high
+  const hasProvenCursor = Number.isSafeInteger(cursor) && cursor >= low - 1 && hasOrdinal && cursor < reply.ordinal
+  const terminal = reply?.status === 'invalid' && hasOrdinal && (
+    // A conflict in an already-accepted prefix is an identity mismatch, not an unaccepted slot to remove.
+    (reply.reason === 'receipt_conflict' && hasProvenCursor) ||
+    // The pinned receiver validates the packet before reading the cursor. Only reject a locally proven malformed row.
+    (reply.reason === 'invalid_receipt' && (cursor === undefined || hasProvenCursor) &&
+      !matchesPinnedReceipt(sent.body.p_runs[reply.ordinal - low])))
   if (['accepted', 'retry'].includes(reply?.status) || terminal) {
     if (Number.isSafeInteger(cursor) && cursor >= low && cursor <= high && (!terminal || cursor < reply.ordinal)) {
       q.rows = q.rows.filter(row => row.n > cursor)
