@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright')
+const browsers=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'@playwright/test')
+const engine=process.env.BROWSER||'chromium'
+assert.ok(['chromium','webkit'].includes(engine),`Unsupported browser: ${engine}`)
 const body=await readFile(new URL('../../src/integration/start-batch.mjs',import.meta.url),'utf8')
-const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']})
+const browser=await browsers[engine].launch(engine==='chromium'?{...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']}:undefined)
 try {
  const context=await browser.newContext({serviceWorkers:'block'})
  await context.route('**/*',route=>{
@@ -32,5 +34,5 @@ try {
  assert.deepEqual(await b.evaluate(()=>window.tx(s=>s.streams.original.rows.map(x=>x.payload.run_id))),[row(1).run_id,row(2).run_id,row(3).run_id])
  await done(b,resend,{status:'accepted',accepted_through:3},120005)
  assert.deepEqual(await a.evaluate(()=>window.tx(s=>[s.streams.original.rows,String(s.streams.replacement)])),[[],'undefined'])
- console.log('Real Chromium IndexedDB: invalid reply left all 3 original IDs, 60s backoff survived reload, stale prior reply ignored.')
+ console.log('Real '+engine+' IndexedDB: invalid reply left all 3 original IDs, 60s backoff survived reload, stale prior reply ignored.')
 }finally{await browser.close()}
