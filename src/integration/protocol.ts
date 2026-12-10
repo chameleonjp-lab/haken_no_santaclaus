@@ -35,17 +35,24 @@ export function createProductionRemote(location: Pick<Location, 'origin' | 'path
   if (location?.origin !== officialOrigin || !location.pathname.startsWith(officialPath)) return
   const identifiers = { p_game_slug: GAME_ID, p_rules_version: RULES_VERSION, p_scenario_id: SCENARIO_ID }
   const rpc = async (endpoint: string, body: object, batch = false, keepalive = false): Promise<unknown> => {
-    const response = await fetch(`${project}/rest/v1/rpc/${endpoint}`, {
-      method: 'POST',
-      headers: { apikey: publishableKey, 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify(batch ? body : { ...identifiers, ...body }),
-      keepalive,
-      credentials: 'omit',
-      redirect: 'error',
-      signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(8000) : undefined,
-    })
-    if (!response.ok) throw new Error(`Ranking request failed (${response.status})`)
-    return response.json()
+    const native = globalThis.AbortSignal?.timeout?.(8000)
+    const controller = !native && typeof AbortController === 'function' ? new AbortController() : null
+    const timer = controller ? setTimeout(() => controller.abort(),8000) : undefined
+    try {
+      const response = await fetch(`${project}/rest/v1/rpc/${endpoint}`, {
+        method: 'POST',
+        headers: { apikey: publishableKey, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify(batch ? body : { ...identifiers, ...body }),
+        keepalive,
+        credentials: 'omit',
+        redirect: 'error',
+        signal: native ?? controller?.signal,
+      })
+      if (!response.ok) throw new Error(`Ranking request failed (${response.status})`)
+      return await response.json()
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
   }
   return {
     submitStartBatch: (body, keepalive) => rpc('santa_record_start_batch_v1', body, true, keepalive),
