@@ -48,3 +48,27 @@ test('legacy and batch keep deadlines without the static AbortSignal helper', as
     globalThis.fetch=nativeFetch
   }
 })
+
+test('the browser-native timeout is preferred when available', async () => {
+  const NativeTimeout = AbortSignal.timeout
+  const nativeTimer = globalThis.setTimeout
+  const nativeFetch = globalThis.fetch
+  const signal = new AbortController().signal
+  let timeoutMs = 0, usedSignal: AbortSignal | null | undefined
+  try {
+    Reflect.set(AbortSignal,'timeout',(ms: number) => { timeoutMs=ms;return signal })
+    Reflect.set(globalThis,'setTimeout',() => assert.fail('native signal must not create a duplicate timer'))
+    globalThis.fetch = async (_input, options) => {
+      usedSignal=options?.signal
+      return Response.json([])
+    }
+    const remote = createProductionRemote({origin:'https://chameleonjp-lab.github.io',pathname:'/haken_no_santaclaus/'})!
+    assert.deepEqual(await remote.rank(0,10),[])
+    assert.equal(timeoutMs,8000)
+    assert.equal(usedSignal,signal)
+  } finally {
+    Reflect.set(AbortSignal,'timeout',NativeTimeout)
+    globalThis.setTimeout=nativeTimer
+    globalThis.fetch=nativeFetch
+  }
+})
