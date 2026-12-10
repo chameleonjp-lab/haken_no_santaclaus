@@ -27,6 +27,7 @@ try {
  await done(a,sent,{status:'invalid',reason:'receipt_conflict',ordinal:2,accepted_through:2},60003)
  assert.equal(await claim(b,120002,true),undefined)
  await b.reload();await b.waitForFunction(()=>window.tx)
+ assert.equal(await claim(b,120002,true),undefined,'reload must not reset the outstanding retry delay')
  const resend=await claim(b,120003)
  assert.equal(resend.id,sent.id)
  assert.deepEqual(resend.body.p_runs,[row(1),row(2),row(3)])
@@ -34,5 +35,7 @@ try {
  assert.deepEqual(await b.evaluate(()=>window.tx(s=>s.streams.original.rows.map(x=>x.payload.run_id))),[row(1).run_id,row(2).run_id,row(3).run_id])
  await done(b,resend,{status:'accepted',accepted_through:3},120005)
  assert.deepEqual(await a.evaluate(()=>window.tx(s=>[s.streams.original.rows,String(s.streams.replacement)])),[[],'undefined'])
+ await a.reload();await a.waitForFunction(()=>window.tx)
+ assert.equal(await claim(a,240005,true),undefined,'an accepted start must not be resent after reload')
  console.log('Real '+engine+' IndexedDB: invalid reply left all 3 original IDs, 60s backoff survived reload, stale prior reply ignored.')
 }finally{await browser.close()}
