@@ -128,3 +128,23 @@ test('HTTP overload waits across date streams and reopens without dropping the o
     Date.now = originalNow
   }
 })
+
+test('batch ignores unavailable or invalid hints, and does not apply them to legacy or ranking', async () => {
+  const nativeFetch = globalThis.fetch
+  const remote = createProductionRemote({ origin:'https://chameleonjp-lab.github.io', pathname:'/haken_no_santaclaus/' })!
+  const body = { p_producer_id:'09000000-0000-4000-8000-000000000099',p_play_day:'2026-12-11',p_from:1,p_runs:[] }
+  try {
+    for (const headers of [{}, {'Retry-After':'1.5'}, {'Retry-After':'Fri, 2026 GMT'}, {'Retry-After':'360, 720'}]) {
+      globalThis.fetch = async () => new Response('no valid header', {status:503,headers:headers as HeadersInit})
+      await assert.rejects(remote.submitStartBatch!(body,false), /503/)
+    }
+    globalThis.fetch = async () => new Response('not a temporary overload', {status:400,headers:{'Retry-After':'600'}})
+    await assert.rejects(remote.submitStartBatch!(body,false), /400/)
+    globalThis.fetch = async () => new Response('large hint', {status:503,headers:{'Retry-After':'999999999'}})
+    assert.deepEqual(await remote.submitStartBatch!(body,false),{status:'retry',retry_after_seconds:86400})
+    await assert.rejects(remote.submit({kind:'start',runId:'08000000-0000-4000-8000-000000000099',rental:'small'}), /503/)
+    await assert.rejects(remote.rank(0,10),/503/)
+    globalThis.fetch = async () => Response.json({status:'accepted',accepted_through:1},{headers:{'Retry-After':'600'}})
+    assert.deepEqual(await remote.submitStartBatch!(body,false),{status:'accepted',accepted_through:1})
+  } finally { globalThis.fetch = nativeFetch }
+})
