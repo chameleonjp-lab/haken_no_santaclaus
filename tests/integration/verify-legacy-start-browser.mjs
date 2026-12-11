@@ -10,7 +10,7 @@ const host = 'https://chameleonjp-lab.github.io'
 const app = host + '/haken_no_santaclaus/'
 const api = 'https://santa-api.test'
 const modules = new Map()
-for (const file of ['integration/ranking.ts','integration/local.ts','integration/protocol.ts','integration/start-batch.mjs','domain/rules.ts']) {
+for (const file of ['integration/ranking.ts','integration/legacy-start-outbox.ts','integration/local.ts','integration/protocol.ts','integration/start-batch.mjs','domain/rules.ts']) {
   let source = await readFile(new URL('../../src/' + file, import.meta.url),'utf8')
   if (file.endsWith('/protocol.ts')) {
     source = source.replace(/https:\/\/[a-z0-9]+\.supabase\.co/,api)
@@ -24,12 +24,21 @@ const browser = await pw[engine].launch(engine==='chromium'?{
   ...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox'],
 }:undefined)
 try {
+ for (const rejectStorage of [false,true,'all']) {
   const context=await browser.newContext({serviceWorkers:'block'})
   const base=Date.parse('2026-12-11T23:58:00+09:00')
-  await context.addInitScript(base=>{
+  await context.addInitScript(({base,rejectStorage})=>{
     window.testTime=base
     Date.now=()=>window.testTime
-  },base)
+    if (rejectStorage) {
+      const original = Storage.prototype.setItem
+      Storage.prototype.setItem = function(key,value) {
+        if (rejectStorage === 'all' || key.endsWith('outbox/start/08000000-0000-4000-8000-000000000099'))
+          throw new DOMException('isolated legacy write refused','QuotaExceededError')
+        return original.call(this,key,value)
+      }
+    }
+  },{base,rejectStorage})
   const all=[],unexpected=[],errors=[]
   let release429
   const firstResponse=new Promise(resolve=>{release429=resolve})
@@ -58,7 +67,9 @@ try {
     const p=await context.newPage()
     p.on('pageerror',e=>errors.push(e.message))
     await p.goto(app)
-    await p.waitForFunction(()=>window.records)
+    await p.waitForFunction(()=>window.records,undefined,{timeout:10000}).catch(error=>{
+      throw new Error('Could not start fixture: '+JSON.stringify({unexpected,errors}),{cause:error})
+    })
     return p
   }
   const a=await open(), b=await open()
@@ -95,5 +106,7 @@ try {
   assert.equal(await b.evaluate(()=>window.records.pending),0)
   assert.deepEqual(unexpected,[])
   assert.deepEqual(errors,[])
-  console.log(engine+': real Web Locks held one request, reload obeyed CORS Retry-After across midnight, and the two original IDs were accepted once.')
+  console.log(engine+' (LocalStorage start write '+(rejectStorage?'rejected':'accepted')+'): two real tabs retained the wait across midnight and replayed each original ID once.')
+  await context.close()
+ }
 }finally{await browser.close()}

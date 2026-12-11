@@ -274,15 +274,16 @@ test('legacy overload keeps both starts and gates retries across reopen without 
   } finally { globalThis.fetch = native }
 })
 
-test('legacy network failures back off without a header and a stalled start does not block ranking reads', async () => {
+test('legacy network failures back off without a header and a stalled start does not block ranking reads', {timeout:2000}, async () => {
   const store = makeStorage()
   let at = 0, tries = 0
-  let release = () => {}
+  let release = () => {}, signalStarted = () => {}
+  const started = new Promise<void>(resolve => { signalStarted = resolve })
   const remote: Remote = {
     async submit(entry) {
       assert.equal(entry.runId,start)
       if (++tries < 3) throw new Error('network down')
-      await new Promise<void>(resolve => { release = resolve })
+      await new Promise<void>(resolve => { release = resolve; signalStarted() })
     },
     async rank() { return [] },
   }
@@ -302,11 +303,16 @@ test('legacy network failures back off without a header and a stalled start does
   assert.equal(tries,2)
   at = 180000
   const flush = second.flush()
-  assert.deepEqual(await second.getRanking(),{rows:[],nextOffset:null})
-  assert.equal(tries,3)
-  assert.equal(second.sending,true)
-  release()
-  await flush
+  await started
+  try {
+    assert.equal(tries,3)
+    assert.equal(second.sending,true)
+    assert.deepEqual(await second.getRanking(),{rows:[],nextOffset:null})
+    assert.equal(second.sending,true,'reading ranking must finish while the start request remains blocked')
+  } finally {
+    release()
+    await flush
+  }
   assert.equal(second.pending,0)
 })
 

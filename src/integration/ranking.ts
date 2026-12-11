@@ -1,3 +1,4 @@
+import { createLegacyOutbox, validLegacyRetry, type LegacyOutbox, type LegacyReceipt } from './legacy-start-outbox'
 import { createBatch, createLedger, tokyoDay } from './start-batch.mjs'
 import type { Batch } from './start-batch.mjs'
 import type { ReindeerType, Rental, Result } from '../domain/types'
@@ -14,10 +15,6 @@ const validUuid = (value: unknown): value is string => typeof value === 'string'
 const entries = 'outbox/'
 const journals = 'results/'
 const legacyRetryKey = 'legacy-start-retry/v1'
-type LegacyRetry = { due: number; failures: number }
-const validLegacyRetry = (v: unknown): v is LegacyRetry => object(v) &&
-  typeof v.due === 'number' && Number.isSafeInteger(v.due) && v.due >= 0 &&
-  typeof v.failures === 'number' && Number.isInteger(v.failures) && v.failures >= 1 && v.failures <= 5
 const startJournal = 'start-route-journal/'
 const startOwnership = 'start-route-owner/'
 const batchOptIn = false // Release gate: set only after isolated SQL and Pages integration verification.
@@ -66,6 +63,7 @@ type Options = {
   locks?: Pick<LockManager, 'request'>
   batch?: Batch
   batchEnabled?: boolean
+  legacyOutbox?: LegacyOutbox
 }
 
 export function createRecords({
@@ -76,6 +74,7 @@ export function createRecords({
   locks,
   batch,
   batchEnabled = false,
+  legacyOutbox,
 }: Options = {}) {
   const local = createLocal(storage)
   let compacting = false
@@ -84,6 +83,20 @@ export function createRecords({
   let processingJournal: Promise<void> | undefined
   let drainingLegacy: Promise<void> | undefined
   let legacySending = false
+  const pendingLegacySaves = new Map<string, Promise<void>>()
+  const savedInFallbackHere = new Set<string>()
+  const durableReceipt = (r: unknown): r is LegacyReceipt =>
+    object(r) && validEntry(r.entry) && r.entry.kind === 'start' && currentEntry(r.entry) &&
+    typeof r.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.day)
+  const listDurable = async () => (await legacyOutbox?.list() ?? []).filter(durableReceipt)
+  const readRetry = async () => {
+    const onLocal = local.read(legacyRetryKey, validLegacyRetry)
+    try {
+      const onFallback = await legacyOutbox?.readRetry?.()
+      if (validLegacyRetry(onFallback) && (!onLocal || onFallback.due > onLocal.due)) return onFallback
+    } catch { /* Local and active-tab deadlines still apply. */ }
+    return onLocal
+  }
   const routeStarts = () => processingJournal ??= (async () => {
     if (!batch) return
     const scanned = new Set<string>()
@@ -96,6 +109,9 @@ export function createRecords({
         if (!saved) continue
         const e = saved.entry
         const legacy = entries + 'start/' + e.runId
+        try {
+          if ((await listDurable()).some(r => r.entry.runId === e.runId)) continue
+        } catch { continue } // Unknown ownership is never permission to batch.
         const owner = await batch.register({
           run_id: e.runId, rules_version: e.rulesVersion ?? LEGACY_RULES,
           scenario_id: e.scenarioId ?? LEGACY_SCENARIO, reindeer_type: e.rental,
@@ -146,28 +162,52 @@ export function createRecords({
     const tryLegacy = (): Promise<void> => drainingLegacy ??= Promise.resolve().then(async () => {
       const work = async () => {
         const attempted = new Set<string>()
+        const recovered = new Map<string, LegacyReceipt>()
+        if (((await readRetry())?.due ?? 0) > now()) return
+        if (pendingLegacySaves.size) await Promise.all(pendingLegacySaves.values())
+        try {
+          const knownBeforeRead = [...savedInFallbackHere]
+          for (const receipt of await listDurable()) recovered.set(entries+'start/'+receipt.entry.runId, receipt)
+          for (const key of knownBeforeRead) {
+            if (!recovered.has(key)) {
+              // Another tab may already have received the acknowledgement.
+              savedInFallbackHere.delete(key)
+              local.remove(key)
+            }
+          }
+        } catch { /* LocalStorage and in-memory receipts remain available. */ }
         for (;;) {
-          const gate = local.read(legacyRetryKey, validLegacyRetry)
+          const gate = await readRetry()
           if (gate && gate.due > now()) return
-          const next = local.keys(entries+'start/').find(key => {
-            const e = local.read(key, validEntry)
+          const next = [...new Set([...local.keys(entries+'start/'), ...recovered.keys()])].find(key => {
+            const e = recovered.get(key)?.entry ?? local.read(key, validEntry)
             return !attempted.has(key) && e?.kind === 'start' && currentEntry(e)
           })
           if (!next) return
           attempted.add(next)
-          const entry = local.read(next, validEntry)
+          const receipt = recovered.get(next)
+          const entry = receipt?.entry ?? local.read(next, validEntry)
           if (entry?.kind !== 'start' || !currentEntry(entry)) continue
           try {
             legacySending = true
             await remote.submit(entry)
+            if (receipt) {
+              await legacyOutbox?.remove(entry.runId)
+              savedInFallbackHere.delete(next)
+              recovered.delete(next)
+            }
             if (JSON.stringify(local.read(next, validEntry)) === JSON.stringify(entry)) local.remove(next)
             if (gate && JSON.stringify(local.read(legacyRetryKey, validLegacyRetry)) === JSON.stringify(gate)) local.remove(legacyRetryKey)
+            if (gate) { try { await legacyOutbox?.clearRetry?.(gate) } catch { /* An expired deadline is safe to retain. */ } }
           } catch (error) {
-            const latest = local.read(legacyRetryKey, validLegacyRetry)
+            const latest = await readRetry()
             const failures = Math.min(5, Math.max(gate?.failures ?? 0, latest?.failures ?? 0) + 1)
             const minimum = error instanceof LegacyStartRetry ? error.seconds * 1000 : 0
             const delay = Math.max(minimum, Math.min(900_000, 60_000 * 2 ** (failures - 1)))
-            local.write(legacyRetryKey, {due:Math.max(latest?.due ?? 0, now() + delay),failures})
+            const retry = {due:Math.max(latest?.due ?? 0, now() + delay),failures}
+            if (!local.write(legacyRetryKey, retry).ok) {
+              try { await legacyOutbox?.saveRetry?.(retry) } catch { /* Keep the active-tab deadline. */ }
+            }
             return
           } finally { legacySending = false }
         }
@@ -202,6 +242,13 @@ export function createRecords({
     const key = entries + entry.kind + '/' + entry.runId
     const prior = local.read(key, validEntry)
     const durable = prior ? !local.unsaved : local.write(key, entry).ok
+    if (!durable && entry.kind === 'start' && legacyOutbox && !pendingLegacySaves.has(entry.runId)) {
+      const save = legacyOutbox.save({entry,day:tokyoDay(now())})
+        .then(() => { savedInFallbackHere.add(key) })
+        .catch(() => { /* Keep the LocalStorage adapter's memory copy. */ })
+        .finally(() => { pendingLegacySaves.delete(entry.runId) })
+      pendingLegacySaves.set(entry.runId,save)
+    }
     void flush()
     return durable
   }
@@ -297,7 +344,11 @@ try {
     batch = createBatch({ transact: createLedger(globalThis.indexedDB), submit: remote.submitStartBatch })
   }
 } catch { /* existing non-batched route remains available when IndexedDB cannot be accessed */ }
-export const records = createRecords({ remote, locks: globalThis.navigator?.locks, batch, batchEnabled: batchOptIn })
+let legacyOutbox: LegacyOutbox | undefined
+try {
+  if (remote && globalThis.indexedDB) legacyOutbox = createLegacyOutbox(globalThis.indexedDB)
+} catch { /* Browser storage may be unavailable. */ }
+export const records = createRecords({ remote, locks: globalThis.navigator?.locks, batch, batchEnabled: batchOptIn, legacyOutbox })
 
 if (remote && typeof window !== 'undefined') {
   const resume = () => { void records.flush(); void records.flushStarts() }
@@ -310,3 +361,4 @@ if (remote && typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => void records.flushStarts(true))
   window.setInterval(() => { if (document.visibilityState === 'visible') resume() }, 10_000)
 }
+
