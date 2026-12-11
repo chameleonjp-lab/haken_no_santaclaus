@@ -107,10 +107,13 @@ export function createRecords({
         scanned.add(key)
         const saved = local.read(key, validJournal)
         if (!saved) continue
+        const e = saved.entry
+        // A sibling may have finished while this tab's original write was denied.
+        // Do not copy a memory receipt over the sibling's completed route.
+        if (local.read(startOwnership + e.runId, route)) continue
         // A memory-only staged journal may outlive a transient write denial,
         // but not this tab. Retry its original receipt before waiting for IDB.
         if (local.retryFailedWrite(key, saved) === 'conflict') continue
-        const e = saved.entry
         const legacy = entries + 'start/' + e.runId
         try {
           if ((await listDurable()).some(r => r.entry.runId === e.runId)) continue
