@@ -99,6 +99,21 @@ export function createLocal(storage: StorageAccess) {
       return { ok: false, reason: 'storage-unavailable' }
     }
   }
+  const retryFailedWrite = (key: string, value: unknown): 'ready' | 'deferred' | 'conflict' => {
+    if (!failed.has(key) || memory.get(key) !== value) return 'ready'
+    try {
+      const target = storage()
+      if (!target) return 'deferred'
+      const raw = target.getItem(prefix + key)
+      const encoded = JSON.stringify(value)
+      if (raw !== null && raw !== encoded) return 'conflict'
+      if (raw === null) target.setItem(prefix + key, encoded)
+      failed.delete(key)
+      return 'ready'
+    } catch {
+      return 'deferred'
+    }
+  }
   const remove = (key: string) => {
     memory.delete(key)
     try {
@@ -124,5 +139,5 @@ export function createLocal(storage: StorageAccess) {
     }
     return [...all].filter(key => key.startsWith(group) && !ignored.has(key))
   }
-  return { read, write, remove, keys, get unsaved() { return failed.size > 0 } }
+  return { read, write, retryFailedWrite, remove, keys, get unsaved() { return failed.size > 0 } }
 }
