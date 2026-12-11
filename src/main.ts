@@ -336,7 +336,7 @@ async function fetchTop() {
   topStatus = 'loading'
   topRows = []
   try {
-    await records.flush()
+    // getRanking already waits for pending scores, but not for delayed starts.
     const r = await records.getRanking(0, 30)
     if (id !== topRequest) return
     topRows = r.rows

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFile } from 'node:fs/promises'
+import { runInNewContext } from 'node:vm'
 import type { Result } from '../../src/domain/types'
 import { createRecords, DEFAULT_PREFS, RULES_VERSION, SCENARIO_ID } from '../../src/integration/ranking'
 import { prefix } from '../../src/integration/local'
@@ -306,4 +308,46 @@ test('legacy network failures back off without a header and a stalled start does
   release()
   await flush
   assert.equal(second.pending,0)
+})
+
+test('the result screen fetch paints rankings without waiting for old start uploads', async () => {
+  const source = await readFile(new URL('../../src/main.ts',import.meta.url),'utf8')
+  const actualCaller = source.match(/^async function fetchTop\(\) \{[\s\S]*?^\}/m)?.[0]
+  assert.ok(actualCaller, 'exercise the actual result-screen ranking caller')
+  const calls: string[] = []
+  let releaseStart = () => {}, releaseScore = () => {}
+  const startInFlight = new Promise<void>(r=>{releaseStart=r})
+  const scoreInFlight = new Promise<void>(r=>{releaseScore=r})
+  const row = {rank:1,displayName:'Already accepted',score:42,reindeerType:'large' as const}
+  const stableStore = makeStorage()
+  const records=createRecords({storage:()=>stableStore,newId:()=>participant,remote:{
+    async submit(e) {
+      calls.push(e.kind)
+      await (e.kind==='start'?startInFlight:scoreInFlight)
+    },
+    async rank() { calls.push('rank');return [row] },
+  }})
+  // The caller is the exact shipped function; DOM paint and transport are isolated.
+  const state = {records,topRequest:0,topStatus:'idle',topRows:[] as typeof row[],paint:()=>{calls.push('paint')}}
+  const fetchTop = runInNewContext(actualCaller+'; fetchTop',state) as ()=>Promise<void>
+  state.records.onStart(start,'small')
+  state.records.onResult(result(later,42),'Fixture')
+  const pendingFetch = fetchTop()
+  const tick = ()=>new Promise<void>(r=>setImmediate(r))
+  try {
+    await tick()
+    assert.ok(calls.includes('start')&&calls.includes('result'))
+    assert.ok(!calls.includes('rank'),'pending named score must still be submitted before the read')
+    releaseScore()
+    await tick()
+    assert.equal(state.topStatus,'loaded','held old start may not block the real results caller')
+    assert.deepEqual(state.topRows,[row])
+    assert.deepEqual(calls.slice(-2),['rank','paint'])
+    assert.equal(state.records.sending,true,'old start response is still held')
+  } finally {
+    releaseStart()
+    releaseScore()
+    await pendingFetch
+    await state.records.flush()
+  }
 })
