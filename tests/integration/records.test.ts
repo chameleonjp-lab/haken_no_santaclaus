@@ -4,6 +4,7 @@ import type { Result } from '../../src/domain/types'
 import { createRecords, DEFAULT_PREFS, RULES_VERSION, SCENARIO_ID } from '../../src/integration/ranking'
 import { prefix } from '../../src/integration/local'
 import type { Entry, Remote } from '../../src/integration/protocol'
+import { createProductionRemote } from '../../src/integration/protocol'
 
 const start = '00000000-0000-4000-8000-000000000001'
 const later = '00000000-0000-4000-8000-000000000002'
@@ -225,4 +226,84 @@ test('再登録後は旧版の送信待ちをそのまま保持し、現行版�
   } finally {
     globalThis.fetch = realFetch
   }
+})
+
+test('legacy overload keeps both starts and gates retries across reopen without blocking named results', async () => {
+  const native = globalThis.fetch
+  const store = makeStorage()
+  const seen: {method:string; body:unknown}[] = []
+  let at = Date.parse('2026-12-11T23:59:00+09:00')
+  const remote = createProductionRemote({origin:'https://chameleonjp-lab.github.io',pathname:'/haken_no_santaclaus/'})!
+  const reopen = () => createRecords({storage:()=>store, remote, now:()=>at, newId:()=>participant})
+  let congested = true
+  try {
+    globalThis.fetch = async (url, options) => {
+      const method = new URL(String(url)).pathname.split('/').at(-1)!
+      assert.ok(method==='santa_record_start_v1'||method==='santa_submit_result_v1')
+      seen.push({method,body:JSON.parse(String(options?.body))})
+      if(congested&&method==='santa_record_start_v1') return new Response('gateway busy',{status:429,headers:{'Retry-After':'600'}})
+      return Response.json(true)
+    }
+    const first = reopen()
+    first.onStart(start,'small')
+    await first.flush()
+    assert.equal(seen.length,1)
+    congested = false
+    at += 120000
+    const second = reopen()
+    second.onStart(later,'large')
+    second.onResult(result(third),'Test')
+    await second.flush()
+    await first.flush()
+    assert.deepEqual(seen.map(c=>c.method),['santa_record_start_v1','santa_submit_result_v1'])
+    assert.equal(second.pending,2)
+    at += 480000 - 1
+    await second.flush()
+    assert.equal(seen.length,2,'neither tab may retry a millisecond too early')
+    at++
+    await second.flush()
+    assert.equal(seen.length,4)
+    const recovered = seen.slice(2)
+    assert.ok(recovered.some(v=>JSON.stringify(v)===JSON.stringify(seen[0])),'resend the exact old packet')
+    assert.deepEqual(recovered.map(v=>(v.body as {p_run_id:string}).p_run_id).sort(),[start,later])
+    assert.equal(second.pending,0)
+    await first.flush()
+    assert.equal(seen.length,4,'confirmed receipts are not resent')
+  } finally { globalThis.fetch = native }
+})
+
+test('legacy network failures back off without a header and a stalled start does not block ranking reads', async () => {
+  const store = makeStorage()
+  let at = 0, tries = 0
+  let release = () => {}
+  const remote: Remote = {
+    async submit(entry) {
+      assert.equal(entry.runId,start)
+      if (++tries < 3) throw new Error('network down')
+      await new Promise<void>(resolve => { release = resolve })
+    },
+    async rank() { return [] },
+  }
+  const open = () => createRecords({ storage:()=>store, remote, now:()=>at })
+  const first = open()
+  first.onStart(start,'small')
+  await first.flush()
+  const second = open()
+  at = 59999
+  await second.flush()
+  assert.equal(tries,1)
+  at = 60000
+  await second.flush()
+  assert.equal(tries,2)
+  at = 179999
+  await second.flush()
+  assert.equal(tries,2)
+  at = 180000
+  const flush = second.flush()
+  assert.deepEqual(await second.getRanking(),{rows:[],nextOffset:null})
+  assert.equal(tries,3)
+  assert.equal(second.sending,true)
+  release()
+  await flush
+  assert.equal(second.pending,0)
 })

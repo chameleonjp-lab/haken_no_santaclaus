@@ -41,6 +41,10 @@ function retryAfterSeconds(header: string | null): number | undefined {
   if (Number.isFinite(seconds)) return Math.min(86400, Math.max(0, seconds))
 }
 
+export class LegacyStartRetry extends Error {
+  constructor(readonly seconds: number) { super('Start recording is temporarily unavailable') }
+}
+
 export function createProductionRemote(location: Pick<Location, 'origin' | 'pathname'> | undefined): Remote | undefined {
   if (location?.origin !== officialOrigin || !location.pathname.startsWith(officialPath)) return
   const identifiers = { p_game_slug: GAME_ID, p_rules_version: RULES_VERSION, p_scenario_id: SCENARIO_ID }
@@ -58,11 +62,12 @@ export function createProductionRemote(location: Pick<Location, 'origin' | 'path
         redirect: 'error',
         signal: native ?? controller?.signal,
       })
-      if (batch && (response.status === 429 || response.status === 503)) {
+      if ((batch || endpoint === 'santa_record_start_v1') && (response.status === 429 || response.status === 503)) {
         const seconds = retryAfterSeconds(response.headers.get('Retry-After'))
         if (seconds !== undefined) {
           // The HTTP response gives delay only, not receipt acceptance.
           void response.body?.cancel().catch(() => {})
+          if (!batch) throw new LegacyStartRetry(seconds)
           return { status: 'retry', retry_after_seconds: seconds }
         }
       }
