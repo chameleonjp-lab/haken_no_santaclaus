@@ -62,9 +62,31 @@ test('home actions and one anonymous play per confirmed rental', async ({ appPag
   await tap(p, 'retireNow')
   await tap(p, 'again')
   expect(await starts(p)).toHaveLength(1)
-  await expect(act(p, 'start')).toBeEnabled()
-  await tap(p, 'start')
-  expect(await starts(p)).toHaveLength(2)
+  async function receipts() {
+    const keys = await starts(p)
+    return p.evaluate(keys => keys.map(k => {
+      const row = JSON.parse(localStorage.getItem(k)!)
+      return { runId: row.runId, rental: row.rental, kind: row.kind }
+    }), keys)
+  }
+  for (const [index, rental] of ['medium', 'small'].entries()) {
+    await p.locator('[data-act="rental"][data-value="' + rental + '"]').tap()
+    await expect(act(p, 'start')).toBeEnabled()
+    expect(await starts(p)).toHaveLength(index + 1)
+    await tap(p, 'start')
+    await expect(act(p, 'accept')).toHaveCount(5)
+    const rows = await receipts()
+    expect(rows).toHaveLength(index + 2)
+    expect(rows.map(row => row.kind).every(kind => kind === 'start')).toBe(true)
+    expect(new Set(rows.map(row => row.runId)).size).toBe(index + 2)
+    expect(rows.map(row => row.rental).sort()).toEqual(['large', ...['medium', 'small'].slice(0, index + 1)].sort())
+    await tap(p, 'close')
+    await tap(p, 'pause')
+    await tap(p, 'retire')
+    await tap(p, 'retireNow')
+    await tap(p, 'again')
+    expect(await starts(p)).toHaveLength(index + 2)
+  }
 })
 
 test('legacy ranking bookmark opens the lab detail page', async ({ appPage: p }) => {
