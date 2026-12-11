@@ -51,6 +51,8 @@ jobs:
           echo "${BROWSER}_digest=${digest%% *}" >> "$GITHUB_OUTPUT"
       - name: Verify start-count IndexedDB recovery in two tabs
         run: node tests/integration/verify-start-cursor-browser.mjs
+      - name: Verify legacy start Retry-After and two real tabs
+        run: node tests/integration/verify-legacy-start-browser.mjs
       - run: npm run test:browser -- --project="$BROWSER"
       - uses: actions/upload-pages-artifact@v3
         if: matrix.browser == 'chromium' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
