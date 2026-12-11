@@ -1,4 +1,4 @@
-import { createLegacyOutbox, type LegacyOutbox, type LegacyReceipt } from './legacy-start-outbox'
+import { createLegacyOutbox, validLegacyRetry, type LegacyOutbox, type LegacyReceipt } from './legacy-start-outbox'
 import { createBatch, createLedger, tokyoDay } from './start-batch.mjs'
 import type { Batch } from './start-batch.mjs'
 import type { ReindeerType, Rental, Result } from '../domain/types'
@@ -15,10 +15,6 @@ const validUuid = (value: unknown): value is string => typeof value === 'string'
 const entries = 'outbox/'
 const journals = 'results/'
 const legacyRetryKey = 'legacy-start-retry/v1'
-type LegacyRetry = { due: number; failures: number }
-const validLegacyRetry = (v: unknown): v is LegacyRetry => object(v) &&
-  typeof v.due === 'number' && Number.isSafeInteger(v.due) && v.due >= 0 &&
-  typeof v.failures === 'number' && Number.isInteger(v.failures) && v.failures >= 1 && v.failures <= 5
 const startJournal = 'start-route-journal/'
 const startOwnership = 'start-route-owner/'
 const batchOptIn = false // Release gate: set only after isolated SQL and Pages integration verification.
@@ -93,6 +89,14 @@ export function createRecords({
     object(r) && validEntry(r.entry) && r.entry.kind === 'start' && currentEntry(r.entry) &&
     typeof r.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.day)
   const listDurable = async () => (await legacyOutbox?.list() ?? []).filter(durableReceipt)
+  const readRetry = async () => {
+    const onLocal = local.read(legacyRetryKey, validLegacyRetry)
+    try {
+      const onFallback = await legacyOutbox?.readRetry?.()
+      if (validLegacyRetry(onFallback) && (!onLocal || onFallback.due > onLocal.due)) return onFallback
+    } catch { /* Local and active-tab deadlines still apply. */ }
+    return onLocal
+  }
   const routeStarts = () => processingJournal ??= (async () => {
     if (!batch) return
     const scanned = new Set<string>()
@@ -159,7 +163,7 @@ export function createRecords({
       const work = async () => {
         const attempted = new Set<string>()
         const recovered = new Map<string, LegacyReceipt>()
-        if ((local.read(legacyRetryKey, validLegacyRetry)?.due ?? 0) > now()) return
+        if (((await readRetry())?.due ?? 0) > now()) return
         if (pendingLegacySaves.size) await Promise.all(pendingLegacySaves.values())
         try {
           const knownBeforeRead = [...savedInFallbackHere]
@@ -173,7 +177,7 @@ export function createRecords({
           }
         } catch { /* LocalStorage and in-memory receipts remain available. */ }
         for (;;) {
-          const gate = local.read(legacyRetryKey, validLegacyRetry)
+          const gate = await readRetry()
           if (gate && gate.due > now()) return
           const next = [...new Set([...local.keys(entries+'start/'), ...recovered.keys()])].find(key => {
             const e = recovered.get(key)?.entry ?? local.read(key, validEntry)
@@ -194,12 +198,16 @@ export function createRecords({
             }
             if (JSON.stringify(local.read(next, validEntry)) === JSON.stringify(entry)) local.remove(next)
             if (gate && JSON.stringify(local.read(legacyRetryKey, validLegacyRetry)) === JSON.stringify(gate)) local.remove(legacyRetryKey)
+            if (gate) { try { await legacyOutbox?.clearRetry?.(gate) } catch { /* An expired deadline is safe to retain. */ } }
           } catch (error) {
-            const latest = local.read(legacyRetryKey, validLegacyRetry)
+            const latest = await readRetry()
             const failures = Math.min(5, Math.max(gate?.failures ?? 0, latest?.failures ?? 0) + 1)
             const minimum = error instanceof LegacyStartRetry ? error.seconds * 1000 : 0
             const delay = Math.max(minimum, Math.min(900_000, 60_000 * 2 ** (failures - 1)))
-            local.write(legacyRetryKey, {due:Math.max(latest?.due ?? 0, now() + delay),failures})
+            const retry = {due:Math.max(latest?.due ?? 0, now() + delay),failures}
+            if (!local.write(legacyRetryKey, retry).ok) {
+              try { await legacyOutbox?.saveRetry?.(retry) } catch { /* Keep the active-tab deadline. */ }
+            }
             return
           } finally { legacySending = false }
         }

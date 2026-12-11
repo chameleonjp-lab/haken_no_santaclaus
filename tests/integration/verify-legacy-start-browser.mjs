@@ -24,7 +24,7 @@ const browser = await pw[engine].launch(engine==='chromium'?{
   ...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox'],
 }:undefined)
 try {
- for (const rejectStorage of [false,true]) {
+ for (const rejectStorage of [false,true,'all']) {
   const context=await browser.newContext({serviceWorkers:'block'})
   const base=Date.parse('2026-12-11T23:58:00+09:00')
   await context.addInitScript(({base,rejectStorage})=>{
@@ -33,7 +33,7 @@ try {
     if (rejectStorage) {
       const original = Storage.prototype.setItem
       Storage.prototype.setItem = function(key,value) {
-        if (key.endsWith('outbox/start/08000000-0000-4000-8000-000000000099'))
+        if (rejectStorage === 'all' || key.endsWith('outbox/start/08000000-0000-4000-8000-000000000099'))
           throw new DOMException('isolated legacy write refused','QuotaExceededError')
         return original.call(this,key,value)
       }
