@@ -357,3 +357,36 @@ test('the result screen fetch paints rankings without waiting for old start uplo
     await state.records.flush()
   }
 })
+
+test('staged starts survive closing after LocalStorage returns before IndexedDB', async () => {
+  const backing = makeStorage()
+  const registrations: Array<{runId: string, day: string}> = []
+  let writes = false
+  let durable = false
+  let t = Date.parse('2026-12-06T23:59:50+09:00')
+  const storage = () => ({ ...backing, setItem(k: string, v: string) {
+    if (!writes) throw new Error('fixture LocalStorage unavailable')
+    backing.setItem(k, v)
+  } })
+  const batch = {
+    async register(run: {run_id:string}, day:string) {
+      if(!durable) throw new Error('fixture IndexedDB unavailable')
+      registrations.push({runId:run.run_id,day})
+      return 'batch' as const
+    },
+    async flush() {}
+  }
+  const tab = createRecords({storage, now:()=>t, batch, batchEnabled:true})
+  tab.onStart(start,'medium')
+  await tab.flushStarts()
+  assert.deepEqual(registrations,[])
+  writes=true
+  t+=20000 // next JST date
+  await tab.flushStarts()
+  assert.deepEqual(registrations,[])
+  durable=true
+  const reopened=createRecords({storage,now:()=>t,batch,batchEnabled:true})
+  await reopened.flushStarts()
+  await reopened.flushStarts()
+  assert.deepEqual(registrations,[{runId:start,day:'2026-12-06'}])
+})
