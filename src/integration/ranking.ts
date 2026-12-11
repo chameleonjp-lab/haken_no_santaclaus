@@ -3,7 +3,7 @@ import type { Batch } from './start-batch.mjs'
 import type { ReindeerType, Rental, Result } from '../domain/types'
 import { createLocal, DEFAULT_PREFS, normalizePrefs, object, prefix, recordBucket, validResult, validStoredResult } from './local'
 import type { Prefs, StorageAccess, StoredResult } from './local'
-import { createProductionRemote, LEGACY_RULES, LEGACY_SCENARIO, isRental, normalizeName, RULES_VERSION, SCENARIO_ID, uuidPattern } from './protocol'
+import { createProductionRemote, LegacyStartRetry, LEGACY_RULES, LEGACY_SCENARIO, isRental, normalizeName, RULES_VERSION, SCENARIO_ID, uuidPattern } from './protocol'
 import type { Entry, RankingPage, Remote } from './protocol'
 
 export { DEFAULT_PREFS, RULES_VERSION, SCENARIO_ID }
@@ -13,6 +13,11 @@ export type { RankingRow, RankingPage } from './protocol'
 const validUuid = (value: unknown): value is string => typeof value === 'string' && uuidPattern.test(value)
 const entries = 'outbox/'
 const journals = 'results/'
+const legacyRetryKey = 'legacy-start-retry/v1'
+type LegacyRetry = { due: number; failures: number }
+const validLegacyRetry = (v: unknown): v is LegacyRetry => object(v) &&
+  typeof v.due === 'number' && Number.isSafeInteger(v.due) && v.due >= 0 &&
+  typeof v.failures === 'number' && Number.isInteger(v.failures) && v.failures >= 1 && v.failures <= 5
 const startJournal = 'start-route-journal/'
 const startOwnership = 'start-route-owner/'
 const batchOptIn = false // Release gate: set only after isolated SQL and Pages integration verification.
@@ -77,6 +82,8 @@ export function createRecords({
   const sending = new Map<string, Promise<void>>()
   let participantId: string | undefined
   let processingJournal: Promise<void> | undefined
+  let drainingLegacy: Promise<void> | undefined
+  let legacySending = false
   const routeStarts = () => processingJournal ??= (async () => {
     if (!batch) return
     const scanned = new Set<string>()
@@ -134,18 +141,49 @@ export function createRecords({
     void locks.request(prefix + 'compact', () => compact()).catch(() => {}).finally(() => { compacting = false })
   }
 
-  const flush = async () => {
+  const flush = async (waitForStarts = true) => {
     if (!remote) return
-    const pending = local.keys(entries)
-    await Promise.all(pending.map(key => {
+    const tryLegacy = (): Promise<void> => drainingLegacy ??= Promise.resolve().then(async () => {
+      const work = async () => {
+        const attempted = new Set<string>()
+        for (;;) {
+          const gate = local.read(legacyRetryKey, validLegacyRetry)
+          if (gate && gate.due > now()) return
+          const next = local.keys(entries+'start/').find(key => {
+            const e = local.read(key, validEntry)
+            return !attempted.has(key) && e?.kind === 'start' && currentEntry(e)
+          })
+          if (!next) return
+          attempted.add(next)
+          const entry = local.read(next, validEntry)
+          if (entry?.kind !== 'start' || !currentEntry(entry)) continue
+          try {
+            legacySending = true
+            await remote.submit(entry)
+            if (JSON.stringify(local.read(next, validEntry)) === JSON.stringify(entry)) local.remove(next)
+            if (gate && JSON.stringify(local.read(legacyRetryKey, validLegacyRetry)) === JSON.stringify(gate)) local.remove(legacyRetryKey)
+          } catch (error) {
+            const latest = local.read(legacyRetryKey, validLegacyRetry)
+            const failures = Math.min(5, Math.max(gate?.failures ?? 0, latest?.failures ?? 0) + 1)
+            const minimum = error instanceof LegacyStartRetry ? error.seconds * 1000 : 0
+            const delay = Math.max(minimum, Math.min(900_000, 60_000 * 2 ** (failures - 1)))
+            local.write(legacyRetryKey, {due:Math.max(latest?.due ?? 0, now() + delay),failures})
+            return
+          } finally { legacySending = false }
+        }
+      }
+      if (!locks) return work()
+      // Keep result uploads independent, and never queue page-exit lock waits.
+      await locks.request(prefix+'legacy-start-send',{ifAvailable:true}, lock => lock ? work() : undefined)
+    }).catch(() => { /* unchanged receipt remains available */ })
+      .finally(() => { drainingLegacy = undefined })
+    const pending = local.keys(entries+'result/')
+    const startTask = tryLegacy()
+    await Promise.all([waitForStarts ? startTask : undefined, ...pending.map(key => {
       const inFlight = sending.get(key)
       if (inFlight) return inFlight
       const entry = local.read(key, validEntry)
-      if (!entry) return
-      if (!currentEntry(entry)) {
-        // The remote no longer accepts this rule pair; retain the unsent receipt for reconciliation.
-        return
-      }
+      if (entry?.kind !== 'result' || !currentEntry(entry)) return
       const task = Promise.resolve().then(async () => {
         try {
           await remote.submit(entry)
@@ -157,7 +195,7 @@ export function createRecords({
       }).finally(() => sending.delete(key))
       sending.set(key, task)
       return task
-    }))
+    })])
   }
 
   function enqueue(entry: Entry) {
@@ -226,7 +264,7 @@ export function createRecords({
       if (!remote) throw new Error('Ranking unavailable')
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > 2_147_483_147 || !Number.isInteger(limit)
         || limit < 1 || limit > 500) throw new RangeError('Invalid ranking page')
-      await flush()
+      await flush(false)
       const fetched = await remote.rank(offset, limit + 1)
       return { rows: fetched.slice(0, limit), nextOffset: fetched.length > limit ? offset + limit : null }
     },
@@ -246,7 +284,7 @@ export function createRecords({
       }).length
     },
     // True only while a submission is on its way. Pending results that are not sending wait for a retry.
-    get sending() { return sending.size > 0 },
+    get sending() { return legacySending || sending.size > 0 },
     get unsaved() { return local.unsaved },
   }
 }

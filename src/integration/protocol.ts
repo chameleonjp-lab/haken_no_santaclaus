@@ -31,21 +31,51 @@ export function normalizeName(value: string) {
   return [...value.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim()].slice(0, 20).join('').trimEnd()
 }
 
+function retryAfterSeconds(header: string | null): number | undefined {
+  const value = header?.trim()
+  if (!value) return
+  // Do not interpret an arbitrary string (including a fractional number) as a date.
+  const isHttpDate = /^(?:[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT|[A-Za-z]+, \d{2}-[A-Za-z]{3}-\d{2} \d{2}:\d{2}:\d{2} GMT|[A-Za-z]{3} [A-Za-z]{3} {1,2}\d{1,2} \d{2}:\d{2}:\d{2} \d{4})$/
+  const seconds = /^\d+$/.test(value) ? Number(value)
+    : isHttpDate.test(value) ? Math.ceil((Date.parse(value.endsWith(' GMT') ? value : value + ' GMT') - Date.now()) / 1000) : NaN
+  if (Number.isFinite(seconds)) return Math.min(86400, Math.max(0, seconds))
+}
+
+export class LegacyStartRetry extends Error {
+  constructor(readonly seconds: number) { super('Start recording is temporarily unavailable') }
+}
+
 export function createProductionRemote(location: Pick<Location, 'origin' | 'pathname'> | undefined): Remote | undefined {
   if (location?.origin !== officialOrigin || !location.pathname.startsWith(officialPath)) return
   const identifiers = { p_game_slug: GAME_ID, p_rules_version: RULES_VERSION, p_scenario_id: SCENARIO_ID }
   const rpc = async (endpoint: string, body: object, batch = false, keepalive = false): Promise<unknown> => {
-    const response = await fetch(`${project}/rest/v1/rpc/${endpoint}`, {
-      method: 'POST',
-      headers: { apikey: publishableKey, 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify(batch ? body : { ...identifiers, ...body }),
-      keepalive,
-      credentials: 'omit',
-      redirect: 'error',
-      signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(8000) : undefined,
-    })
-    if (!response.ok) throw new Error(`Ranking request failed (${response.status})`)
-    return response.json()
+    const native = globalThis.AbortSignal?.timeout?.(8000)
+    const controller = !native && typeof AbortController === 'function' ? new AbortController() : null
+    const timer = controller ? setTimeout(() => controller.abort(),8000) : undefined
+    try {
+      const response = await fetch(`${project}/rest/v1/rpc/${endpoint}`, {
+        method: 'POST',
+        headers: { apikey: publishableKey, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify(batch ? body : { ...identifiers, ...body }),
+        keepalive,
+        credentials: 'omit',
+        redirect: 'error',
+        signal: native ?? controller?.signal,
+      })
+      if ((batch || endpoint === 'santa_record_start_v1') && (response.status === 429 || response.status === 503)) {
+        const seconds = retryAfterSeconds(response.headers.get('Retry-After'))
+        if (seconds !== undefined) {
+          // The HTTP response gives delay only, not receipt acceptance.
+          void response.body?.cancel().catch(() => {})
+          if (!batch) throw new LegacyStartRetry(seconds)
+          return { status: 'retry', retry_after_seconds: seconds }
+        }
+      }
+      if (!response.ok) throw new Error(`Ranking request failed (${response.status})`)
+      return await response.json()
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
   }
   return {
     submitStartBatch: (body, keepalive) => rpc('santa_record_start_batch_v1', body, true, keepalive),
