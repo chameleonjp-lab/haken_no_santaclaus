@@ -88,6 +88,7 @@ export function createRecords({
   let drainingLegacy: Promise<void> | undefined
   let legacySending = false
   const pendingLegacySaves = new Map<string, Promise<void>>()
+  const savedInFallbackHere = new Set<string>()
   const durableReceipt = (r: unknown): r is LegacyReceipt =>
     object(r) && validEntry(r.entry) && r.entry.kind === 'start' && currentEntry(r.entry) &&
     typeof r.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.day)
@@ -161,7 +162,15 @@ export function createRecords({
         if ((local.read(legacyRetryKey, validLegacyRetry)?.due ?? 0) > now()) return
         if (pendingLegacySaves.size) await Promise.all(pendingLegacySaves.values())
         try {
+          const knownBeforeRead = [...savedInFallbackHere]
           for (const receipt of await listDurable()) recovered.set(entries+'start/'+receipt.entry.runId, receipt)
+          for (const key of knownBeforeRead) {
+            if (!recovered.has(key)) {
+              // Another tab may already have received the acknowledgement.
+              savedInFallbackHere.delete(key)
+              local.remove(key)
+            }
+          }
         } catch { /* LocalStorage and in-memory receipts remain available. */ }
         for (;;) {
           const gate = local.read(legacyRetryKey, validLegacyRetry)
@@ -178,7 +187,11 @@ export function createRecords({
           try {
             legacySending = true
             await remote.submit(entry)
-            if (receipt) await legacyOutbox?.remove(entry.runId)
+            if (receipt) {
+              await legacyOutbox?.remove(entry.runId)
+              savedInFallbackHere.delete(next)
+              recovered.delete(next)
+            }
             if (JSON.stringify(local.read(next, validEntry)) === JSON.stringify(entry)) local.remove(next)
             if (gate && JSON.stringify(local.read(legacyRetryKey, validLegacyRetry)) === JSON.stringify(gate)) local.remove(legacyRetryKey)
           } catch (error) {
@@ -223,6 +236,7 @@ export function createRecords({
     const durable = prior ? !local.unsaved : local.write(key, entry).ok
     if (!durable && entry.kind === 'start' && legacyOutbox && !pendingLegacySaves.has(entry.runId)) {
       const save = legacyOutbox.save({entry,day:tokyoDay(now())})
+        .then(() => { savedInFallbackHere.add(key) })
         .catch(() => { /* Keep the LocalStorage adapter's memory copy. */ })
         .finally(() => { pendingLegacySaves.delete(entry.runId) })
       pendingLegacySaves.set(entry.runId,save)

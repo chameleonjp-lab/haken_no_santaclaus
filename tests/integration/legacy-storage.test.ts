@@ -33,6 +33,7 @@ test("same legacy start survives blocked LocalStorage and a temporary response a
  assert.equal(calls.length,2,'reopen after Retry-After must send the saved legacy run ID')
  assert.deepEqual(calls[0],calls[1])
  await createRecords({storage,now:()=>now,remote,legacyOutbox}).flush()
+ await first.flush() // The old tab still has a memory copy after the new tab receives its ACK.
  assert.equal(calls.length,2)
  assert.equal(receipts.size,0)
  assert.equal(batchCalls,0)
