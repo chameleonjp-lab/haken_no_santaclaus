@@ -29,7 +29,7 @@ export const icons = { bear: '🧸', train: '🚂', book: '📖', ball: '⚽' }
 const canonical = 'https://chameleonjp-lab.github.io/haken_no_santaclaus/'
 export function labRankingUrl(lang: Lang) {
   const query = new URLSearchParams({ game: GAME_ID, lang })
-  return 'https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?' + query
+  return (globalThis.location?.origin === "https://chameleonjp.com" ? 'https://chameleonjp.com/chameleonjp_lab/ranking.html?' : 'https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?') + query
 }
 function rankingLink(t: Tr, lang: Lang) {
   return '<a class="btn" data-lab-ranking href="' + esc(labRankingUrl(lang)) +
