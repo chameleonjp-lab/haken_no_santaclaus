@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createProductionRemote } from '../../src/integration/protocol'
+import { createBatch, tokyoDay } from "../../src/integration/start-batch.mjs"
 
 test('legacy and batch keep deadlines without the static AbortSignal helper', async () => {
   const NativeTimeout = AbortSignal.timeout
@@ -70,5 +71,60 @@ test('the browser-native timeout is preferred when available', async () => {
     Reflect.set(AbortSignal,'timeout',NativeTimeout)
     globalThis.setTimeout=nativeTimer
     globalThis.fetch=nativeFetch
+  }
+})
+
+test('HTTP overload waits across date streams and reopens without dropping the original packet', async () => {
+  const nativeFetch = globalThis.fetch
+  const originalNow = Date.now
+  const remote = createProductionRemote({ origin:'https://chameleonjp-lab.github.io', pathname:'/haken_no_santaclaus/' })!
+  const first = Date.parse('2026-12-11T23:58:00+09:00')
+  let t = first
+  Date.now = () => t
+  try {
+    for (const status of [429, 503]) {
+      t = first
+      const ledger = {routes:{}, streams:{}}
+      const seen: unknown[] = []
+      let sequence = 0
+      const reopen = () => createBatch({
+        transact: async action => action(ledger), now: () => t, jitter: () => 0,
+        newId: () => '09000000-0000-4000-8000-00000000000' + ++sequence,
+        submit: remote.submitStartBatch!,
+      })
+      globalThis.fetch = async (url, options) => {
+        assert.match(String(url), /\/santa_record_start_batch_v1$/)
+        seen.push(JSON.parse(String(options?.body)))
+        if (seen.length === 1) return new Response('overloaded without JSON', {status, headers: {
+          'Retry-After': status === 429 ? '600' : new Date(t + 600000).toUTCString(),
+        }})
+        return Response.json({ status:'accepted', accepted_through:1 })
+      }
+      const record = {run_id:'08000000-0000-4000-8000-000000000099',rules_version:'santa-manual-v8',scenario_id:'christmas-blocks-v7',reindeer_type:'small' as const}
+      const old = reopen()
+      await old.register(record, tokyoDay(t), true, false)
+      t += 60000
+      await old.flush()
+      assert.equal(seen.length,1)
+      const next = reopen()
+      t += 120000
+      await next.register({...record,run_id:'08000000-0000-4000-8000-000000000098'},tokyoDay(t),true,false)
+      await next.flush(true)
+      assert.equal(seen.length,1,'the next tab and JST date must obey the declared floor')
+      t = first + 660000 - 1
+      await next.flush(true)
+      assert.equal(seen.length,1)
+      t++
+      await next.flush(true)
+      assert.deepEqual(seen[1],seen[0],'retry keeps producer, original JST day, ordinal and run ID')
+      await next.flush(true)
+      assert.equal(seen.length,2,'confirmed receipt cannot be repeated')
+      t += 60000
+      await next.flush(true)
+      assert.equal(seen.length,3,'later valid date resumes normally')
+    }
+  } finally {
+    globalThis.fetch = nativeFetch
+    Date.now = originalNow
   }
 })

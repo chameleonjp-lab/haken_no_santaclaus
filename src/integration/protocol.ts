@@ -31,6 +31,16 @@ export function normalizeName(value: string) {
   return [...value.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim()].slice(0, 20).join('').trimEnd()
 }
 
+function retryAfterSeconds(header: string | null): number | undefined {
+  const value = header?.trim()
+  if (!value) return
+  // Do not interpret an arbitrary string (including a fractional number) as a date.
+  const isHttpDate = /^(?:[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT|[A-Za-z]+, \d{2}-[A-Za-z]{3}-\d{2} \d{2}:\d{2}:\d{2} GMT|[A-Za-z]{3} [A-Za-z]{3} {1,2}\d{1,2} \d{2}:\d{2}:\d{2} \d{4})$/
+  const seconds = /^\d+$/.test(value) ? Number(value)
+    : isHttpDate.test(value) ? Math.ceil((Date.parse(value.endsWith(' GMT') ? value : value + ' GMT') - Date.now()) / 1000) : NaN
+  if (Number.isFinite(seconds)) return Math.min(86400, Math.max(0, seconds))
+}
+
 export function createProductionRemote(location: Pick<Location, 'origin' | 'pathname'> | undefined): Remote | undefined {
   if (location?.origin !== officialOrigin || !location.pathname.startsWith(officialPath)) return
   const identifiers = { p_game_slug: GAME_ID, p_rules_version: RULES_VERSION, p_scenario_id: SCENARIO_ID }
@@ -48,6 +58,14 @@ export function createProductionRemote(location: Pick<Location, 'origin' | 'path
         redirect: 'error',
         signal: native ?? controller?.signal,
       })
+      if (batch && (response.status === 429 || response.status === 503)) {
+        const seconds = retryAfterSeconds(response.headers.get('Retry-After'))
+        if (seconds !== undefined) {
+          // The HTTP response gives delay only, not receipt acceptance.
+          void response.body?.cancel().catch(() => {})
+          return { status: 'retry', retry_after_seconds: seconds }
+        }
+      }
       if (!response.ok) throw new Error(`Ranking request failed (${response.status})`)
       return await response.json()
     } finally {
