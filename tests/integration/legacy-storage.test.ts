@@ -76,3 +76,26 @@ test('a denied retry read cannot send the older LocalStorage receipt before the 
  assert.equal(calls.length,2)
  assert.deepEqual(calls[0],calls[1])
 })
+
+test('recheck the legacy deadline after reading the outbox, not only before it',async()=>{
+ const disk=new Map<string,string>()
+ const storage=()=>({get length(){return disk.size},getItem:(k:string)=>disk.get(k)??null,
+   key:(i:number)=>[...disk.keys()][i]??null,setItem:(k:string,v:string)=>{disk.set(k,v)},removeItem:(k:string)=>{disk.delete(k)}})
+ let now=Date.parse('2026-12-11T14:59:59Z'), denied=false, turn=0
+ const calls:Entry[]=[]
+ const legacyOutbox={
+  save:async()=>{},remove:async()=>{},
+  list:async()=>{if(turn===0)denied=true;return []},
+  readRetry:async()=>{if(denied)throw new Error('deadline unavailable after list');return undefined},
+ }
+ const remote={submit:async(entry:Entry)=>{calls.push(entry)},rank:async()=>[]}
+ const runId='2f7fae33-9514-471d-880d-7976d3dbab0d'
+ const client=createRecords({storage,now:()=>now,remote,legacyOutbox})
+ client.onStart(runId,'large')
+ await client.flush()
+ assert.equal(calls.length,0)
+ denied=false;turn++;now+=5000
+ await client.flush()
+ assert.equal(calls[0]?.runId,runId)
+ assert.equal(calls.length,1)
+})
