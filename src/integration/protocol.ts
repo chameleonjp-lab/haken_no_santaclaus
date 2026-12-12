@@ -46,7 +46,7 @@ export class LegacyStartRetry extends Error {
 }
 
 export function createProductionRemote(location: Pick<Location, 'origin' | 'pathname'> | undefined): Remote | undefined {
-  if (location?.origin !== officialOrigin || !location.pathname.startsWith(officialPath)) return
+  if ((location?.origin !== officialOrigin && location?.origin !== 'https://chameleonjp.com') || !location.pathname.startsWith(officialPath)) return
   const identifiers = { p_game_slug: GAME_ID, p_rules_version: RULES_VERSION, p_scenario_id: SCENARIO_ID }
   const rpc = async (endpoint: string, body: object, batch = false, keepalive = false): Promise<unknown> => {
     const native = globalThis.AbortSignal?.timeout?.(8000)
