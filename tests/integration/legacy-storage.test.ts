@@ -38,3 +38,41 @@ test("same legacy start survives blocked LocalStorage and a temporary response a
  assert.equal(receipts.size,0)
  assert.equal(batchCalls,0)
 })
+
+test('a denied retry read cannot send the older LocalStorage receipt before the fallback deadline',async()=>{
+ const disk=new Map<string,string>()
+ const storage=()=>({
+   get length(){return disk.size},
+   getItem:(k:string)=>disk.get(k)??null,
+   key:(i:number)=>[...disk.keys()][i]??null,
+   setItem(k:string,v:string){if(k.includes('legacy-start-retry'))throw new Error('partial storage quota');disk.set(k,v)},
+   removeItem:(k:string)=>{disk.delete(k)},
+ })
+ let now=Date.parse('2026-12-11T14:59:59Z'), denied=false, fail=true
+ let gate: {due:number;failures:number}|undefined
+ const calls:Entry[]=[]
+ const legacyOutbox={
+  save:async()=>{},list:async()=>[],remove:async()=>{},
+  readRetry:async()=>{if(denied)throw new Error('temporarily denied');return gate},
+  saveRetry:async(v:NonNullable<typeof gate>)=>{gate=v},
+  clearRetry:async(v:NonNullable<typeof gate>)=>{if(gate?.due===v.due)gate=undefined},
+ }
+ const remote={submit:async(entry:Entry)=>{calls.push(entry);if(fail)throw new LegacyStartRetry(600)},rank:async()=>[]}
+ const runId='2f7fae33-9514-471d-880d-7976d3dbab0d'
+ const first=createRecords({storage,now:()=>now,remote,legacyOutbox})
+ first.onStart(runId,'large')
+ await first.flush()
+ assert.equal(gate?.due,now+600000)
+ assert.equal(calls.length,1)
+ denied=true;fail=false
+ const next=createRecords({storage,now:()=>now,remote,legacyOutbox})
+ await next.flush()
+ assert.equal(calls.length,1,'a hidden newer deadline is not zero')
+ denied=false; now+=599999
+ await next.flush()
+ assert.equal(calls.length,1)
+ now++
+ await next.flush()
+ assert.equal(calls.length,2)
+ assert.deepEqual(calls[0],calls[1])
+})
