@@ -421,3 +421,15 @@ test('a staged journal cannot route a receipt a sibling already claimed as legac
   assert.equal(backing.getItem(prefix+'start-route-owner/'+start),JSON.stringify('legacy'))
   assert.equal(backing.getItem(prefix+'start-route-journal/'+start),null)
 })
+
+test('a hidden legacy retry deadline does not pause the separate result registration', async () => {
+  const store=makeStorage()
+  const calls: Entry[]=[]
+  const remote:Remote={async submit(entry){calls.push(entry)},async rank(){return []}}
+  const legacyOutbox={save:async()=>{},list:async()=>[],remove:async()=>{},readRetry:async()=>{throw new Error('pending retry deadline cannot be read')}}
+  const records=createRecords({storage:()=>store,remote,legacyOutbox,newId:()=>participant})
+  records.onStart(start,'large')
+  records.onResult(result(later,30),'Player')
+  await records.flush()
+  assert.deepEqual(calls.map(x=>[x.kind,x.runId]),[['result',later]])
+})

@@ -93,9 +93,12 @@ export function createRecords({
     const onLocal = local.read(legacyRetryKey, validLegacyRetry)
     try {
       const onFallback = await legacyOutbox?.readRetry?.()
-      if (validLegacyRetry(onFallback) && (!onLocal || onFallback.due > onLocal.due)) return onFallback
-    } catch { /* Local and active-tab deadlines still apply. */ }
-    return onLocal
+      const gate = validLegacyRetry(onFallback) && (!onLocal || onFallback.due > onLocal.due) ? onFallback : onLocal
+      return { gate, readable: true }
+    } catch {
+      // An older LocalStorage view cannot prove the fallback lacks a newer wait.
+      return { gate: onLocal, readable: false }
+    }
   }
   const routeStarts = () => processingJournal ??= (async () => {
     if (!batch) return
@@ -169,7 +172,8 @@ export function createRecords({
       const work = async () => {
         const attempted = new Set<string>()
         const recovered = new Map<string, LegacyReceipt>()
-        if (((await readRetry())?.due ?? 0) > now()) return
+        const initial = await readRetry()
+        if (!initial.readable || (initial.gate?.due ?? 0) > now()) return
         if (pendingLegacySaves.size) await Promise.all(pendingLegacySaves.values())
         try {
           const knownBeforeRead = [...savedInFallbackHere]
@@ -183,8 +187,8 @@ export function createRecords({
           }
         } catch { /* LocalStorage and in-memory receipts remain available. */ }
         for (;;) {
-          const gate = await readRetry()
-          if (gate && gate.due > now()) return
+          const { gate, readable } = await readRetry()
+          if (!readable || (gate && gate.due > now())) return
           const next = [...new Set([...local.keys(entries+'start/'), ...recovered.keys()])].find(key => {
             const e = recovered.get(key)?.entry ?? local.read(key, validEntry)
             return !attempted.has(key) && e?.kind === 'start' && currentEntry(e)
@@ -206,7 +210,7 @@ export function createRecords({
             if (gate && JSON.stringify(local.read(legacyRetryKey, validLegacyRetry)) === JSON.stringify(gate)) local.remove(legacyRetryKey)
             if (gate) { try { await legacyOutbox?.clearRetry?.(gate) } catch { /* An expired deadline is safe to retain. */ } }
           } catch (error) {
-            const latest = await readRetry()
+            const { gate: latest } = await readRetry()
             const failures = Math.min(5, Math.max(gate?.failures ?? 0, latest?.failures ?? 0) + 1)
             const minimum = error instanceof LegacyStartRetry ? error.seconds * 1000 : 0
             const delay = Math.max(minimum, Math.min(900_000, 60_000 * 2 ** (failures - 1)))
