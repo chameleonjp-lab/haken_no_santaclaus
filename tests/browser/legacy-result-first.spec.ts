@@ -11,6 +11,17 @@ const cors = {
   'access-control-allow-headers': 'apikey, content-type, accept',
   'access-control-expose-headers': 'Retry-After',
 }
+// A blob URL's pathname contains the embedded origin. Only a local registry
+// lookup is safe to continue; an HTTP URL with the same UUID must still fail.
+function isGameBlob(method: string, raw: string) {
+  const url = new URL(raw)
+  const origin = new URL(game).origin
+  const base = 'blob:' + origin + '/'
+  return method === 'GET' && url.protocol === 'blob:' && url.origin === origin
+    && raw.startsWith(base)
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.slice(base.length))
+}
+
 const migrations = [
   '20261201_santa_records_v1.sql', '20261204_santa_play_stats_v1.sql',
   '20261205_santa_flight_v8.sql', '20261205_santa_current_ranking.sql',
@@ -40,10 +51,11 @@ test('開始の再送待ち中に記名結果を受理し、応答消失と遅�
   try {
     await db.exec('create role anon; create role authenticated; create role service_role bypassrls')
     for (const file of migrations) await db.exec(await readFile(resolve('db', file), 'utf8'))
-    // No continue/fallback/fetch: even the official origin is served from disk.
+    // No HTTP passthrough: even the official origin is served from disk.
     await context.routeWebSocket('**/*', ws => { unexpected.push('websocket'); void ws.close() })
     await context.route('**/*', async route => {
       const req = route.request(), url = req.url()
+      if (isGameBlob(req.method(), url)) return route.continue()
       if (req.method() === 'GET' && url.startsWith(game)) {
         const file = resolve(dist, decodeURIComponent(new URL(url).pathname.slice(new URL(game).pathname.length)) || 'index.html')
         if (file.startsWith(dist + sep)) return route.fulfill({ path: file })
@@ -51,7 +63,7 @@ test('開始の再送待ち中に記名結果を受理し、応答消失と遅�
       const endpoint = url.slice(rpc.length)
       if (!url.startsWith(rpc) || !['santa_record_start_v1', 'santa_submit_result_v1', 'santa_ranking_page_v1'].includes(endpoint)
           || !['OPTIONS', 'POST'].includes(req.method())) {
-        unexpected.push(new URL(url).pathname)
+        unexpected.push(new URL(url).protocol + new URL(url).pathname)
         return route.abort()
       }
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
@@ -125,4 +137,3 @@ test('開始の再送待ち中に記名結果を受理し、応答消失と遅�
     await db.close()
   }
 })
-
